@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from '@/lib/query-client';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { PrivacyNotice } from '@/components/layout/PrivacyNotice';
@@ -37,16 +38,6 @@ function WebQueryRoute({ children }: { children: React.ReactNode }) {
   if (!hasWebQuery) return <Navigate to={canManageMusicBots ? '/music-bots' : '/settings'} replace />;
   return <>{children}</>;
 }
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-      staleTime: 30_000,
-    },
-  },
-});
 
 // Lazy-loaded pages
 const Login = lazy(() => import('@/pages/Login'));
