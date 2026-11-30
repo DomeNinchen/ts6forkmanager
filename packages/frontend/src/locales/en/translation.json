@@ -5856,6 +5856,42 @@
               }
             }
           }
+        },
+        "recordingGuard": {
+          "name": "Recording Guard",
+          "description": "Reacts when a client starts TeamSpeak's built-in recording: warns them, pokes your team and optionally kicks them. Writes every case to the execution log.",
+          "variablesHint": [
+            "{{event.client_nickname}} — the recording client's name",
+            "{{event.cid}} — the channel they are in",
+            "{{event.client_unique_identifier}} — their unique ID"
+          ],
+          "fields": {
+            "warnMessage": {
+              "label": "Warning to the client (empty = none)"
+            },
+            "notifyGroupIds": {
+              "label": "Poke these server groups (IDs, comma-separated)"
+            },
+            "notifyMessage": {
+              "label": "Message to the team"
+            },
+            "action": {
+              "label": "Then",
+              "options": [
+                "Nothing more",
+                "Kick from the server"
+              ]
+            },
+            "kickReason": {
+              "label": "Kick reason"
+            },
+            "excludeGroupIds": {
+              "label": "Allowed to record: server groups (IDs, comma-separated)"
+            },
+            "excludeChannelIds": {
+              "label": "Allowed to record: channels (IDs, comma-separated)"
+            }
+          }
         }
       }
     }

@@ -1,4 +1,4 @@
-import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles } from 'lucide-react';
+import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles, CircleDot } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 export interface TemplateConfigField {
@@ -904,6 +904,63 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
           makeEdge(eid(), n3, n4, 'true', 'in'),
         ],
       };
+    },
+  },
+
+  {
+    id: 'recording-guard',
+    name: t('data.botTemplates.items.recordingGuard.name'),
+    description: t('data.botTemplates.items.recordingGuard.description'),
+    category: 'moderation',
+    icon: CircleDot,
+    variablesHint: t('data.botTemplates.items.recordingGuard.variablesHint', { returnObjects: true }) as string[],
+    configFields: [
+      { key: 'warnMessage', label: t('data.botTemplates.items.recordingGuard.fields.warnMessage.label'), type: 'text', defaultValue: 'Recording is not allowed on this server. Please stop recording.' },
+      { key: 'notifyGroupIds', label: t('data.botTemplates.items.recordingGuard.fields.notifyGroupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '6,7' }) },
+      { key: 'notifyMessage', label: t('data.botTemplates.items.recordingGuard.fields.notifyMessage.label'), type: 'text', defaultValue: '{{event.client_nickname}} started recording in channel {{event.cid}}.', indent: 1 },
+      { key: 'action', label: t('data.botTemplates.items.recordingGuard.fields.action.label'), type: 'select', defaultValue: 'none', options: [
+        { label: t('data.botTemplates.items.recordingGuard.fields.action.options.0'), value: 'none' },
+        { label: t('data.botTemplates.items.recordingGuard.fields.action.options.1'), value: 'kick' },
+      ] },
+      { key: 'kickReason', label: t('data.botTemplates.items.recordingGuard.fields.kickReason.label'), type: 'text', defaultValue: 'Recording is not allowed', indent: 1, conditions: [{ field: 'action', value: 'kick' }] },
+      { key: 'excludeGroupIds', label: t('data.botTemplates.items.recordingGuard.fields.excludeGroupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '6,9' }) },
+      { key: 'excludeChannelIds', label: t('data.botTemplates.items.recordingGuard.fields.excludeChannelIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '12' }) },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      const nTrigger = nid();
+      nodes.push(makeNode(nTrigger, 'trigger_recording', 'Recording Started', {
+        recordingEvent: 'started', excludeServerGroups: cfg.excludeGroupIds || '', excludeChannels: cfg.excludeChannelIds || '',
+      }, 60, 80));
+      // The runner follows a node's edges one after another, in this order: the client is warned
+      // (and kicked) first, while still online; then the log; the pokes last, because a poke that
+      // fails (TeamSpeak refuses the default group) ends the run.
+      let last = nTrigger;
+      if (cfg.warnMessage) {
+        const n = nid();
+        nodes.push(makeNode(n, 'action_message', 'Warn Client', { targetMode: 'client', message: cfg.warnMessage }, 300, 80));
+        edges.push(makeEdge(eid(), last, n));
+        last = n;
+      }
+      if (cfg.action === 'kick') {
+        const n = nid();
+        nodes.push(makeNode(n, 'action_kick', 'Kick Recorder', { reasonid: '5', reason: cfg.kickReason || 'Recording is not allowed' }, last === nTrigger ? 300 : 540, 80));
+        edges.push(makeEdge(eid(), last, n));
+      }
+      const nLog = nid();
+      nodes.push(makeNode(nLog, 'log', 'Log Recording', { level: 'warn', message: 'Recording started: {{event.client_nickname}} ({{event.client_unique_identifier}}) in channel {{event.cid}}' }, 300, 220));
+      edges.push(makeEdge(eid(), nTrigger, nLog));
+      const groups = String(cfg.notifyGroupIds || '').split(',').map((g) => g.trim()).filter(Boolean);
+      let prev = nTrigger;
+      groups.forEach((g, i) => {
+        const n = nid();
+        nodes.push(makeNode(n, 'action_pokeGroup', `Notify Team (${g})`, { groupId: g, message: cfg.notifyMessage || '{{event.client_nickname}} started recording.' }, 300 + i * 240, 360));
+        edges.push(makeEdge(eid(), prev, n));
+        prev = n;
+      });
+      return { nodes, edges };
     },
   },
 
