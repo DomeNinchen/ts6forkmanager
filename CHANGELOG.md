@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## November 2026
 
-Versions at the end of the month: **backend 2.135.1 · frontend 3.159.3 · sidecar 2.5.1**
+Versions at the end of the month: **backend 2.135.1 · frontend 3.159.4 · sidecar 2.5.1**
 
 ### New Features
 
@@ -58,6 +58,7 @@ Versions at the end of the month: **backend 2.135.1 · frontend 3.159.3 · sidec
 
 ### Security
 
+- **No cached data of the previous user after a user change** — After a logout (also an automatic one when the login has expired) or a login as someone else in the same tab, the WebGui now throws away everything it had fetched for the previous user, and answers to that user's requests still under way no longer land. Before, the next user could see the previous user's pages, such as server lists they have no access to themselves, for up to 30 seconds; the backend still refused their own requests. Idea from [uniskela/ts6-manager#508](https://github.com/uniskela/ts6-manager/issues/508) (finding F37, credited there to KorppuJauho), implemented independently. *frontend 3.159.4*
 - **Debian fixes arrive with a normal update** — The backend and sidecar images now notice when Debian has published new packages and then reinstall theirs on the next `docker compose up -d --build`. Before, Docker's build cache could keep the system packages from the first build until the cache was cleared, so Debian security fixes did not reach an installation that was only ever updated with the usual command. Updates without new Debian packages stay as fast as before. *backend 2.134.3, sidecar 2.4.2* [#462](https://github.com/DomeNinchen/ts6forkmanager/pull/462), [#463](https://github.com/DomeNinchen/ts6forkmanager/pull/463)
 - **`effect` updated to 3.22.5** — A pnpm override lifts `effect` (pulled in by Prisma's config loader, which pins 3.20.0) to the fixed 3.22 line and closes a high Dependabot alert (#75, a slow regular expression in `Schema.TemplateLiteral`); it was not reachable here, since only the Prisma CLI uses it to read the project's own `prisma.config.ts`. *backend 2.134.2* [#455](https://github.com/DomeNinchen/ts6forkmanager/pull/455)
 - **Sidecar Go modules updated** — `golang.org/x/net` 0.62.0 and `golang.org/x/crypto` 0.59.0 (pulled in through the WebRTC library) close three Trivy findings of the sidecar (one high, one medium, one note); the `openpgp` package behind the note is not used by the sidecar. *sidecar 2.4.1* [#431](https://github.com/DomeNinchen/ts6forkmanager/pull/431)
