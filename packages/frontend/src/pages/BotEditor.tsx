@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import { useBot, useUpdateBot } from '@/hooks/use-bots';
 import { useServers, serverCapabilities } from '@/hooks/use-servers';
 import { SupportQueuePicker } from '@/components/bots/SupportQueuePicker';
-import { SUPPORT_TRIGGER_FIELDS } from '@ts6/common';
+import { RECORDING_TRIGGER_FIELDS, SUPPORT_TRIGGER_FIELDS } from '@ts6/common';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +19,7 @@ import {
   Bell, PenLine, FolderPlus, FolderMinus, Users, Globe, Send,
   Moon, Timer, Megaphone, Award, Shield, Maximize2, AlertTriangle,
   Music, Volume2, LogIn, LogOut, Pause, SkipForward, Navigation, Mic, Sparkles, Repeat, ListChecks,
-  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset,
+  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot,
 } from 'lucide-react';
 import { ExecutionsPanel } from '@/components/bots/ExecutionsPanel';
 import { TestPanel, stepProblem } from '@/components/bots/TestPanel';
@@ -56,6 +56,7 @@ function getTriggerNodes(t: TFunction): NodeTypeDef[] {
     { type: 'trigger_webhook', label: l('trigger_webhook'), icon: Webhook, color: 'bg-violet-500/20 text-violet-400 border-violet-500/30', handles: { inputs: [], outputs: ['out'] } },
     { type: 'trigger_command', label: l('trigger_command'), icon: Terminal, color: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30', handles: { inputs: [], outputs: ['out'] } },
     { type: 'trigger_support', label: l('trigger_support'), icon: Headset, color: 'bg-rose-500/20 text-rose-400 border-rose-500/30', handles: { inputs: [], outputs: ['out'] } },
+    { type: 'trigger_recording', label: l('trigger_recording'), icon: CircleDot, color: 'bg-red-500/20 text-red-400 border-red-500/30', handles: { inputs: [], outputs: ['out'] } },
   ];
 }
 
@@ -1636,6 +1637,47 @@ export default function BotEditor() {
                         onChange={(v) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, queueId: v } } : n))} />
                       <p className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.support.triggerHint')}</p>
                       <p className="break-words font-mono-data text-[10px] text-muted-foreground">{SUPPORT_TRIGGER_FIELDS.map((f) => `{{event.${f}}}`).join(' ')}</p>
+                    </div>
+                  )}
+
+                  {selectedNodeData.type === 'trigger_recording' && (
+                    <div className="space-y-2">
+                      <div>
+                        <Label htmlFor="cfg-recording-event" className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.recording.eventLabel')}</Label>
+                        <Select
+                          value={selectedNodeData.config.recordingEvent === 'stopped' ? 'stopped' : 'started'}
+                          onValueChange={(v) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, recordingEvent: v } } : n))}
+                        >
+                          <SelectTrigger id="cfg-recording-event" className="h-7 text-xs mt-1"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="started">{t('pages.botEditor.config.recording.started')}</SelectItem>
+                            <SelectItem value="stopped">{t('pages.botEditor.config.recording.stopped')}</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="cfg-recording-groups" className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.recording.excludeGroupsLabel')}</Label>
+                        <Input
+                          id="cfg-recording-groups"
+                          className="h-7 text-xs mt-1 font-mono-data"
+                          placeholder="6, 9"
+                          value={selectedNodeData.config.excludeServerGroups || ''}
+                          onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, excludeServerGroups: e.target.value } } : n))}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="cfg-recording-channels" className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.recording.excludeChannelsLabel')}</Label>
+                        <Input
+                          id="cfg-recording-channels"
+                          className="h-7 text-xs mt-1 font-mono-data"
+                          placeholder="12, 15"
+                          value={selectedNodeData.config.excludeChannels || ''}
+                          onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, excludeChannels: e.target.value } } : n))}
+                        />
+                        <p className="text-[9px] text-muted-foreground/60 mt-0.5">{t('pages.botEditor.config.recording.excludeHint')}</p>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.recording.triggerHint')}</p>
+                      <p className="break-words font-mono-data text-[10px] text-muted-foreground">{RECORDING_TRIGGER_FIELDS.map((f) => `{{event.${f}}}`).join(' ')}</p>
                     </div>
                   )}
 

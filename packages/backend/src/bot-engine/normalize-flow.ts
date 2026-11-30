@@ -17,6 +17,7 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   trigger_webhook: { path } → { triggerType:'webhook', webhookPath: path }
  *   trigger_command: { command } → { triggerType:'command', commandPrefix:'!', commandName: command }
  *   trigger_support: { queueId } → { triggerType:'support', supportEvent:'taken', queueId } (no SSH; fired by the support queue)
+ *   trigger_recording: { recordingEvent, excludeServerGroups, excludeChannels } → { triggerType:'recording', recordingEvent:'started'|'stopped', excludeServerGroups, excludeChannels } (no SSH; fired by the RecordingWatcher)
  *   action_supportEnqueue: { queueId } → { actionType:'supportEnqueue', queueId }
  *   action_kick:     { reasonid, reason } → { actionType:'kick', reasonId: parseInt(reasonid)||5, reasonMsg: reason }
  *   action_ban:      { time, reason } → { actionType:'ban', duration: time, reason }
@@ -63,6 +64,12 @@ export function normalizeFlowData(raw: any): FlowDefinition {
     } else if (nodeType === 'trigger_support') {
       type = 'trigger';
       data = { triggerType: 'support', label, supportEvent: 'taken', queueId: config.queueId ? String(config.queueId) : '' };
+    } else if (nodeType === 'trigger_recording') {
+      type = 'trigger';
+      data = {
+        triggerType: 'recording', label, recordingEvent: config.recordingEvent === 'stopped' ? 'stopped' : 'started',
+        excludeServerGroups: String(config.excludeServerGroups ?? ''), excludeChannels: String(config.excludeChannels ?? ''),
+      };
     } else if (nodeType === 'action_supportEnqueue') {
       type = 'action';
       data = { actionType: 'supportEnqueue', label, queueId: config.queueId ? String(config.queueId) : '' };
