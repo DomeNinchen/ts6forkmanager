@@ -217,8 +217,6 @@
     "botList": {
       "selectServerFirst": "Please select a server first",
       "querySecretHint": "Webhook calls with the secret in the address instead of the X-Webhook-Secret header, last on {{date}}. Details in the editor at the webhook trigger.",
-      "querySecret_other": "{{count}} calls with ?secret=",
-      "querySecret_one": "{{count}} call with ?secret=",
       "created": "Bot created",
       "createFailed": "Failed to create bot",
       "fromTemplate": "From Template",
@@ -230,8 +228,6 @@
       "noDescription": "No description",
       "serverHash": "Server #{{id}}",
       "updated": "Updated {{time}}",
-      "dropped_one": "{{count}} trigger dropped (24 h)",
-      "dropped_other": "{{count}} triggers dropped (24 h)",
       "droppedHint": "In the last 24 hours this flow was already running its maximum number of concurrent executions; further triggers were not run.",
       "approvalPending": "Approval pending",
       "approvalPendingHint": "Imported flow: only an admin can approve it, by switching it on.",
@@ -277,7 +273,11 @@
         "saveFailed": "Could not save settings",
         "restoreDefaults": "Restore defaults",
         "unsaved": "Unsaved changes"
-      }
+      },
+      "querySecret_other": "{{count}} calls with ?secret=",
+      "querySecret_one": "{{count}} call with ?secret=",
+      "dropped_one": "{{count}} trigger dropped (24 h)",
+      "dropped_other": "{{count}} triggers dropped (24 h)"
     },
     "instance": {
       "updated": "Instance settings updated",
@@ -613,13 +613,11 @@
         "notSet": "not set",
         "noField": "No field changed.",
         "deleted": "Deleted:",
-        "deletedList_one": "{{count}} entry deleted, {{shown}} of them kept here:",
-        "deletedList_other": "{{count}} entries deleted, {{shown}} of them kept here:",
         "bulk": "Bulk action: {{ok}} done, {{skipped}} skipped, {{failed}} failed. The first {{shown}}:",
-        "unavailable": "The state before could not be read ({{reason}}); the change went ahead anyway."
+        "unavailable": "The state before could not be read ({{reason}}); the change went ahead anyway.",
+        "deletedList_one": "{{count}} entry deleted, {{shown}} of them kept here:",
+        "deletedList_other": "{{count}} entries deleted, {{shown}} of them kept here:"
       },
-      "resultCount_one": "{{count}} entry",
-      "resultCount_other": "{{count}} entries",
       "perPage": "{{count}} per page",
       "settings": {
         "title": "Recording and retention",
@@ -637,17 +635,19 @@
         "saved": "Change log settings saved",
         "saveFailed": "Change log settings could not be saved",
         "storedTitle": "Stored",
-        "stored_one": "{{count}} entry stored.",
-        "stored_other": "{{count}} entries stored.",
         "oldest": "The oldest is from {{date}}.",
         "clear": "Clear log",
         "clearTitle": "Clear the change log?",
+        "clearFailed": "The log could not be cleared",
+        "stored_one": "{{count}} entry stored.",
+        "stored_other": "{{count}} entries stored.",
         "clearDescription_one": "{{count}} entry will be deleted for good. Clearing it is then recorded as a new change.",
         "clearDescription_other": "{{count}} entries will be deleted for good. Clearing it is then recorded as a new change.",
         "cleared_one": "{{count}} entry deleted",
-        "cleared_other": "{{count}} entries deleted",
-        "clearFailed": "The log could not be cleared"
-      }
+        "cleared_other": "{{count}} entries deleted"
+      },
+      "resultCount_one": "{{count}} entry",
+      "resultCount_other": "{{count}} entries"
     },
     "backups": {
       "title": "Backups",
@@ -664,8 +664,6 @@
       "deleteDescription": "The backup from {{time}} will be deleted for good.",
       "empty": "No backups yet.",
       "beforeVersion": "before {{version}}",
-      "tsSnapshotCount_one": "{{count}} TeamSpeak snapshot",
-      "tsSnapshotCount_other": "{{count}} TeamSpeak snapshots",
       "beforeUpdateNote": "\"Before update\" copies are taken by the container itself before it applies database migrations. It keeps DB_BACKUP_KEEP of them; here they can be tested and downloaded, but not deleted.",
       "lastFailed": {
         "manual": "The backup from {{time}} failed.",
@@ -706,8 +704,6 @@
         "whatHappens": "What happens",
         "replaces": "The current database ({{now}}) is replaced by the backup from {{time}} ({{size}}): users, connections, flows, music bots, settings and logs are as they were in the backup.",
         "savesCurrent": "The current state is saved first, as a \"Before restore\" backup, so the step can be undone.",
-        "migrates_one": "The backup is from an older version: {{count}} migration is applied at the start. If it fails, the previous state is put back automatically.",
-        "migrates_other": "The backup is from an older version: {{count}} migrations are applied at the start. If they fail, the previous state is put back automatically.",
         "signsOut": "Everybody is signed out, you too. Devices remembered for two-factor sign-in are forgotten.",
         "restarts": "The backend restarts for this and is unreachable for about a minute.",
         "acceptKey": "The running key cannot read values in this backup. I know that the affected API keys and SSH passwords then have to be entered again, the affected music bots are not loaded, and users with two-factor sign-in need a recovery code.",
@@ -726,7 +722,9 @@
         "lastOk": "Restored on {{time}} (requested by {{user}}).",
         "lastRolledBack": "The restore on {{time}} failed; the previous state was put back.",
         "lastFailed": "The restore on {{time}} was not applied.",
-        "beforeRestoreSaved": "The state before it is kept as a \"Before restore\" backup: {{name}}"
+        "beforeRestoreSaved": "The state before it is kept as a \"Before restore\" backup: {{name}}",
+        "migrates_one": "The backup is from an older version: {{count}} migration is applied at the start. If it fails, the previous state is put back automatically.",
+        "migrates_other": "The backup is from an older version: {{count}} migrations are applied at the start. If they fail, the previous state is put back automatically."
       },
       "bulk": {
         "title": "Backup before deletions",
@@ -800,19 +798,21 @@
         "noManifest": "No manifest (a copy taken before an update, or an uploaded .db file), so there is no checksum to compare.",
         "migrations": {
           "ok": "Matches this backend version exactly.",
+          "no-history": "From before versioned migrations: the start checks whether its schema matches.",
           "older_one": "From an older version: {{count}} migration would be applied when it is restored.",
           "older_other": "From an older version: {{count}} migrations would be applied when it is restored.",
           "newer_one": "From a newer backend version ({{count}} unknown migration): this version cannot restore it.",
-          "newer_other": "From a newer backend version ({{count}} unknown migrations): this version cannot restore it.",
-          "no-history": "From before versioned migrations: the start checks whether its schema matches."
+          "newer_other": "From a newer backend version ({{count}} unknown migrations): this version cannot restore it."
         },
-        "keyOk_one": "The running key decrypts the sampled value.",
-        "keyOk_other": "The running key decrypts all {{count}} sampled values.",
         "keyFailed": "The running key does not decrypt {{failed}} of {{count}} values: this backup was written with a different ENCRYPTION_KEY/JWT_SECRET.",
         "keyNothing": "The backup holds no encrypted values.",
         "verdictOk": "This backend can restore this backup.",
-        "verdictFailed": "This backup cannot be restored as it is."
-      }
+        "verdictFailed": "This backup cannot be restored as it is.",
+        "keyOk_one": "The running key decrypts the sampled value.",
+        "keyOk_other": "The running key decrypts all {{count}} sampled values."
+      },
+      "tsSnapshotCount_one": "{{count}} TeamSpeak snapshot",
+      "tsSnapshotCount_other": "{{count}} TeamSpeak snapshots"
     },
     "connectionJournal": {
       "title": "Connection Journal",
@@ -1027,8 +1027,6 @@
       "showEntries": "Show the entries of this address",
       "empty": "Nothing recorded for this selection.",
       "loadFailed": "Could not load the connection journal.",
-      "resultCount_one": "{{count}} entry",
-      "resultCount_other": "{{count}} entries",
       "perPage": "{{count}} per page",
       "settings": {
         "title": "Recording and retention",
@@ -1053,8 +1051,6 @@
           "polling": "every 15 seconds",
           "idle": "not watched"
         },
-        "openSessions_one": "{{count}} client there now",
-        "openSessions_other": "{{count}} clients there now",
         "problem": {
           "no-access": "This connection has neither an API key nor an SSH login, so there is nothing to ask the server with.",
           "ssh-unavailable": "The SSH login does not work (refused or not reachable) and there is no API key to fall back on.",
@@ -1062,17 +1058,21 @@
           "no-address-permission": "TeamSpeak sends no client addresses: the account the app uses may not be allowed to see them (permission b_client_remoteaddress_view)."
         },
         "storedTitle": "Stored now",
-        "stored_one": "{{count}} entry is stored.",
-        "stored_other": "{{count}} entries are stored.",
         "oldest": "The oldest is from {{date}}.",
         "clear": "Clear the journal",
         "clearTitle": "Clear the connection journal?",
+        "clearFailed": "Failed to clear the journal",
+        "openSessions_one": "{{count}} client there now",
+        "openSessions_other": "{{count}} clients there now",
+        "stored_one": "{{count}} entry is stored.",
+        "stored_other": "{{count}} entries are stored.",
         "clearDescription_one": "This deletes the {{count}} stored entry for good.",
         "clearDescription_other": "This deletes all {{count}} stored entries for good.",
         "cleared_one": "{{count}} entry deleted",
-        "cleared_other": "{{count}} entries deleted",
-        "clearFailed": "Failed to clear the journal"
-      }
+        "cleared_other": "{{count}} entries deleted"
+      },
+      "resultCount_one": "{{count}} entry",
+      "resultCount_other": "{{count}} entries"
     },
     "console": {
       "tabs": {
@@ -1444,10 +1444,6 @@
       "kindFilter": "Kind",
       "allKinds": "All kinds",
       "noMatch": "Nothing matches the search.",
-      "objectCount_one": "{{count}} difference",
-      "objectCount_other": "{{count}} differences",
-      "permissionCount_one": "{{count}} permission",
-      "permissionCount_other": "{{count}} permissions",
       "fromDeletion": "Bring back from the backup",
       "reset": {
         "hint": "Single permissions and fields that changed since the snapshot can be ticked and set back to the snapshot.",
@@ -1480,17 +1476,11 @@
         "defaultDropped": "Was the default channel; that setting is not carried over, the server keeps its current default channel.",
         "open": "Restore selected ({{count}})",
         "select": "Select {{name}} to restore",
-        "title_one": "Restore from the snapshot ({{count}})",
-        "title_other": "Restore from the snapshot ({{count}})",
         "description": "Groups and channels are created again with their permissions from the snapshot, under the manager identity's rights. Nothing else on the server is changed.",
         "resultTitle": "Restore result",
         "resultDescription": "What was created, skipped or not possible.",
         "checking": "Preparing the preview...",
         "failed": "The restore failed",
-        "permissions_one": "{{count}} permission",
-        "permissions_other": "{{count}} permissions",
-        "membersInSnapshot_one": "{{count}} member in the snapshot",
-        "membersInSnapshot_other": "{{count}} members in the snapshot",
         "nameTaken": "This name is already taken there on the server. What should happen?",
         "skipIt": "Skip it",
         "otherName": "Create it under another name",
@@ -1516,15 +1506,9 @@
         },
         "backupTaken": "Backup taken first: {{name}}",
         "noBackup": "Restored without a backup.",
-        "createdHeading_one": "{{count}} created",
-        "createdHeading_other": "{{count}} created",
         "idMap": "old ID #{{oldId}} → new ID #{{newId}}",
         "permsSet": "{{count}} of {{total}} permissions set",
         "membersResult": "Members: {{added}} added, {{missing}} no longer in the client database, {{failed}} failed",
-        "skippedHeading_one": "{{count}} skipped",
-        "skippedHeading_other": "{{count}} skipped",
-        "failedHeading_one": "{{count}} not possible",
-        "failedHeading_other": "{{count}} not possible",
         "status": {
           "ready": "Will be created",
           "name-taken": "Name taken",
@@ -1535,7 +1519,19 @@
           "skipped-not-in-snapshot": "Not in the snapshot",
           "skipped-invalid-name": "Invalid name",
           "skipped-parent-missing": "Parent channel missing"
-        }
+        },
+        "title_one": "Restore from the snapshot ({{count}})",
+        "title_other": "Restore from the snapshot ({{count}})",
+        "permissions_one": "{{count}} permission",
+        "permissions_other": "{{count}} permissions",
+        "membersInSnapshot_one": "{{count}} member in the snapshot",
+        "membersInSnapshot_other": "{{count}} members in the snapshot",
+        "createdHeading_one": "{{count}} created",
+        "createdHeading_other": "{{count}} created",
+        "skippedHeading_one": "{{count}} skipped",
+        "skippedHeading_other": "{{count}} skipped",
+        "failedHeading_one": "{{count}} not possible",
+        "failedHeading_other": "{{count}} not possible"
       },
       "kinds": {
         "serverGroup": "Server group",
@@ -1569,7 +1565,11 @@
         "channel_maxfamilyclients": "Max family clients",
         "channel_codec": "Codec",
         "channel_codec_quality": "Codec quality"
-      }
+      },
+      "objectCount_one": "{{count}} difference",
+      "objectCount_other": "{{count}} differences",
+      "permissionCount_one": "{{count}} permission",
+      "permissionCount_other": "{{count}} permissions"
     },
     "misc": {
       "identityUpdated": "Identity updated",
@@ -1644,6 +1644,7 @@
       "banFailed": "Failed to ban clients",
       "descriptionApplied": "Description (applied to all selected clients)",
       "descriptionUpdateFailed": "Failed to update descriptions",
+      "pokeFailed": "Poke failed",
       "onlineCount_one": "{{count}} online",
       "onlineCount_other": "{{count}} online",
       "selectedCount_one": "{{count}} selected",
@@ -1663,7 +1664,6 @@
       "describeCount_one": "Describe {{count}} client",
       "describeCount_other": "Describe {{count}} clients",
       "descriptionUpdated_one": "Updated description for {{count}} client",
-      "pokeFailed": "Poke failed",
       "descriptionUpdated_other": "Updated description for {{count}} clients"
     },
     "clientDatabase": {
@@ -1675,17 +1675,9 @@
       "loadingAll": "Loading... {{loaded}} of {{total}}",
       "stop": "Stop",
       "loadFailed": "Could not load the client database",
-      "searchResults_one": "{{count}} profile found",
-      "searchResults_other": "{{count}} profiles found",
       "truncatedCap": "TeamSpeak returns at most 50 matches, so there may be more. Narrow the search.",
       "truncatedList": "Showing the first {{shown}} of {{total}} matches. Narrow the search.",
-      "selectedCount_one": "{{count}} selected",
-      "selectedCount_other": "{{count}} selected",
-      "bannedBy_one": "Covered by {{count}} active ban rule",
-      "bannedBy_other": "Covered by {{count}} active ban rules",
       "onlineNow": "Connected right now",
-      "andMore_one": "and {{count}} more",
-      "andMore_other": "and {{count}} more",
       "columns": {
         "nickname": "Nickname",
         "dbId": "DB ID",
@@ -1765,13 +1757,13 @@
         "jsonNote": "JSON is always UTF-8 without a BOM.",
         "loading": "Loading... {{loaded}} of {{total}}",
         "run": "Export",
-        "done_one": "Exported {{count}} profile",
-        "done_other": "Exported {{count}} profiles",
         "failed": "The export failed",
         "htmlTitle": "Client database",
         "htmlSubtitle": "Server {{sid}} - {{count}} profiles - exported {{date}}",
         "online": "Online",
-        "banned": "Banned"
+        "banned": "Banned",
+        "done_one": "Exported {{count}} profile",
+        "done_other": "Exported {{count}} profiles"
       },
       "search": {
         "mode": "Search the whole database by",
@@ -1834,8 +1826,6 @@
         "copyFailed": "Could not copy"
       },
       "ban": {
-        "title_one": "Ban {{count}} profile",
-        "title_other": "Ban {{count}} profiles",
         "banBy": "Create a ban rule for each",
         "targets": {
           "uid": {
@@ -1855,26 +1845,36 @@
           }
         },
         "nothingToBan": "None of the selected profiles has a value for this.",
+        "failed": "Failed to create the ban",
+        "title_one": "Ban {{count}} profile",
+        "title_other": "Ban {{count}} profiles",
         "someMissing_one": "{{count}} selected profile has none and gets no rule.",
         "someMissing_other": "{{count}} selected profiles have none and get no rule.",
         "done_one": "Created {{count}} ban rule.",
-        "done_other": "Created {{count}} ban rules.",
-        "failed": "Failed to create the ban"
+        "done_other": "Created {{count}} ban rules."
       },
       "delete": {
+        "newProfile": "A client that connects again is treated as new and gets a new database ID. This cannot be undone.",
+        "failed": "Failed to delete the profiles",
         "title_one": "Delete {{count}} profile?",
         "title_other": "Delete {{count}} profiles?",
         "consequences_one": "This removes the profile from the server's client database together with its custom info, avatar, server group memberships, channel group assignments and client permissions.",
         "consequences_other": "This removes the profiles from the server's client database together with their custom info, avatars, server group memberships, channel group assignments and client permissions.",
-        "newProfile": "A client that connects again is treated as new and gets a new database ID. This cannot be undone.",
         "connectedSkipped_one": "{{count}} of the selected profiles is connected right now and will be skipped.",
         "connectedSkipped_other": "{{count}} of the selected profiles are connected right now and will be skipped.",
         "confirm_one": "Delete {{count}} profile",
         "confirm_other": "Delete {{count}} profiles",
         "done_one": "Deleted {{count}} profile",
-        "done_other": "Deleted {{count}} profiles",
-        "failed": "Failed to delete the profiles"
-      }
+        "done_other": "Deleted {{count}} profiles"
+      },
+      "searchResults_one": "{{count}} profile found",
+      "searchResults_other": "{{count}} profiles found",
+      "selectedCount_one": "{{count}} selected",
+      "selectedCount_other": "{{count}} selected",
+      "bannedBy_one": "Covered by {{count}} active ban rule",
+      "bannedBy_other": "Covered by {{count}} active ban rules",
+      "andMore_one": "and {{count}} more",
+      "andMore_other": "and {{count}} more"
     },
     "tokens": {
       "createdAndCopied": "Token created and copied to clipboard",
@@ -2335,10 +2335,6 @@
         "fixedTitle": "Built-in roles",
         "adminFixed": "Everything. The admin role cannot be changed.",
         "changed": "changed",
-        "permissionCount_one": "{{count}} permission",
-        "permissionCount_other": "{{count}} permissions",
-        "usersCount_one": "{{count}} user",
-        "usersCount_other": "{{count}} users",
         "noUsers": "no users",
         "reset": "Reset to default",
         "customTitle": "Custom roles",
@@ -2360,7 +2356,11 @@
         "name": "Name",
         "namePlaceholder": "e.g. Support",
         "customNoEscalating": "Custom roles cannot hold permissions that can raise privileges.",
-        "fixedAppliesNow": "Applies to everyone with this role at once; open pages pick it up within a minute."
+        "fixedAppliesNow": "Applies to everyone with this role at once; open pages pick it up within a minute.",
+        "permissionCount_one": "{{count}} permission",
+        "permissionCount_other": "{{count}} permissions",
+        "usersCount_one": "{{count}} user",
+        "usersCount_other": "{{count}} users"
       },
       "serverAccess": {
         "wholeConnection": "This connection has no WebQuery and no list of virtual servers: access covers the whole connection.",
@@ -2434,19 +2434,11 @@
         "idleStopHint": "How long a video stream may run with no viewer before the bot ends it, so a forgotten stream does not keep using the server's upstream and CPU. The clock starts when the last viewer leaves, or when the stream starts if nobody ever joins; a viewer joining resets it. 0 keeps the stream running until someone stops it. The preview in this web interface does not count as a viewer.",
         "maxVideoLabel": "Longest video for a stream (minutes)",
         "maxVideoHint": "The longest YouTube or Twitch video a stream accepts. The default is 15 minutes; raise it here, up to 240 minutes (4 hours). A longer video is refused with a message. The video is downloaded in full before it plays, so a long one takes a while to start.",
-
         "liveAudioLabel": "Play live streams (sound)",
-
         "liveAudioHint": "A music bot plays a channel that is live right now (a Twitch channel, a YouTube live) with !play or the web player, sound only. Only stream content you are allowed to pass on.",
-
-
         "liveVideoLabel": "Play live streams as video",
-
-
         "liveVideoHint": "!stream and the Video tab accept a channel that is live right now and stream it with picture and sound until someone stops or skips it or the channel goes offline. Off by default: a live video keeps the encoder and the upload busy for as long as it runs.",
-
         "liveMaxLabel": "Live stream limit (minutes)",
-
         "liveMaxHint": "A live stream runs until someone stops it or the channel goes offline. Set a number here to end it after that many minutes; 0 means no limit. The bot also pauses when it is left alone, if that is switched on for it.",
         "restoreShippedValues": "Restore shipped values",
         "unsavedChanges": "Unsaved changes",
@@ -2663,8 +2655,6 @@
       "download": "Download",
       "downloadFolder": "Download as ZIP",
       "downloadStarted": "Download started: {{name}}",
-      "downloadFolderStarted_one": "Download started: {{name}} ({{count}} file, {{size}})",
-      "downloadFolderStarted_other": "Download started: {{name}} ({{count}} files, {{size}})",
       "dropToUpload": "Drop files or folders here to upload them",
       "uploadLimitNotice": "Largest file you can upload: {{size}} (set with FILES_MAX_UPLOAD_MB on the server).",
       "uploadDialog": {
@@ -2683,16 +2673,18 @@
         "remove": "Remove from the list",
         "originalName": "was {{name}}",
         "adjustLabel": "Use a plain ASCII name",
-        "adjustLabelFolder_one": "Use plain ASCII names (affects {{count}} file)",
-        "adjustLabelFolder_other": "Use plain ASCII names (affects {{count}} files)",
         "keepWarning": "TeamSpeak clients may not be able to download this file (\"file not found\").",
         "keepWarningFolder": "TeamSpeak clients may not be able to download these files (\"file not found\").",
         "bannerTitle": "Umlauts or other non-ASCII characters in names",
-        "banner_one": "The name of {{count}} file or folder has umlauts or other non-ASCII characters (for a folder: its own name or a name inside it). TeamSpeak clients may not be able to download such files afterwards (\"file not found\"). With plain ASCII names that cannot happen: ä becomes ae, ö oe, ü ue, ß ss.",
-        "banner_other": "The names of {{count}} files or folders have umlauts or other non-ASCII characters (for a folder: its own name or a name inside it). TeamSpeak clients may not be able to download such files afterwards (\"file not found\"). With plain ASCII names that cannot happen: ä becomes ae, ö oe, ü ue, ß ss.",
         "adjustAll": "Adjust all",
         "keepAll": "Keep all names",
         "duplicate": "Something else in this list ends up with the same name.",
+        "emptyFolderMark": "empty folder",
+        "uploadEmpty": "Upload",
+        "adjustLabelFolder_one": "Use plain ASCII names (affects {{count}} file)",
+        "adjustLabelFolder_other": "Use plain ASCII names (affects {{count}} files)",
+        "banner_one": "The name of {{count}} file or folder has umlauts or other non-ASCII characters (for a folder: its own name or a name inside it). TeamSpeak clients may not be able to download such files afterwards (\"file not found\"). With plain ASCII names that cannot happen: ä becomes ae, ö oe, ü ue, ß ss.",
+        "banner_other": "The names of {{count}} files or folders have umlauts or other non-ASCII characters (for a folder: its own name or a name inside it). TeamSpeak clients may not be able to download such files afterwards (\"file not found\"). With plain ASCII names that cannot happen: ä becomes ae, ö oe, ü ue, ß ss.",
         "summary_one": "{{count}} file, {{size}}",
         "summary_other": "{{count}} files, {{size}}",
         "folderEmpty_one": "{{count}} empty folder",
@@ -2703,14 +2695,12 @@
         "listMore_other": "...and {{count}} more",
         "moreProblems_one": "{{count}} more is left out too.",
         "moreProblems_other": "{{count}} more are left out too.",
-        "emptyFolderMark": "empty folder",
         "leftOut_one": "{{count}} file cannot be uploaded and is left out.",
         "leftOut_other": "{{count}} files cannot be uploaded and are left out.",
         "upload_one": "Upload {{count}} file",
         "upload_other": "Upload {{count}} files",
         "makeFolders_one": "Make {{count}} folder",
-        "makeFolders_other": "Make {{count}} folders",
-        "uploadEmpty": "Upload"
+        "makeFolders_other": "Make {{count}} folders"
       },
       "preview": {
         "title": "Preview",
@@ -2762,8 +2752,6 @@
         "title": "Uploads",
         "clearFinished": "Clear finished",
         "counter": "{{done}} of {{total}} finished",
-        "more_one": "{{count}} more is not shown.",
-        "more_other": "{{count}} more are not shown.",
         "queued": "Waiting",
         "makingFolders": "Making folders...",
         "folderMade": "Created",
@@ -2773,6 +2761,8 @@
         "skipped": "Skipped",
         "canceled": "Canceled",
         "failed": "Failed",
+        "more_one": "{{count}} more is not shown.",
+        "more_other": "{{count}} more are not shown.",
         "summaryUploaded_one": "{{count}} file uploaded",
         "summaryUploaded_other": "{{count}} files uploaded",
         "summaryFolders_one": "{{count}} empty folder created",
@@ -2802,6 +2792,8 @@
       "fileDeleteFailed": "Failed to delete file",
       "fileMoved": "File moved",
       "fileMoveFailed": "Failed to move file",
+      "downloadFolderStarted_one": "Download started: {{name}} ({{count}} file, {{size}})",
+      "downloadFolderStarted_other": "Download started: {{name}} ({{count}} files, {{size}})",
       "itemCount_one": "{{count}} item",
       "itemCount_other": "{{count}} items"
     },
@@ -2815,9 +2807,9 @@
       "liveMonitoring": "Live Monitoring",
       "onlineCount": "Online count",
       "lead": {
+        "nobodyHere": "Nobody is here right now",
         "peopleHere_one": "{{count}} person is here right now",
         "peopleHere_other": "{{count}} people are here right now",
-        "nobodyHere": "Nobody is here right now",
         "upDays_one": "Up for {{count}} day straight",
         "upDays_other": "Up for {{count}} days straight",
         "upHours_one": "Up for {{count}} hour straight",
@@ -3110,8 +3102,6 @@
       "off": "off",
       "vip": "VIP",
       "vipHint": "In a VIP group: waits before everyone who is not",
-      "supportersOnline_one": "{{count}} supporter available",
-      "supportersOnline_other": "{{count}} supporters available",
       "checkedAt": "Checked {{time}}",
       "waitingTitle": "Waiting ({{count}})",
       "emptyQueue": "Nobody is waiting.",
@@ -3140,8 +3130,6 @@
       "stats": {
         "title": "Statistics",
         "period": "Period",
-        "lastDays_one": "Last day",
-        "lastDays_other": "Last {{count}} days",
         "empty": "No finished cases in this period.",
         "cases": "Cases",
         "taken": "Taken",
@@ -3156,7 +3144,9 @@
         "perDay": "Per day",
         "perDayTitle": "Per day",
         "day": "Day",
-        "note": "Cases that ended in the period, by the day they arrived (your time zone). Waiting times count taken cases with a known arrival; a case taken by several supporters counts for each."
+        "note": "Cases that ended in the period, by the day they arrived (your time zone). Waiting times count taken cases with a known arrival; a case taken by several supporters counts for each.",
+        "lastDays_one": "Last day",
+        "lastDays_other": "Last {{count}} days"
       },
       "absent": "gone for {{time}}",
       "takenBy": "with {{names}}",
@@ -3178,7 +3168,11 @@
       "takeFailedClientIn": "Afterwards the client was in channel {{cid}}.",
       "takeFailedClientOffline": "Afterwards the client was not online.",
       "takeFailedRoom": "The room still exists.",
-      "takeSteps": { "create-room": "create room", "move-client": "move client", "move-supporter": "move supporter" },
+      "takeSteps": {
+        "create-room": "create room",
+        "move-client": "move client",
+        "move-supporter": "move supporter"
+      },
       "errors": {
         "CASE_NOT_WAITING": "This client is no longer waiting.",
         "CASE_NOT_IN_PROGRESS": "This case is no longer in progress.",
@@ -3250,7 +3244,9 @@
         "retentionHint": "Applies to every virtual server.",
         "retentionRange": "Between {{min}} and {{max}} days.",
         "saved": "Support queue saved"
-      }
+      },
+      "supportersOnline_one": "{{count}} supporter available",
+      "supportersOnline_other": "{{count}} supporters available"
     },
     "temporaryGroups": {
       "notice": {
@@ -3649,8 +3645,6 @@
         "notVisited": "Not reached in the test",
         "fieldsUnknown": "The fields of this event are not measured yet; add the ones your flow reads.",
         "fieldsChanges": "This event also carries every changed setting under its own name (e.g. channel_name).",
-        "fieldsMore_one": "{{count}} more field of this event is suggested when you type a field name.",
-        "fieldsMore_other": "{{count}} more fields of this event are suggested when you type a field name.",
         "filters": "Filters",
         "filterOk": "matches",
         "filterFail": "does not match",
@@ -3659,15 +3653,17 @@
         "forceTrue": "Test as true",
         "forceFalse": "Test as false",
         "forceClear": "Let the expression decide",
-        "forcedActive_one": "{{count}} condition forced.",
-        "forcedActive_other": "{{count}} conditions forced.",
         "forcedReset": "Reset all",
         "animations": "Animated channels",
         "animationsHint": "They run on their own timer once the flow is on, whatever triggers it. The names one cycle would set, as of now:",
-        "animationMeta_one": "Channel {{channel}} · every {{seconds}} s · {{count}} frame",
-        "animationMeta_other": "Channel {{channel}} · every {{seconds}} s · {{count}} frames",
         "frameSkipped": "(skipped, the name stays)",
-        "clear": "Clear result"
+        "clear": "Clear result",
+        "fieldsMore_one": "{{count}} more field of this event is suggested when you type a field name.",
+        "fieldsMore_other": "{{count}} more fields of this event are suggested when you type a field name.",
+        "forcedActive_one": "{{count}} condition forced.",
+        "forcedActive_other": "{{count}} conditions forced.",
+        "animationMeta_one": "Channel {{channel}} · every {{seconds}} s · {{count}} frame",
+        "animationMeta_other": "Channel {{channel}} · every {{seconds}} s · {{count}} frames"
       },
       "executions": {
         "button": "Executions",
@@ -3676,10 +3672,6 @@
         "pickOne": "Click an execution to see its log.",
         "logTitle": "Log of #{{id}}",
         "noLogs": "No log lines.",
-        "droppedRow_one": "{{count}} {{trigger}} trigger dropped",
-        "droppedRow_other": "{{count}} {{trigger}} triggers dropped",
-        "droppedDetail_one": "{{count}} trigger in this minute did not run: the flow was already running its maximum number of concurrent executions.",
-        "droppedDetail_other": "{{count}} triggers in this minute did not run: the flow was already running its maximum number of concurrent executions.",
         "status": {
           "running": "Running",
           "waiting": "Waiting",
@@ -3689,7 +3681,11 @@
           "interrupted": "Interrupted",
           "cancelled": "Cancelled"
         },
-        "waitingUntil": "until {{time}}"
+        "waitingUntil": "until {{time}}",
+        "droppedRow_one": "{{count}} {{trigger}} trigger dropped",
+        "droppedRow_other": "{{count}} {{trigger}} triggers dropped",
+        "droppedDetail_one": "{{count}} trigger in this minute did not run: the flow was already running its maximum number of concurrent executions.",
+        "droppedDetail_other": "{{count}} triggers in this minute did not run: the flow was already running its maximum number of concurrent executions."
       },
       "nodeLabels": {
         "trigger_event": "TS Event",
@@ -3771,7 +3767,8 @@
       "gotIt": "Got it",
       "flowSaved": "Flow saved",
       "approvalRevoked": "Flow saved. This imported flow now does something else, so its approval was withdrawn and it was switched off; an admin has to switch it on again.",
-      "templateConfig": "Configure template",      "needsSshHint": "Needs an SSH login on the server connection",
+      "templateConfig": "Configure template",
+      "needsSshHint": "Needs an SSH login on the server connection",
       "noSshNotice": "This server connection has no SSH login, so event and command triggers are unavailable. Cron and webhook triggers still work.",
       "noWebQueryNotice": "This server connection has no WebQuery API key: actions that talk to TeamSpeak fail. Voice, HTTP, log, delay, variable and loop nodes work.",
       "flowSaveFailed": "Failed to save flow",
@@ -3849,13 +3846,13 @@
           "signedExampleLabel": "Example call, signed",
           "requireSignatureHint": "Protects against repeated calls: the caller sends X-Webhook-Timestamp (Unix seconds) and X-Webhook-Signature = sha256= followed by the HMAC-SHA256 of \"<timestamp>.<body>\", keyed with the secret. Only calls whose timestamp is at most 5 minutes off are accepted, and each signature only once. Switched on, the secret alone is no longer enough; signed calls are accepted when it is off too.",
           "requireSignatureLabel": "Require a signature",
-          "querySecretWarning_other": "This flow was called {{count}} times with ?secret= in the address, last on {{date}}. Switch the callers to the X-Webhook-Secret header: addresses end up in access logs.",
-          "querySecretWarning_one": "This flow was called {{count}} time with ?secret= in the address, last on {{date}}. Switch the caller to the X-Webhook-Secret header: addresses end up in access logs.",
           "exampleLabel": "Example call",
           "httpMethodLabel": "HTTP Method",
           "secretLabel": "Secret",
           "secretPlaceholder": "Required: without a secret the webhook never fires",
-          "secretHint": "The caller sends the secret in the X-Webhook-Secret header."
+          "secretHint": "The caller sends the secret in the X-Webhook-Secret header.",
+          "querySecretWarning_other": "This flow was called {{count}} times with ?secret= in the address, last on {{date}}. Switch the callers to the X-Webhook-Secret header: addresses end up in access logs.",
+          "querySecretWarning_one": "This flow was called {{count}} time with ?secret= in the address, last on {{date}}. Switch the caller to the X-Webhook-Secret header: addresses end up in access logs."
         },
         "triggerCommand": {
           "listenChannelIdLabel": "Listen Channel ID (optional)",
@@ -4088,7 +4085,16 @@
           "title": "What if",
           "explanation": "Plan changes to see the answer before saving them: before and after side by side. Covered: server group membership, a client's channel group in a channel, and the values of server groups, clients, channel groups, channels and clients in a channel. Nothing is changed on the server.",
           "kind": "Change",
-          "kinds": { "add": "Add to server group", "remove": "Remove from server group", "group-perm": "Server group value", "client-perm": "Client value", "cg-assign": "Give a channel group in a channel", "cg-perm": "Channel group value", "ch-perm": "Channel value", "cc-perm": "Client-in-channel value" },
+          "kinds": {
+            "add": "Add to server group",
+            "remove": "Remove from server group",
+            "group-perm": "Server group value",
+            "client-perm": "Client value",
+            "cg-assign": "Give a channel group in a channel",
+            "cg-perm": "Channel group value",
+            "ch-perm": "Channel value",
+            "cc-perm": "Client-in-channel value"
+          },
           "who": "Applies to",
           "permission": "Permission",
           "value": "Value",
@@ -4098,7 +4104,14 @@
           "add": "Add change",
           "planned": "Planned changes",
           "removeChange": "Remove planned change {{n}}",
-          "missing": { "group": "Pick a server group.", "channelGroup": "Pick a channel group.", "channel": "Pick a channel.", "permission": "Enter a permission name from the list.", "value": "Enter a whole number, or tick \"Remove the value\".", "tooMany": "At most {{max}} changes." },
+          "missing": {
+            "group": "Pick a server group.",
+            "channelGroup": "Pick a channel group.",
+            "channel": "Pick a channel.",
+            "permission": "Enter a permission name from the list.",
+            "value": "Enter a whole number, or tick \"Remove the value\".",
+            "tooMany": "At most {{max}} changes."
+          },
           "describe": {
             "add": "Add {{client}} to {{group}}",
             "remove": "Remove {{client}} from {{group}}",
@@ -4179,8 +4192,6 @@
           "permanent": "Permanent",
           "custom": "Custom"
         },
-        "seconds_one": "{{count}} second",
-        "seconds_other": "{{count}} seconds",
         "verdict": {
           "allowed": "Allowed",
           "denied": "Denied",
@@ -4236,7 +4247,9 @@
           "network": "The manager could not be reached.",
           "tsUnreachable": "The TeamSpeak server could not be reached.",
           "generic": "The check failed."
-        }
+        },
+        "seconds_one": "{{count}} second",
+        "seconds_other": "{{count}} seconds"
       },
       "automatic": {
         "tab": "Automatic Groups",
@@ -4261,8 +4274,6 @@
         "nothingSelected": "Tick permissions on the left to apply them.",
         "colPermission": "Permission",
         "colValue": "Value",
-        "selectedCount_one": "{{count}} permission selected",
-        "selectedCount_other": "{{count}} permissions selected",
         "applyAdd": "Add to all groups of this type...",
         "applyRemove": "Remove from all groups of this type...",
         "confirmAddTitle": "Apply to the whole instance?",
@@ -4271,11 +4282,13 @@
         "confirmRemoveBody": "This removes {{count}} permission(s) ({{permissions}}) from ALL regular server groups of the type \"{{type}}\", on ALL virtual servers of this TeamSpeak instance - not only the selected one.",
         "confirmButton": "Apply to whole instance",
         "andMore": " and {{count}} more",
+        "failed": "Could not apply to the automatic groups",
+        "selectedCount_one": "{{count}} permission selected",
+        "selectedCount_other": "{{count}} permissions selected",
         "addedToast_one": "Permission set on all \"{{type}}\" groups",
         "addedToast_other": "{{count}} permissions set on all \"{{type}}\" groups",
         "removedToast_one": "Permission removed from all \"{{type}}\" groups",
-        "removedToast_other": "{{count}} permissions removed from all \"{{type}}\" groups",
-        "failed": "Could not apply to the automatic groups"
+        "removedToast_other": "{{count}} permissions removed from all \"{{type}}\" groups"
       },
       "selectClient": "Select Client",
       "searchClientsPlaceholder": "Search clients...",
@@ -4456,7 +4469,11 @@
         "botStarted": "Bot started",
         "startFailed": "Failed to start bot",
         "connection": {
-          "badge": { "connecting": "Connecting", "retrying": "Retrying", "failed": "Failed" },
+          "badge": {
+            "connecting": "Connecting",
+            "retrying": "Retrying",
+            "failed": "Failed"
+          },
           "connecting": "Connecting to the server…",
           "connectingRetry": "Connecting to the server… (retry {{attempt}} of {{max}})",
           "retrying": "Could not connect. Retry {{attempt}} of {{max}} in {{time}}.",
@@ -5518,23 +5535,75 @@
             "{{temp.client.0.client_totalconnections}} — total connections"
           ],
           "fields": {
-            "supportChannelId": { "label": "Support (waiting) channel ID" },
-            "parentChannelId": { "label": "Parent channel for the created rooms (optional)" },
-            "supporterGroupIds": { "label": "Supporter server group IDs (comma-separated)" },
-            "afkChannelIds": { "label": "AFK channels, comma-separated — supporters in them don't count as available (optional)" },
-            "roomName": { "label": "Support room name" },
-            "roomType": { "label": "Support room type", "options": ["Temporary (deleted when empty)", "Semi-permanent", "Permanent"] },
-            "notifyMethod": { "label": "How to message the user", "options": ["Poke", "Chat"] },
-            "userMessage": { "label": "Message to the user (empty = none)" },
-            "supporterMessage": { "label": "Poke to the supporters (empty = none)" },
-            "offlineMessage": { "label": "Message when no supporter is online (empty = none)" },
-            "listMode": { "label": "Group filter", "options": ["Off", "Whitelist (only these groups)", "Blacklist (block these groups)"] },
-            "listGroupIdsWhitelist": { "label": "Allowed server group IDs (comma-separated)" },
-            "listGroupIdsBlacklist": { "label": "Blocked server group IDs (comma-separated)" },
-            "blockedMessage": { "label": "Message to a blocked user (empty = none)" },
-            "waitingRoomToggle": { "label": "Rename waiting room by availability", "options": ["No", "Yes"] },
-            "waitingRoomOpenName": { "label": "Waiting room name when a supporter is online" },
-            "waitingRoomClosedName": { "label": "Waiting room name when no supporter is online" }
+            "supportChannelId": {
+              "label": "Support (waiting) channel ID"
+            },
+            "parentChannelId": {
+              "label": "Parent channel for the created rooms (optional)"
+            },
+            "supporterGroupIds": {
+              "label": "Supporter server group IDs (comma-separated)"
+            },
+            "afkChannelIds": {
+              "label": "AFK channels, comma-separated — supporters in them don't count as available (optional)"
+            },
+            "roomName": {
+              "label": "Support room name"
+            },
+            "roomType": {
+              "label": "Support room type",
+              "options": [
+                "Temporary (deleted when empty)",
+                "Semi-permanent",
+                "Permanent"
+              ]
+            },
+            "notifyMethod": {
+              "label": "How to message the user",
+              "options": [
+                "Poke",
+                "Chat"
+              ]
+            },
+            "userMessage": {
+              "label": "Message to the user (empty = none)"
+            },
+            "supporterMessage": {
+              "label": "Poke to the supporters (empty = none)"
+            },
+            "offlineMessage": {
+              "label": "Message when no supporter is online (empty = none)"
+            },
+            "listMode": {
+              "label": "Group filter",
+              "options": [
+                "Off",
+                "Whitelist (only these groups)",
+                "Blacklist (block these groups)"
+              ]
+            },
+            "listGroupIdsWhitelist": {
+              "label": "Allowed server group IDs (comma-separated)"
+            },
+            "listGroupIdsBlacklist": {
+              "label": "Blocked server group IDs (comma-separated)"
+            },
+            "blockedMessage": {
+              "label": "Message to a blocked user (empty = none)"
+            },
+            "waitingRoomToggle": {
+              "label": "Rename waiting room by availability",
+              "options": [
+                "No",
+                "Yes"
+              ]
+            },
+            "waitingRoomOpenName": {
+              "label": "Waiting room name when a supporter is online"
+            },
+            "waitingRoomClosedName": {
+              "label": "Waiting room name when no supporter is online"
+            }
           }
         },
         "privateChannelCreator": {
