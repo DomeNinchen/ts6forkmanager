@@ -5856,6 +5856,42 @@
               }
             }
           }
+        },
+        "recordingGuard": {
+          "name": "Aufnahme-Wächter",
+          "description": "Reagiert, wenn ein Client die eingebaute TeamSpeak-Aufnahme startet: warnt ihn, stupst dein Team an und kickt ihn auf Wunsch. Jeder Fall landet im Ausführungslog.",
+          "variablesHint": [
+            "{{event.client_nickname}} — Name des aufnehmenden Clients",
+            "{{event.cid}} — Channel, in dem er ist",
+            "{{event.client_unique_identifier}} — seine eindeutige ID"
+          ],
+          "fields": {
+            "warnMessage": {
+              "label": "Warnung an den Client (leer = keine)"
+            },
+            "notifyGroupIds": {
+              "label": "Diese Servergruppen anstupsen (IDs, mit Komma getrennt)"
+            },
+            "notifyMessage": {
+              "label": "Nachricht an das Team"
+            },
+            "action": {
+              "label": "Danach",
+              "options": [
+                "Nichts weiter",
+                "Vom Server kicken"
+              ]
+            },
+            "kickReason": {
+              "label": "Kick-Grund"
+            },
+            "excludeGroupIds": {
+              "label": "Dürfen aufnehmen: Servergruppen (IDs, mit Komma getrennt)"
+            },
+            "excludeChannelIds": {
+              "label": "Dürfen aufnehmen: Channels (IDs, mit Komma getrennt)"
+            }
+          }
         }
       }
     }
