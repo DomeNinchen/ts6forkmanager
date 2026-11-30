@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## November 2026
 
-Versions at the end of the month: **backend 2.135.1 · frontend 3.159.5 · sidecar 2.6.0**
+Versions at the end of the month: **backend 2.135.1 · frontend 3.159.6 · sidecar 2.6.0**
 
 ### New Features
 
@@ -71,6 +71,7 @@ Versions at the end of the month: **backend 2.135.1 · frontend 3.159.5 · sidec
 
 ### Bug Fixes
 
+- Fixed texts that a translator on [Crowdin](https://crowdin.com/project/ts6forkmanager) has not translated yet showing as blank labels and hints (French and Chinese): they now show in English. The same update brings the community's newest Polish and Portuguese translations (theme descriptions, server log export, flow template hints). *frontend 3.159.6*
 - Fixed the web interface answering with 502 (Bad Gateway) after the backend container was recreated with a new IP address, for example by `docker compose up -d` after an update that replaced only the backend: the frontend container's nginx looked the backend up once at start and kept sending to the old address until the frontend container was restarted too. It now looks the backend up again while it runs (an answer is kept for 10 seconds), through the DNS server of the container's network (Docker's own in a Compose network); `NGINX_RESOLVER` on the frontend container sets another one. Idea from finding F10 in [uniskela/ts6-manager#508](https://github.com/uniskela/ts6-manager/issues/508), credited there to wellbritto98. *frontend 3.159.5* [#471](https://github.com/DomeNinchen/ts6forkmanager/pull/471)
 - Fixed a TeamSpeak 6 viewer staying on the loading spinner for good once its first connection to a video stream failed (the sidecar logged "dropping candidate with ufrag … because it doesn't match the current ufrags"). The client retries on its own after about 22 s and asks to reconnect after about 75 s; the bot ignored the first and answered the second in a way the server refused. The viewer now gets a fresh connection on its first retry. *backend 2.135.1* [#468](https://github.com/DomeNinchen/ts6forkmanager/pull/468), reported in [#467](https://github.com/DomeNinchen/ts6forkmanager/issues/467)
 - Fixed placeholder hints in input fields being cut off mid-word, as in the API key field of the German "Edit connection" dialog. The connection dialog, the user search, the change log search and the console log search are wider; where a hint still does not fit (mostly on phones), it now scrolls slowly back and forth inside the field until you click into it (without motion when the system asks for reduced motion, then it ends in "…"). *frontend 3.159.3* [#466](https://github.com/DomeNinchen/ts6forkmanager/pull/466)
