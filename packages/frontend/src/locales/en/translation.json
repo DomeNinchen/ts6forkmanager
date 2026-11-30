@@ -272,7 +272,9 @@
         "saved": "Settings saved",
         "saveFailed": "Could not save settings",
         "restoreDefaults": "Restore defaults",
-        "unsaved": "Unsaved changes"
+        "unsaved": "Unsaved changes",
+        "recordingPollLabel": "Recording check (seconds)",
+        "recordingPollHint": "How often the recording triggers read the client list: one request per virtual server with such a flow. {{min}}-{{max}} s."
       },
       "querySecret_other": "{{count}} calls with ?secret=",
       "querySecret_one": "{{count}} call with ?secret=",
@@ -3729,7 +3731,8 @@
         "log": "Log",
         "action_generateCode": "Generate Code",
         "action_countOnlineInGroups": "Count Online in Groups",
-        "action_listMembership": "List Add/Remove"
+        "action_listMembership": "List Add/Remove",
+        "trigger_recording": "Recording Started/Stopped"
       },
       "categories": {
         "triggers": "Triggers",
@@ -4025,6 +4028,15 @@
           "warnOption": "Warning",
           "errorOption": "Error",
           "messagePlaceholder": "Client joined: {{event.client_nickname}}"
+        },
+        "recording": {
+          "eventLabel": "Fires when a client",
+          "started": "starts recording",
+          "stopped": "stops recording",
+          "excludeGroupsLabel": "Ignore server groups (IDs)",
+          "excludeChannelsLabel": "Ignore channels (IDs)",
+          "excludeHint": "Comma-separated IDs. A client in one of these server groups or channels does not start the flow. Empty = every client in every channel.",
+          "triggerHint": "Watches TeamSpeak's built-in recording of every voice client on this virtual server. TeamSpeak sends no event for it, so the client list is read every few seconds (interval on the Bot Flows page); needs no SSH. A client already recording when the flow is switched on or the backend starts counts once. Recording with other software cannot be detected. The event carries:"
         }
       },
       "paletteButton": "Nodes",
@@ -5171,6 +5183,13 @@
         },
         "webhookQuery": {
           "desc": "Query parameters (raw JSON)"
+        },
+        "h8": "Recording — trigger_recording",
+        "cidRecording": {
+          "desc": "Channel the client is in"
+        },
+        "isRecording": {
+          "desc": "1 = recording, 0 = not recording (on \"stops recording\")"
         }
       },
       "time": {

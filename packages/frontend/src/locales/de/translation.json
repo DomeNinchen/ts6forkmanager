@@ -272,7 +272,9 @@
         "saved": "Einstellungen gespeichert",
         "saveFailed": "Einstellungen konnten nicht gespeichert werden",
         "restoreDefaults": "Standard wiederherstellen",
-        "unsaved": "Nicht gespeicherte Änderungen"
+        "unsaved": "Nicht gespeicherte Änderungen",
+        "recordingPollLabel": "Aufnahme-Prüfung (Sekunden)",
+        "recordingPollHint": "Wie oft die Aufnahme-Trigger die Clientliste lesen: eine Abfrage pro virtuellem Server mit so einem Flow. {{min}}-{{max}} s."
       },
       "querySecret_other": "{{count}} Aufrufe mit ?secret=",
       "querySecret_one": "{{count}} Aufruf mit ?secret=",
@@ -3729,7 +3731,8 @@
         "log": "Log",
         "action_generateCode": "Code generieren",
         "action_countOnlineInGroups": "Online in Gruppen zählen",
-        "action_listMembership": "Liste hinzufügen/entfernen"
+        "action_listMembership": "Liste hinzufügen/entfernen",
+        "trigger_recording": "Aufnahme gestartet/beendet"
       },
       "categories": {
         "triggers": "Trigger",
@@ -4025,6 +4028,15 @@
           "warnOption": "Warnung",
           "errorOption": "Fehler",
           "messagePlaceholder": "Client beigetreten: {{event.client_nickname}}"
+        },
+        "recording": {
+          "eventLabel": "Startet, wenn ein Client",
+          "started": "eine Aufnahme startet",
+          "stopped": "eine Aufnahme beendet",
+          "excludeGroupsLabel": "Servergruppen ignorieren (IDs)",
+          "excludeChannelsLabel": "Channels ignorieren (IDs)",
+          "excludeHint": "IDs mit Komma getrennt. Ein Client in einer dieser Servergruppen oder Channels startet den Flow nicht. Leer = jeder Client in jedem Channel.",
+          "triggerHint": "Beobachtet die eingebaute TeamSpeak-Aufnahme aller Sprach-Clients auf diesem virtuellen Server. TeamSpeak meldet sie nicht als Event, deshalb wird die Clientliste alle paar Sekunden gelesen (Intervall auf der Seite Bot-Flows); SSH ist nicht nötig. Wer beim Einschalten des Flows oder beim Start des Backends schon aufnimmt, zählt einmal. Aufnahmen mit anderer Software lassen sich nicht erkennen. Das Event enthält:"
         }
       },
       "paletteButton": "Knoten",
@@ -5171,6 +5183,13 @@
         },
         "webhookQuery": {
           "desc": "Query-Parameter (rohes JSON)"
+        },
+        "h8": "Aufnahme — trigger_recording",
+        "cidRecording": {
+          "desc": "Channel, in dem der Client ist"
+        },
+        "isRecording": {
+          "desc": "1 = nimmt auf, 0 = nimmt nicht auf (bei „beendet Aufnahme“)"
         }
       },
       "time": {

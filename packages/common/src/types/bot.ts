@@ -30,7 +30,8 @@ export type TriggerNodeData =
   | CronTriggerData
   | WebhookTriggerData
   | CommandTriggerData
-  | SupportTriggerData;
+  | SupportTriggerData
+  | RecordingTriggerData;
 
 export interface EventTriggerData {
   triggerType: 'event';
@@ -65,6 +66,19 @@ export interface SupportTriggerData {
   label: string;
   supportEvent: 'taken';
   queueId?: string;
+}
+
+/**
+ * A client starts or stops TeamSpeak's built-in recording. TeamSpeak sends no query event for
+ * it, so the backend reads `clientlist -voice` on a timer (no SSH needed). Every voice client in
+ * every channel counts; the exclusions are comma lists of ids. Event data: RECORDING_TRIGGER_FIELDS.
+ */
+export interface RecordingTriggerData {
+  triggerType: 'recording';
+  label: string;
+  recordingEvent: 'started' | 'stopped';
+  excludeServerGroups?: string;
+  excludeChannels?: string;
 }
 
 export interface CommandTriggerData {
