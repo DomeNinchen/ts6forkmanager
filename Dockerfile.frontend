@@ -37,8 +37,12 @@ RUN sed -i -e '/^user /d' -e 's,/run/nginx.pid,/tmp/nginx.pid,' /etc/nginx/nginx
 # Writes /tmp/nginx-resolver.conf at every start, from /etc/resolv.conf or
 # NGINX_RESOLVER (see the script). The copy written here is only the fallback
 # for a start that skips the entrypoint, and lets `nginx -t` below run.
+# The sed drops the CR of a checkout made with Git's Windows default
+# (core.autocrlf=true): with "#!/bin/sh\r" the entrypoint stops and nginx never
+# starts.
 COPY --chmod=0755 packages/frontend/docker/16-ts6-resolver.sh /docker-entrypoint.d/16-ts6-resolver.sh
-RUN printf 'resolver 127.0.0.11 valid=10s;\nresolver_timeout 5s;\n' > /tmp/nginx-resolver.conf && \
+RUN sed -i 's/\r$//' /docker-entrypoint.d/16-ts6-resolver.sh && \
+    printf 'resolver 127.0.0.11 valid=10s;\nresolver_timeout 5s;\n' > /tmp/nginx-resolver.conf && \
     chown nginx:nginx /tmp/nginx-resolver.conf
 
 COPY --from=build /app/packages/frontend/dist /usr/share/nginx/html
