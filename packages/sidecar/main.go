@@ -443,6 +443,15 @@ type Peer struct {
 	stopSR     chan struct{}
 }
 
+// deactivate stops forwarding to the peer. Active is read under mu by the RTP
+// forwarders and the ICE callback, so it is written under mu too; mu is let go
+// before PC.Close, whose state change callback takes it again.
+func (p *Peer) deactivate() {
+	p.mu.Lock()
+	p.Active = false
+	p.mu.Unlock()
+}
+
 type Sidecar struct {
 	peers     map[string]*Peer
 	peersLock sync.RWMutex
@@ -915,7 +924,7 @@ func (s *Sidecar) CreatePeer(id string) (sdp string, err error) {
 
 	s.peersLock.Lock()
 	if old, exists := s.peers[id]; exists {
-		old.Active = false
+		old.deactivate()
 		close(old.stopSR)
 		old.PC.Close()
 	}
@@ -941,7 +950,10 @@ func (s *Sidecar) sendSenderReports(peer *Peer) {
 		case <-peer.stopSR:
 			return
 		case <-ticker.C:
-			if !peer.Active {
+			peer.mu.Lock()
+			active := peer.Active
+			peer.mu.Unlock()
+			if !active {
 				continue
 			}
 
@@ -1069,7 +1081,7 @@ func (s *Sidecar) AddICECandidate(id string, candidate string, sdpMid string, sd
 func (s *Sidecar) ClosePeer(id string) {
 	s.peersLock.Lock()
 	if peer, exists := s.peers[id]; exists {
-		peer.Active = false
+		peer.deactivate()
 		close(peer.stopSR)
 		peer.PC.Close()
 		delete(s.peers, id)
@@ -1303,8 +1315,12 @@ func (s *Sidecar) GetStats() map[string]interface{} {
 
 	peers := map[string]interface{}{}
 	for id, peer := range s.peers {
+		// peersLock before peer.mu, as in the RTP forwarders
+		peer.mu.Lock()
+		active := peer.Active
+		peer.mu.Unlock()
 		peers[id] = map[string]interface{}{
-			"active": peer.Active,
+			"active": active,
 			"state":  peer.PC.ICEConnectionState().String(),
 		}
 	}
@@ -1335,7 +1351,7 @@ func (s *Sidecar) Stop() {
 
 	s.peersLock.Lock()
 	for id, peer := range s.peers {
-		peer.Active = false
+		peer.deactivate()
 		peer.PC.Close()
 		delete(s.peers, id)
 	}
