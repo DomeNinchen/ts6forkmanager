@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.137.1 · frontend 3.162.1 · sidecar 2.6.1**
+Versions at the end of the month: **backend 2.137.1 · frontend 3.162.2 · sidecar 2.6.1**
 
 ### New Features
 
@@ -12,6 +12,7 @@ Versions at the end of the month: **backend 2.137.1 · frontend 3.162.1 · sidec
 
 ### Security
 
+- **`react-router` updated to 8.5.3 in the frontend** — Closes three Dependabot alerts (#77–#79: [GHSA-2rq8-3rm6-2w8f](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f), [GHSA-qhgm-jj2j-75wj](https://github.com/advisories/GHSA-qhgm-jj2j-75wj), [GHSA-mjj8-rxh9-q8f5](https://github.com/advisories/GHSA-mjj8-rxh9-q8f5)); none was reachable here, because the web interface uses react-router only for client-side page navigation and the affected server-rendering code is not part of its build. *frontend 3.162.2* [#481](https://github.com/DomeNinchen/ts6forkmanager/pull/481)
 - **`pion/dtls` updated to 3.1.16 in the video sidecar** — Closes a critical Dependabot alert (#76, [GHSA-7c2r-jhm9-43vf](https://github.com/advisories/GHSA-7c2r-jhm9-43vf)): the DTLS handshake of a video stream now checks that the peer's handshake signature really matches its certificate, so a party that can redirect the stream's connection can no longer pose as the other side. The WebRTC library itself (`pion/webrtc` 4.2.20) stays unchanged. *sidecar 2.6.1* [#478](https://github.com/DomeNinchen/ts6forkmanager/pull/478)
 
 ### Bug Fixes
