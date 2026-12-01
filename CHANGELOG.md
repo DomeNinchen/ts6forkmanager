@@ -2,6 +2,22 @@
 
 Every user-visible or behaviour-affecting change of this fork, grouped by the month it shipped, newest month first. Each month lists new features, improvements, security changes and bug fixes, followed by upgrade notes (what an admin has to do when updating) and the update command. Entries are short on purpose: the linked pull request (or upstream issue) has the full story — root cause, design decisions and how the change was verified. Backend, frontend and sidecar are versioned independently, so each entry names the component versions that shipped it, and each month starts with the versions it ended on. Why this fork exists is explained in the [README](README.md#why-this-fork-exists).
 
+## December 2026
+
+Versions at the end of the month: **backend 2.136.0 · frontend 3.161.0 · sidecar 2.6.1**
+
+### Security
+
+- **`pion/dtls` updated to 3.1.16 in the video sidecar** — Closes a critical Dependabot alert (#76, [GHSA-7c2r-jhm9-43vf](https://github.com/advisories/GHSA-7c2r-jhm9-43vf)): the DTLS handshake of a video stream now checks that the peer's handshake signature really matches its certificate, so a party that can redirect the stream's connection can no longer pose as the other side. The WebRTC library itself (`pion/webrtc` 4.2.20) stays unchanged. *sidecar 2.6.1* [#478](https://github.com/DomeNinchen/ts6forkmanager/pull/478)
+
+### Updating
+
+For installations built from the Git repository:
+
+```bash
+git pull --autostash && docker compose up -d --build
+```
+
 ## November 2026
 
 Versions at the end of the month: **backend 2.137.0 · frontend 3.162.0 · sidecar 2.6.0**
