@@ -1,12 +1,13 @@
 import { Router, Request, Response } from 'express';
-import { portalSettingsProblem, type PortalLinkEntry, type PortalSettings } from '@ts6/common';
+import { normalizePortalSettings, portalSettingsProblem, type PortalLinkEntry, type PortalSettings } from '@ts6/common';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { requireRole } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error-handler.js';
 import { getPortalSettings } from '../utils/portal.js';
 
 // The admin side of the self-service portal, per virtual server: switch it on, choose who may sign in,
-// the code message, and the list of linked identities. Admin-only.
+// the code message, which functions are on and for whom, the operator's links, and the list of linked
+// identities. Admin-only.
 export const portalAdminRoutes: Router = Router({ mergeParams: true });
 
 function scope(req: Request) {
@@ -27,10 +28,10 @@ portalAdminRoutes.get('/settings', requireRole('admin'), async (req: Request, re
 portalAdminRoutes.put('/settings', requireRole('admin'), async (req: Request, res: Response, next) => {
   try {
     const { prisma, serverConfigId, sid } = scope(req);
-    const s = req.body as PortalSettings;
-    const problem = portalSettingsProblem(s);
+    const problem = portalSettingsProblem(req.body as PortalSettings);
     if (problem) throw new AppError(400, `Invalid portal settings: ${problem}`);
-    const clean: PortalSettings = { enabled: s.enabled, allowedGroups: [...new Set(s.allowedGroups)], codeMessage: s.codeMessage };
+    // Only the known fields are stored, without duplicates.
+    const clean = normalizePortalSettings(req.body);
     const settings = JSON.stringify(clean);
     await prisma.portalSettings.upsert({
       where: { serverConfigId_sid: { serverConfigId, sid } },

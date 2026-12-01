@@ -1,45 +1,61 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import type { PortalProfile, PortalServerEntry } from '@ts6/common';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { ConnectionPool } from '../ts-client/connection-pool.js';
-import type { WebQueryClient } from '../ts-client/webquery-client.js';
-import { AppError } from '../middleware/error-handler.js';
+import { AppError, TSApiError } from '../middleware/error-handler.js';
 import { portalAuth } from '../middleware/portal-auth.js';
 import { PortalCodes } from '../utils/portal-codes.js';
 import { endPortalSignIn, issuePortalTokens, refreshPortalTokens } from '../utils/portal-auth.js';
-import { findPortalIdentity, getPortalSettings, portalAllows, portalCodeMessage } from '../utils/portal.js';
+import {
+  findPortalIdentity,
+  getPortalSettings,
+  portalAllows,
+  portalClient,
+  portalCodeMessage,
+  portalFeaturesFor,
+  portalServerName,
+  readPortalGroups,
+} from '../utils/portal.js';
 import { parseClientList } from '../utils/support-queue.js';
 
 // The self-service portal's public API (roadmap #28/#29), mounted in front of authMiddleware and never
 // behind it: sign-in by one-time code, the portal's own token refresh, and the signed-in user's own data.
 // Every route of a virtual server whose portal is off answers 404.
+//
+// A portal function (stage 2) mounts its router here:
+//   portalRoutes.use('/<function id>', portalAuth, requirePortalFeature('<function id>'), router);
+// Every route here other than the sign-in ones must refuse a request without a portal sign-in, and a
+// function's routes must sit behind its rights check; middleware/access-matrix.test.ts fails for one that
+// does not. A function answers the TeamSpeak errors it expects itself, with its own message (a group that
+// cannot be given, ...); portalErrors below is only the safety net for the rest.
 export const portalRoutes: Router = Router();
 export const portalCodes = new PortalCodes();
 
 const IDENTITY_MAX = 128;
 
 const prismaOf = (req: Request) => req.app.locals.prisma as PrismaClient;
-function clientOf(req: Request, configId: number): WebQueryClient {
-  const client = (req.app.locals.connectionPool as ConnectionPool).tryGetClient(configId);
-  if (!client) throw new AppError(503, 'The TeamSpeak server cannot be reached right now');
-  return client;
-}
-const first = (r: any) => (Array.isArray(r) ? r[0] : r) ?? {};
-async function serverName(client: WebQueryClient, sid: number, fallback: string): Promise<string> {
-  try { return String(first(await client.execute(sid, 'serverinfo')).virtualserver_name || fallback); } catch { return fallback; }
-}
+const poolOf = (req: Request) => req.app.locals.connectionPool as ConnectionPool;
 
-// The virtual servers the portal is open on, for the sign-in page.
+// The virtual servers the portal is open on, for the sign-in page, with the operator's links.
 portalRoutes.get('/servers', async (req: Request, res: Response, next) => {
   try {
     const prisma = prismaOf(req);
-    const rows = await prisma.portalSettings.findMany({ include: { serverConfig: { select: { name: true, enabled: true } } } });
+    const rows = await prisma.portalSettings.findMany({ include: { serverConfig: { select: { enabled: true } } } });
     const out: PortalServerEntry[] = [];
     for (const row of rows) {
-      if (!row.serverConfig.enabled || !(await getPortalSettings(prisma, row.serverConfigId, row.sid)).enabled) continue;
-      const client = (req.app.locals.connectionPool as ConnectionPool).tryGetClient(row.serverConfigId);
-      const fallback = `${row.serverConfig.name} #${row.sid}`;
-      out.push({ configId: row.serverConfigId, sid: row.sid, name: client ? await serverName(client, row.sid, fallback) : fallback });
+      if (!row.serverConfig.enabled) continue;
+      const settings = await getPortalSettings(prisma, row.serverConfigId, row.sid);
+      if (!settings.enabled) continue;
+      const client = poolOf(req).tryGetClient(row.serverConfigId);
+      // Without TeamSpeak's own name: a neutral one, never the connection's name in the manager (an admin's label).
+      const fallback = `TeamSpeak #${row.sid}`;
+      out.push({
+        configId: row.serverConfigId,
+        sid: row.sid,
+        name: client ? await portalServerName(client, row.sid, fallback) : fallback,
+        privacyUrl: settings.privacyUrl,
+        imprintUrl: settings.imprintUrl,
+      });
     }
     res.json(out);
   } catch (err) { next(err); }
@@ -59,7 +75,7 @@ portalRoutes.post('/login/request', async (req: Request, res: Response, next) =>
     const prisma = prismaOf(req);
     const settings = await getPortalSettings(prisma, configId, sid);
     if (!settings.enabled) throw new AppError(404, 'Not found');
-    const client = clientOf(req, configId);
+    const client = portalClient(poolOf(req), configId);
     const { requestId, code } = portalCodes.open(configId, sid);
     res.json({ requestId });
 
@@ -114,28 +130,44 @@ portalRoutes.post('/auth/logout', async (req: Request, res: Response, next) => {
   } catch (err) { next(err); }
 });
 
-// "My profile": read-only, the signed-in identity's own data only.
+/**
+ * "My profile" (read-only, the signed-in identity's own data only), plus what the portal frame needs:
+ * the functions this identity may open right now and the operator's links.
+ */
 portalRoutes.get('/me', portalAuth, async (req: Request, res: Response, next) => {
   try {
     const user = req.portalUser!;
+    const settings = req.portalSettings!;
     const prisma = prismaOf(req);
-    const client = clientOf(req, user.serverConfigId);
+    const client = portalClient(poolOf(req), user.serverConfigId);
     const online = parseClientList(await client.execute(user.sid, 'clientlist', { '-uid': '', '-groups': '' })).filter((c) => c.uid === user.uid);
-    // No group at all answers with an error on TeamSpeak's side ("empty result set").
-    const rows: any[] = await client.execute(user.sid, 'servergroupsbyclientid', { cldbid: user.cldbid }).catch(() => []);
-    const groups = (Array.isArray(rows) ? rows : [rows]).filter((g) => g?.sgid).map((g) => ({ sgid: Number(g.sgid), name: String(g.name ?? '') }));
-    const settings = await getPortalSettings(prisma, user.serverConfigId, user.sid);
-    if (!portalAllows(settings, groups.map((g) => g.sgid))) throw new AppError(403, 'Your server groups do not give access to the portal');
+    const groups = await readPortalGroups(client, user.sid, user.cldbid);
+    const groupIds = groups.map((g) => g.sgid);
+    if (!portalAllows(settings, groupIds)) throw new AppError(403, 'Your server groups do not give access to the portal');
     const nickname = online[0]?.nickname ?? user.nickname;
     if (nickname !== user.nickname) await prisma.portalUser.update({ where: { id: user.id }, data: { nickname } });
     const profile: PortalProfile = {
-      serverName: await serverName(client, user.sid, `#${user.sid}`),
+      serverName: await portalServerName(client, user.sid, `TeamSpeak #${user.sid}`),
       uid: user.uid,
       nickname,
       online: online.length > 0,
       groups,
       linkedAt: user.createdAt.toISOString(),
+      features: portalFeaturesFor(settings, groupIds),
+      privacyUrl: settings.privacyUrl,
+      imprintUrl: settings.imprintUrl,
     };
     res.json(profile);
   } catch (err) { next(err); }
 });
+
+/**
+ * Mounted right behind portalRoutes for the whole /api/portal path (app.ts), so it covers every portal
+ * route wherever it sits: a TeamSpeak error reaches the visitor as a plain 503. TeamSpeak's own text (or
+ * the network error, which names the server's internal address) stays in the server log.
+ */
+export function portalErrors(err: unknown, req: Request, res: Response, next: NextFunction): void {
+  if (!(err instanceof TSApiError) || res.headersSent) { next(err); return; }
+  console.warn(`[Portal] ${req.method} ${req.originalUrl.split('?')[0]}: TeamSpeak error ${err.code} ${err.message}`);
+  res.status(503).json({ error: 'The TeamSpeak server cannot be reached right now' });
+}
