@@ -155,6 +155,26 @@
   },
   "layout": {},
   "portal": {
+    "loading": "Lädt…",
+    "notAvailableHere": "Diese Funktion steht dir nicht zur Verfügung, oder es gibt sie nicht.",
+    "nav": {
+      "label": "Portal-Funktionen"
+    },
+    "features": {
+      "profile": {
+        "name": "Mein Profil",
+        "description": "Nickname, Online-Status, Servergruppen und eindeutige ID."
+      }
+    },
+    "privacy": {
+      "title": "Datenschutz",
+      "text": "Bei der Anmeldung schickt dir der Server den Code als Privatnachricht in TeamSpeak. Der Betreiber dieses Portals speichert deine eindeutige ID, deinen Nickname, deine Datenbank-ID auf dem TeamSpeak-Server sowie wann du dich verknüpft und zuletzt angemeldet hast. Dein Browser behält die Anmeldung bis zum Abmelden und die Sprache; Cookies werden keine gesetzt."
+    },
+    "footer": {
+      "label": "Angaben des Betreibers",
+      "privacy": "Datenschutzerklärung",
+      "imprint": "Impressum"
+    },
     "title": "Self-Service-Portal",
     "signOut": "Abmelden",
     "notAvailable": "Das Self-Service-Portal ist auf diesem Server nicht verfügbar.",
@@ -179,6 +199,8 @@
       "linkedAt": "Verknüpft seit"
     },
     "errors": {
+      "featureOff": "Diese Funktion ist ausgeschaltet.",
+      "featureNotAllowed": "Deine Servergruppen geben keinen Zugang zu dieser Funktion.",
       "tooMany": "Zu viele Versuche. Bitte warte ein paar Minuten.",
       "wrongCode": "Der Code ist falsch oder nicht mehr gültig. Fordere bei Bedarf einen neuen an.",
       "notAllowed": "Deine Servergruppen geben keinen Zugang zum Portal.",
@@ -189,6 +211,29 @@
   },
   "pages": {
     "portalSettings": {
+      "unknownGroup": "Gruppe #{{id}} (nicht mehr auf dem Server)",
+      "hosting": {
+        "title": "Für alle erreichbar",
+        "public": "Jeder, der die Adresse dieses Managers erreicht, kann das Portal und seine Anmeldeseite öffnen. Die Anmeldeseite listet nur die virtuellen Server, deren Portal an ist.",
+        "proxy": "Die Anmelde-Limits zählen pro Besucheradresse. Hinter einem Reverse-Proxy muss TRUST_PROXY zu deinem Aufbau passen (prüfen unter Einstellungen → Netzwerk), sonst teilen sich alle Nutzer ein Limit und sperren sich gegenseitig aus.",
+        "private": "Soll die Admin-Oberfläche nicht aus dem Internet erreichbar sein, kann der Proxy nach außen nur das Portal durchlassen.",
+        "wiki": "Wie, steht im Wiki"
+      },
+      "legal": {
+        "title": "Links für deine Nutzer",
+        "hint": "Optional. Erscheinen unten auf jeder Portal-Seite, zum Beispiel deine Datenschutzerklärung und dein Impressum.",
+        "privacy": "Datenschutzerklärung (Adresse)",
+        "imprint": "Impressum (Adresse)",
+        "invalid": "Gib eine vollständige Adresse ein, die mit https:// oder http:// beginnt."
+      },
+      "features": {
+        "title": "Funktionen",
+        "hint": "Welche Funktionen des Portals an sind und für wen. Neue Funktionen starten ausgeschaltet.",
+        "alwaysOn": "Immer an",
+        "on": "An",
+        "groupsHint": "Nur für Mitglieder der angehakten Servergruppen. Nichts angehakt = alle, die sich anmelden dürfen.",
+        "more": "Weitere Funktionen erscheinen hier, sobald es sie gibt."
+      },
       "intro": "Ein optionaler Bereich für normale TeamSpeak-Nutzer, getrennt von dieser Admin-Oberfläche. Ein Nutzer meldet sich mit seiner TeamSpeak-Identität an: Das Portal schickt einen einmaligen Code als Privatnachricht an jede Verbindung dieser Identität, der Nutzer muss also online sein. Angemeldete Nutzer sehen nur ihre eigenen Daten und erreichen die Admin-Oberfläche nie.",
       "settingsTitle": "Einstellungen für diesen virtuellen Server",
       "enabled": "Portal an",

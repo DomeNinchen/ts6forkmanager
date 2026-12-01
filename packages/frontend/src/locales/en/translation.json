@@ -155,6 +155,26 @@
   },
   "layout": {},
   "portal": {
+    "loading": "Loading…",
+    "notAvailableHere": "This function is not available to you, or it does not exist.",
+    "nav": {
+      "label": "Portal functions"
+    },
+    "features": {
+      "profile": {
+        "name": "My profile",
+        "description": "Nickname, online state, server groups and unique ID."
+      }
+    },
+    "privacy": {
+      "title": "Privacy",
+      "text": "When you sign in, the server sends you the code as a private message in TeamSpeak. The operator of this portal keeps your unique ID, your nickname, your database ID on the TeamSpeak server, and when you linked and last signed in. Your browser keeps the sign-in until you sign out, and the language; no cookies are set."
+    },
+    "footer": {
+      "label": "Operator information",
+      "privacy": "Privacy policy",
+      "imprint": "Legal notice"
+    },
     "title": "Self-Service Portal",
     "signOut": "Sign out",
     "notAvailable": "The self-service portal is not available on this server.",
@@ -179,6 +199,8 @@
       "linkedAt": "Linked since"
     },
     "errors": {
+      "featureOff": "This function is switched off.",
+      "featureNotAllowed": "Your server groups do not give access to this function.",
       "tooMany": "Too many attempts. Please wait a few minutes.",
       "wrongCode": "The code is wrong or no longer valid. Request a new one if needed.",
       "notAllowed": "Your server groups do not give access to the portal.",
@@ -189,6 +211,29 @@
   },
   "pages": {
     "portalSettings": {
+      "unknownGroup": "Group #{{id}} (no longer on the server)",
+      "hosting": {
+        "title": "Reachable for everyone",
+        "public": "Everyone who can reach the address of this manager can open the portal and its sign-in page. The sign-in page lists only the virtual servers whose portal is on.",
+        "proxy": "The sign-in limits count per visitor address. Behind a reverse proxy, TRUST_PROXY must match your setup (check it under Settings → Network), otherwise all users share one limit and lock each other out.",
+        "private": "To keep the admin interface off the internet, the proxy can let only the portal through from outside.",
+        "wiki": "How, in the wiki"
+      },
+      "legal": {
+        "title": "Links for your users",
+        "hint": "Optional. Shown at the foot of every portal page, for example your privacy policy and legal notice.",
+        "privacy": "Privacy policy (address)",
+        "imprint": "Legal notice (address)",
+        "invalid": "Enter a complete address starting with https:// or http://."
+      },
+      "features": {
+        "title": "Functions",
+        "hint": "Which functions of the portal are on, and for whom. New functions start switched off.",
+        "alwaysOn": "Always on",
+        "on": "On",
+        "groupsHint": "Only for members of the ticked server groups. Nothing ticked = everyone who may sign in.",
+        "more": "More functions appear here as they arrive."
+      },
       "intro": "An optional area for ordinary TeamSpeak users, apart from this admin interface. A user signs in with their TeamSpeak identity: the portal sends a one-time code as a private message to every connection of that identity, so the user must be online. Signed-in users see only their own data and never reach the admin interface.",
       "settingsTitle": "Settings for this virtual server",
       "enabled": "Portal on",

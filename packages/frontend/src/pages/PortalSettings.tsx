@@ -2,22 +2,69 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Link2Off, UserRound } from 'lucide-react';
-import { PORTAL_CODE_MESSAGE_MAX, PORTAL_CODE_PLACEHOLDER, PORTAL_DEFAULTS, portalSettingsProblem, type PortalLinkEntry, type PortalSettings as Settings } from '@ts6/common';
+import { Globe, Link2Off, UserRound } from 'lucide-react';
+import {
+  PORTAL_CODE_MESSAGE_MAX,
+  PORTAL_CODE_PLACEHOLDER,
+  PORTAL_FEATURES,
+  PORTAL_URL_MAX,
+  portalDefaults,
+  portalSettingsProblem,
+  portalUrlProblem,
+  type PortalLinkEntry,
+  type PortalSettings as Settings,
+} from '@ts6/common';
 import { portalAdminApi } from '@/api/portal.api';
 import { useServerStore } from '@/stores/server.store';
 import { useServerGroups } from '@/hooks/use-groups';
 import { tsErrorMessage } from '@/lib/ts-errors';
 import { formatTempDate } from '@/components/temporary-groups/TemporaryGroups';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+
+const WIKI_DEPLOYMENT = 'https://github.com/DomeNinchen/ts6forkmanager/wiki/Deployment#a-public-self-service-portal';
+
+type ServerGroupRow = { sgid: number; name: string };
+
+/**
+ * Ticks for server groups; nothing ticked means "no limit" wherever it is used here. A stored group that
+ * TeamSpeak no longer lists (deleted since) stays visible and ticked, so it can be taken out: otherwise
+ * the page would look like "no limit" while the backend still requires that group.
+ */
+function GroupChecklist({ groups, loaded, selected, onChange, label }: {
+  groups: ServerGroupRow[];
+  loaded: boolean;
+  selected: number[];
+  onChange: (next: number[]) => void;
+  label: string;
+}) {
+  const { t } = useTranslation();
+  const missing: ServerGroupRow[] = loaded
+    ? selected.filter((id) => !groups.some((g) => g.sgid === id)).map((id) => ({ sgid: id, name: t('pages.portalSettings.unknownGroup', { id }) }))
+    : [];
+  return (
+    <div role="group" aria-label={label} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      {[...groups, ...missing].map((g) => (
+        <label key={g.sgid} className="flex min-w-0 items-center gap-2">
+          <Checkbox
+            checked={selected.includes(g.sgid)}
+            onCheckedChange={(v) => onChange(v === true ? [...selected, g.sgid] : selected.filter((x) => x !== g.sgid))}
+          />
+          <span className="truncate">{g.name}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
 
 // Admin page of the self-service portal (roadmap #28/#29) for the selected virtual server.
 export default function PortalSettings() {
@@ -27,7 +74,7 @@ export default function PortalSettings() {
   const settingsQ = useQuery({ queryKey: ['portal-settings', c, s], queryFn: () => portalAdminApi.settings(c!, s!), enabled: !!c && !!s });
   const linksQ = useQuery({ queryKey: ['portal-links', c, s], queryFn: () => portalAdminApi.links(c!, s!), enabled: !!c && !!s });
   const groupsQ = useServerGroups();
-  const [draft, setDraft] = useState<Settings>(PORTAL_DEFAULTS);
+  const [draft, setDraft] = useState<Settings>(portalDefaults);
   const [unlink, setUnlink] = useState<PortalLinkEntry | null>(null);
   useEffect(() => { if (settingsQ.data) setDraft(settingsQ.data); }, [settingsQ.data]);
 
@@ -45,12 +92,20 @@ export default function PortalSettings() {
 
   if (settingsQ.isLoading) return <PageLoader />;
   // Regular server groups only (type 1); templates and query groups cannot hold a portal user.
-  const groups = ((groupsQ.data ?? []) as any[]).filter((g) => String(g.type) === '1');
-  const problem = portalSettingsProblem(draft);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(settingsQ.data ?? PORTAL_DEFAULTS);
-  const toggleGroup = (sgid: number, on: boolean) =>
-    setDraft((d) => ({ ...d, allowedGroups: on ? [...d.allowedGroups, sgid] : d.allowedGroups.filter((g) => g !== sgid) }));
+  const groups: ServerGroupRow[] = ((groupsQ.data ?? []) as any[])
+    .filter((g) => String(g.type) === '1')
+    .map((g) => ({ sgid: Number(g.sgid), name: String(g.name) }));
+  const messageMissingCode = !draft.codeMessage.includes(PORTAL_CODE_PLACEHOLDER);
+  const privacyUrlProblem = portalUrlProblem(draft.privacyUrl);
+  const imprintUrlProblem = portalUrlProblem(draft.imprintUrl);
+  const invalid = !!portalSettingsProblem(draft);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settingsQ.data ?? portalDefaults());
   const portalUrl = `${window.location.origin}/portal`;
+  const setFeature = (id: string, change: Partial<{ enabled: boolean; groups: number[] }>) =>
+    setDraft((d) => {
+      const current = (d.features[id] as typeof d.features[string] | undefined) ?? { enabled: false, groups: [] };
+      return { ...d, features: { ...d.features, [id]: { ...current, ...change } } };
+    });
 
   return (
     <div className="space-y-6">
@@ -67,21 +122,27 @@ export default function PortalSettings() {
           <p className="text-muted-foreground">
             {t('pages.portalSettings.address')} <code className="break-all font-mono text-xs text-foreground">{portalUrl}</code>
           </p>
+          {/* Hosting (stage 2, his decision 6): what being public means for the setup in front of the manager. */}
+          <div role="note" className="flex gap-2.5 rounded-md border border-border bg-muted/40 p-3 text-muted-foreground">
+            <Globe className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <div className="space-y-1">
+              <p className="font-medium text-foreground">{t('pages.portalSettings.hosting.title')}</p>
+              <p>{t('pages.portalSettings.hosting.public')}</p>
+              <p>{t('pages.portalSettings.hosting.proxy')}</p>
+              <p>
+                {t('pages.portalSettings.hosting.private')}{' '}
+                <a href={WIKI_DEPLOYMENT} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-4 hover:underline">
+                  {t('pages.portalSettings.hosting.wiki')}
+                </a>
+              </p>
+            </div>
+          </div>
 
           <div className="space-y-2">
             <Label>{t('pages.portalSettings.groups')}</Label>
             <p className="text-muted-foreground">{t('pages.portalSettings.groupsHint')}</p>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {groups.map((g) => {
-                const sgid = Number(g.sgid);
-                return (
-                  <label key={sgid} className="flex min-w-0 items-center gap-2">
-                    <Checkbox checked={draft.allowedGroups.includes(sgid)} onCheckedChange={(v) => toggleGroup(sgid, v === true)} />
-                    <span className="truncate">{g.name}</span>
-                  </label>
-                );
-              })}
-            </div>
+            <GroupChecklist groups={groups} loaded={groupsQ.isSuccess} selected={draft.allowedGroups} label={t('pages.portalSettings.groups')}
+              onChange={(next) => setDraft((d) => ({ ...d, allowedGroups: next }))} />
           </div>
 
           <div className="space-y-2">
@@ -89,17 +150,75 @@ export default function PortalSettings() {
             <Textarea id="portal-message" rows={3} maxLength={PORTAL_CODE_MESSAGE_MAX} value={draft.codeMessage}
               onChange={(e) => setDraft((d) => ({ ...d, codeMessage: e.target.value }))} />
             <p className="text-muted-foreground">{t('pages.portalSettings.messageHint', { placeholder: PORTAL_CODE_PLACEHOLDER })}</p>
-            {problem && <p role="alert" className="text-destructive">{t('pages.portalSettings.messageMissingCode', { placeholder: PORTAL_CODE_PLACEHOLDER })}</p>}
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => save.mutate(draft)} disabled={!dirty || !!problem || save.isPending}>
-              {save.isPending ? t('common.saving') : t('common.save')}
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setDraft((d) => ({ ...d, codeMessage: PORTAL_DEFAULTS.codeMessage }))}>
+            {messageMissingCode && <p role="alert" className="text-destructive">{t('pages.portalSettings.messageMissingCode', { placeholder: PORTAL_CODE_PLACEHOLDER })}</p>}
+            <Button size="sm" variant="outline" onClick={() => setDraft((d) => ({ ...d, codeMessage: portalDefaults().codeMessage }))}>
               {t('pages.portalSettings.defaultMessage')}
             </Button>
           </div>
+
+          {/* Operator links (his decision 5), shown at the foot of every portal page. */}
+          <div className="space-y-3">
+            <div>
+              <p className="font-medium">{t('pages.portalSettings.legal.title')}</p>
+              <p className="text-muted-foreground">{t('pages.portalSettings.legal.hint')}</p>
+            </div>
+            {([
+              ['privacyUrl', 'portal-privacy-url', t('pages.portalSettings.legal.privacy'), privacyUrlProblem],
+              ['imprintUrl', 'portal-imprint-url', t('pages.portalSettings.legal.imprint'), imprintUrlProblem],
+            ] as const).map(([key, id, label, problem]) => (
+              <div key={key} className="space-y-1.5">
+                <Label htmlFor={id}>{label}</Label>
+                <Input id={id} type="url" inputMode="url" placeholder="https://" maxLength={PORTAL_URL_MAX} value={draft[key]}
+                  aria-invalid={!!problem} onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value.trim() }))} />
+                {problem && <p role="alert" className="text-destructive">{t('pages.portalSettings.legal.invalid')}</p>}
+              </div>
+            ))}
+          </div>
+
+          {/* The portal's functions and who may use them (stage 2, his decision 1). */}
+          <div className="space-y-3">
+            <div>
+              <p className="font-medium">{t('pages.portalSettings.features.title')}</p>
+              <p className="text-muted-foreground">{t('pages.portalSettings.features.hint')}</p>
+            </div>
+            <ul className="divide-y divide-border rounded-md border border-border">
+              {PORTAL_FEATURES.map((feature) => {
+                const rights = draft.features[feature.id] ?? { enabled: false, groups: [] };
+                return (
+                  <li key={feature.id} className="space-y-3 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p id={`portal-feature-name-${feature.id}`} className="font-medium">{t(`portal.features.${feature.id}.name`)}</p>
+                        <p className="text-muted-foreground">{t(`portal.features.${feature.id}.description`)}</p>
+                      </div>
+                      {feature.alwaysOn
+                        ? <Badge variant="secondary">{t('pages.portalSettings.features.alwaysOn')}</Badge>
+                        : (
+                          <div className="flex items-center gap-2">
+                            {/* Named by the function and "On", not "On" alone: every function's switch reads the same otherwise. */}
+                            <Switch id={`portal-feature-${feature.id}`} checked={rights.enabled} onCheckedChange={(v) => setFeature(feature.id, { enabled: v })}
+                              aria-labelledby={`portal-feature-name-${feature.id} portal-feature-on-${feature.id}`} />
+                            <Label id={`portal-feature-on-${feature.id}`} htmlFor={`portal-feature-${feature.id}`}>{t('pages.portalSettings.features.on')}</Label>
+                          </div>
+                        )}
+                    </div>
+                    {!feature.alwaysOn && rights.enabled && (
+                      <div className="space-y-2">
+                        <p className="text-muted-foreground">{t('pages.portalSettings.features.groupsHint')}</p>
+                        <GroupChecklist groups={groups} loaded={groupsQ.isSuccess} selected={rights.groups} label={t(`portal.features.${feature.id}.name`)}
+                          onChange={(next) => setFeature(feature.id, { groups: next })} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="text-muted-foreground">{t('pages.portalSettings.features.more')}</p>
+          </div>
+
+          <Button size="sm" onClick={() => save.mutate(draft)} disabled={!dirty || invalid || save.isPending}>
+            {save.isPending ? t('common.saving') : t('common.save')}
+          </Button>
         </CardContent>
       </Card>
 
