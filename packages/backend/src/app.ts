@@ -19,6 +19,8 @@ import { serverGroupRoutes } from './routes/server-groups.routes.js';
 import { temporaryGroupRoutes } from './routes/temporary-groups.routes.js';
 import { supportQueueRoutes } from './routes/support-queue.routes.js';
 import { raidProtectionRoutes } from './routes/raid-protection.routes.js';
+import { portalRoutes } from './routes/portal.routes.js';
+import { portalAdminRoutes } from './routes/portal-admin.routes.js';
 import { channelGroupRoutes } from './routes/channel-groups.routes.js';
 import { permissionRoutes } from './routes/permissions.routes.js';
 import { banRoutes } from './routes/bans.routes.js';
@@ -119,6 +121,20 @@ export function createApp(): Express {
   // Public widget routes (unauthenticated — embeddable on external sites)
   app.use('/api/widget', widgetPublicRoutes);
 
+  // Self-service portal for TeamSpeak users (roadmap #28/#29): its own sign-in and tokens, never accepted
+  // by authMiddleware (see utils/portal-auth.ts). Sign-in attempts and refreshes are limited per address;
+  // the per-identity limit sits in utils/portal-codes.ts.
+  const portalLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Too many attempts, please try again later' },
+  });
+  app.use('/api/portal/login', portalLimiter);
+  app.use('/api/portal/auth', portalLimiter);
+  app.use('/api/portal', portalRoutes);
+
   // One-time file download links (unauthenticated — the link itself is the
   // credential, see file-downloads.routes.ts)
   app.use('/api/file-downloads', fileDownloadRoutes);
@@ -208,6 +224,8 @@ export function createApp(): Express {
     { method: 'POST', path: '/cases/:id/close', permission: 'clients.move' },
   ]);
   // Raid protection (R15): seen like kicking a client; switched on and set up by admins only.
+  // Self-service portal setup and linked identities: admin-only.
+  serverScoped('vs/:sid/portal', portalAdminRoutes);
   serverScoped('vs/:sid/raid-protection', raidProtectionRoutes, [
     { method: 'GET', path: '/', permission: 'clients.kick' },
     { method: 'GET', path: '/incidents', permission: 'clients.kick' },

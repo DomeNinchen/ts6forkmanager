@@ -105,6 +105,9 @@ const model = (name: string) => new Proxy({}, {
     // on voice port 9987 = virtual server 1 (see the connection pool stand-in below).
     if (name === 'musicBot' && op === 'findUnique') return { id: 3, serverConfigId: GRANTED_CONFIG, voicePort: 9987 };
     if (name === 'playlist' && op === 'findUnique') return { id: 3, musicBotId: 3 };
+    // Portal identities: 1 on virtual server 1 (portal on), 2 on virtual server 2 (portal off).
+    if (name === 'portalUser' && op === 'findUnique' && [1, 2].includes(args.where.id)) return { id: args.where.id, serverConfigId: GRANTED_CONFIG, sid: args.where.id };
+    if (name === 'portalSettings' && op === 'findUnique' && args.where.serverConfigId_sid?.sid === 1) return { settings: JSON.stringify({ enabled: true }) };
     if (op === 'findMany') return [];
     if (op === 'count') return 0;
     if (op === 'create' || op === 'update' || op === 'upsert') return { id: 1 };
@@ -127,6 +130,9 @@ after(() => {
   if (tempMusicDir) fs.rmSync(tempMusicDir, { recursive: true, force: true });
 });
 const tokens = ROLES.map((role, i) => jwt.sign({ id: i + 1, username: role, role }, config.jwtSecret, { algorithm: 'HS256' }));
+// A self-service portal sign-in whose portal user id equals the admin's user id (1): it must still reach nothing.
+const { signPortalAccess } = await import('../utils/portal-auth.js');
+const portalToken = signPortalAccess({ id: 1, serverConfigId: GRANTED_CONFIG, sid: 1 });
 
 /** Fills the path parameters: the server connection under test, virtual server 1, '3' for any other id. */
 function concrete(p: string, configId: number): string {
@@ -142,8 +148,9 @@ async function buildMatrix(): Promise<Record<string, Record<string, string>>> {
   const matrix: Record<string, Record<string, string>> = {};
   for (const r of routes) {
     // Unauthenticated public routes are not this test's business.
-    if (!r.path.startsWith('/api/') || /^\/api\/(setup|public-config|widget|file-downloads|backup-downloads|auth)(\/|$)/.test(r.path)) continue;
+    if (!r.path.startsWith('/api/') || /^\/api\/(setup|public-config|widget|file-downloads|backup-downloads|auth|portal)(\/|$)/.test(r.path)) continue;
     const row: Record<string, string> = {};
+    row.portal = await call(r.method, concrete(r.path, GRANTED_CONFIG), portalToken);
     for (let i = 0; i < ROLES.length; i++) {
       row[ROLES[i]] = await call(r.method, concrete(r.path, GRANTED_CONFIG), tokens[i]);
       if (r.path.includes(':configId')) row[`${ROLES[i]} (no grant)`] = await call(r.method, concrete(r.path, FOREIGN_CONFIG), tokens[i]);
@@ -173,6 +180,23 @@ test('the access matrix equals the reviewed snapshot', () => {
 test('the matrix found the routes it is meant to guard', () => {
   assert.ok(Object.keys(matrix).length > 150, `only ${Object.keys(matrix).length} routes found - did the router layout change?`);
   assert.equal(matrix['POST /api/servers/:configId/vs/:sid/clients/:clid/kick']?.admin, 'ok');
+});
+
+test('a portal sign-in is refused on every route of the admin API', () => {
+  const reached = Object.entries(matrix).filter(([, row]) => row.portal !== '401').map(([key, row]) => `${key}: ${row.portal}`);
+  assert.deepEqual(reached, []);
+});
+
+test('the portal routes take only portal sign-ins, for a virtual server whose portal is on', async () => {
+  assert.equal(await call('GET', '/api/portal/me', portalToken), 'ok', 'positive control');
+  for (const t of tokens) assert.equal(await call('GET', '/api/portal/me', t), '401', 'an admin-interface token');
+  // The token names virtual server 2, its identity lives on 1: refused.
+  assert.equal(await call('GET', '/api/portal/me', signPortalAccess({ id: 1, serverConfigId: GRANTED_CONFIG, sid: 2 })), '401');
+  assert.equal(await call('GET', '/api/portal/me', signPortalAccess({ id: 1, serverConfigId: FOREIGN_CONFIG, sid: 1 })), '401');
+  // Identity 2 is on virtual server 2, where the portal is off.
+  assert.equal(await call('GET', '/api/portal/me', signPortalAccess({ id: 2, serverConfigId: GRANTED_CONFIG, sid: 2 })), '404');
+  // An unlinked (unknown) identity.
+  assert.equal(await call('GET', '/api/portal/me', signPortalAccess({ id: 5, serverConfigId: GRANTED_CONFIG, sid: 1 })), '401');
 });
 
 // Independent of the snapshot: areas no permission can open, whatever the role templates say.
