@@ -4,11 +4,15 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.137.2 · frontend 3.162.2 · sidecar 2.6.1**
+Versions at the end of the month: **backend 2.137.2 · frontend 3.162.2 · sidecar 2.6.2**
 
 ### New Features
 
 - **Self-service portal for TeamSpeak users** — An optional area at `/portal` for ordinary TeamSpeak users, apart from the admin interface: a user signs in with their TeamSpeak identity (current nickname or unique ID), gets a one-time code as a private message in TeamSpeak on every connection of that identity, and after entering it sees **My profile** with their nickname, online state, server groups and unique ID. No password; a sign-in lasts 7 days. Codes have 8 characters, are valid for 10 minutes and once, and are limited per address and per identity; the page answers the same whether an identity exists, is online or not. Portal sign-ins never reach the admin interface. Admins switch it on per virtual server (off by default) on the new **Self-Service Portal** page, can limit it to server groups, change the code message, and see the linked identities with **Unlink**. *backend 2.137.0, frontend 3.162.0* [#479](https://github.com/DomeNinchen/ts6forkmanager/pull/479)
+
+### Improvements
+
+- **Video sidecar on `pion/webrtc` 4.2.29** — The WebRTC library behind video streams moves from 4.2.20 to 4.2.29 (with `pion/ice` 4.4.9 and `pion/srtp` 3.1.3), which brings the upstream fixes and hardening of the last nine releases for connection setup, ICE and SRTP. What viewers receive stays the same: the sidecar keeps offering streams without RTP header encryption (Cryptex), which the new version would otherwise offer by default. *sidecar 2.6.2*
 
 ### Security
 
