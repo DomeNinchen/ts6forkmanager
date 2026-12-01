@@ -12,7 +12,7 @@ Versions at the end of the month: **backend 2.137.2 · frontend 3.162.2 · sidec
 
 ### Improvements
 
-- **Video sidecar on `pion/webrtc` 4.2.29** — The WebRTC library behind video streams moves from 4.2.20 to 4.2.29 (with `pion/ice` 4.4.9 and `pion/srtp` 3.1.3), which brings the upstream fixes and hardening of the last nine releases for connection setup, ICE and SRTP. What viewers receive stays the same: the sidecar keeps offering streams without RTP header encryption (Cryptex), which the new version would otherwise offer by default. *sidecar 2.6.2*
+- **Video sidecar on `pion/webrtc` 4.2.29** — The WebRTC library behind video streams moves from 4.2.20 to 4.2.29 (with `pion/ice` 4.4.9 and `pion/srtp` 3.1.3), which brings the upstream fixes and hardening of the last nine releases for connection setup, ICE and SRTP. What viewers receive stays the same: the sidecar keeps offering streams without RTP header encryption (Cryptex), which the new version would otherwise offer by default. *sidecar 2.6.2* [#484](https://github.com/DomeNinchen/ts6forkmanager/pull/484)
 
 ### Security
 
