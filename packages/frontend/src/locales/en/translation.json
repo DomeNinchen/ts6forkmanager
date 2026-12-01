@@ -141,6 +141,7 @@
       "complaints": "Complaints",
       "support": "Support Queue",
       "raidProtection": "Raid Protection",
+      "portal": "Self-Service Portal",
       "messages": "Messages",
       "serverLogs": "Server Logs",
       "queryConsole": "Query Console",
@@ -153,7 +154,65 @@
     }
   },
   "layout": {},
+  "portal": {
+    "title": "Self-Service Portal",
+    "signOut": "Sign out",
+    "notAvailable": "The self-service portal is not available on this server.",
+    "signIn": {
+      "title": "Sign in with your TeamSpeak identity",
+      "intro": "Stay connected to the TeamSpeak server. You will get a one-time code as a private message in TeamSpeak.",
+      "server": "Server",
+      "identity": "Nickname or unique ID",
+      "identityHint": "Your current nickname on the server (exactly as shown) or your unique ID.",
+      "sendCode": "Send code",
+      "sent": "If this identity is online on the server and may use the portal, it has just received a private message with a code. Nothing arrived? Connect to the server and try again.",
+      "code": "Code from the private message",
+      "confirm": "Sign in",
+      "back": "Back"
+    },
+    "profile": {
+      "online": "Online",
+      "offline": "Offline",
+      "uid": "Unique ID",
+      "groups": "Server groups",
+      "noGroups": "None",
+      "linkedAt": "Linked since"
+    },
+    "errors": {
+      "tooMany": "Too many attempts. Please wait a few minutes.",
+      "wrongCode": "The code is wrong or no longer valid. Request a new one if needed.",
+      "notAllowed": "Your server groups do not give access to the portal.",
+      "off": "The portal is switched off on this server.",
+      "unreachable": "The TeamSpeak server cannot be reached right now. Please try again later.",
+      "generic": "Something went wrong. Please try again."
+    }
+  },
   "pages": {
+    "portalSettings": {
+      "intro": "An optional area for ordinary TeamSpeak users, apart from this admin interface. A user signs in with their TeamSpeak identity: the portal sends a one-time code as a private message to every connection of that identity, so the user must be online. Signed-in users see only their own data and never reach the admin interface.",
+      "settingsTitle": "Settings for this virtual server",
+      "enabled": "Portal on",
+      "address": "Address for your users:",
+      "groups": "Who may sign in",
+      "groupsHint": "Members of the ticked server groups only. Nothing ticked = every identity on this virtual server.",
+      "message": "Message with the code",
+      "messageHint": "Sent as a private message in TeamSpeak; {{placeholder}} is replaced by the code. The sender is the nickname of this connection's query login.",
+      "messageMissingCode": "The message must contain {{placeholder}}.",
+      "defaultMessage": "Default text",
+      "saved": "Portal settings saved",
+      "linksTitle": "Linked identities",
+      "noLinks": "No identity is linked yet.",
+      "columns": {
+        "nickname": "Nickname",
+        "uid": "Unique ID",
+        "linked": "Linked",
+        "lastSignIn": "Last sign-in"
+      },
+      "unlink": "Unlink",
+      "unlinkTitle": "Unlink this identity?",
+      "unlinkDescription": "{{nickname}} is signed out of the portal at once. They can link again with a new code as long as the portal lets them in.",
+      "unlinked": "Identity unlinked"
+    },
     "noServerSelected": "No server selected",
     "bans": {
       "lastNickname": "Last Nickname",

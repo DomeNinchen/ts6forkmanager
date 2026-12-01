@@ -141,6 +141,7 @@
       "complaints": "Beschwerden",
       "support": "Support-Warteschlange",
       "raidProtection": "Raid-Schutz",
+      "portal": "Self-Service-Portal",
       "messages": "Nachrichten",
       "serverLogs": "Server-Logs",
       "queryConsole": "Query-Konsole",
@@ -153,7 +154,65 @@
     }
   },
   "layout": {},
+  "portal": {
+    "title": "Self-Service-Portal",
+    "signOut": "Abmelden",
+    "notAvailable": "Das Self-Service-Portal ist auf diesem Server nicht verfügbar.",
+    "signIn": {
+      "title": "Mit deiner TeamSpeak-Identität anmelden",
+      "intro": "Bleib mit dem TeamSpeak-Server verbunden. Du bekommst einen einmaligen Code als Privatnachricht in TeamSpeak.",
+      "server": "Server",
+      "identity": "Nickname oder eindeutige ID",
+      "identityHint": "Dein aktueller Nickname auf dem Server (genau wie angezeigt) oder deine eindeutige ID.",
+      "sendCode": "Code senden",
+      "sent": "Wenn diese Identität gerade auf dem Server online ist und das Portal nutzen darf, hat sie eben eine Privatnachricht mit einem Code bekommen. Nichts angekommen? Verbinde dich mit dem Server und versuche es erneut.",
+      "code": "Code aus der Privatnachricht",
+      "confirm": "Anmelden",
+      "back": "Zurück"
+    },
+    "profile": {
+      "online": "Online",
+      "offline": "Offline",
+      "uid": "Eindeutige ID",
+      "groups": "Servergruppen",
+      "noGroups": "Keine",
+      "linkedAt": "Verknüpft seit"
+    },
+    "errors": {
+      "tooMany": "Zu viele Versuche. Bitte warte ein paar Minuten.",
+      "wrongCode": "Der Code ist falsch oder nicht mehr gültig. Fordere bei Bedarf einen neuen an.",
+      "notAllowed": "Deine Servergruppen geben keinen Zugang zum Portal.",
+      "off": "Das Portal ist auf diesem Server ausgeschaltet.",
+      "unreachable": "Der TeamSpeak-Server ist gerade nicht erreichbar. Bitte versuche es später erneut.",
+      "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+    }
+  },
   "pages": {
+    "portalSettings": {
+      "intro": "Ein optionaler Bereich für normale TeamSpeak-Nutzer, getrennt von dieser Admin-Oberfläche. Ein Nutzer meldet sich mit seiner TeamSpeak-Identität an: Das Portal schickt einen einmaligen Code als Privatnachricht an jede Verbindung dieser Identität, der Nutzer muss also online sein. Angemeldete Nutzer sehen nur ihre eigenen Daten und erreichen die Admin-Oberfläche nie.",
+      "settingsTitle": "Einstellungen für diesen virtuellen Server",
+      "enabled": "Portal an",
+      "address": "Adresse für deine Nutzer:",
+      "groups": "Wer sich anmelden darf",
+      "groupsHint": "Nur Mitglieder der angehakten Servergruppen. Nichts angehakt = jede Identität auf diesem virtuellen Server.",
+      "message": "Nachricht mit dem Code",
+      "messageHint": "Wird als Privatnachricht in TeamSpeak geschickt; {{placeholder}} wird durch den Code ersetzt. Absender ist der Nickname des Query-Logins dieser Verbindung.",
+      "messageMissingCode": "Die Nachricht muss {{placeholder}} enthalten.",
+      "defaultMessage": "Standardtext",
+      "saved": "Portal-Einstellungen gespeichert",
+      "linksTitle": "Verknüpfte Identitäten",
+      "noLinks": "Noch keine Identität verknüpft.",
+      "columns": {
+        "nickname": "Nickname",
+        "uid": "Eindeutige ID",
+        "linked": "Verknüpft",
+        "lastSignIn": "Letzte Anmeldung"
+      },
+      "unlink": "Verknüpfung lösen",
+      "unlinkTitle": "Verknüpfung lösen?",
+      "unlinkDescription": "{{nickname}} wird sofort aus dem Portal abgemeldet. Mit einem neuen Code ist eine neue Verknüpfung möglich, solange das Portal die Identität zulässt.",
+      "unlinked": "Verknüpfung gelöst"
+    },
     "noServerSelected": "Kein Server ausgewählt",
     "bans": {
       "lastNickname": "Letzter Nickname",

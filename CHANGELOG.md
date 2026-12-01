@@ -4,7 +4,11 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.136.0 · frontend 3.161.0 · sidecar 2.6.1**
+Versions at the end of the month: **backend 2.137.0 · frontend 3.162.0 · sidecar 2.6.1**
+
+### New Features
+
+- **Self-service portal for TeamSpeak users** — An optional area at `/portal` for ordinary TeamSpeak users, apart from the admin interface: a user signs in with their TeamSpeak identity (current nickname or unique ID), gets a one-time code as a private message in TeamSpeak on every connection of that identity, and after entering it sees **My profile** with their nickname, online state, server groups and unique ID. No password; a sign-in lasts 7 days. Codes have 8 characters, are valid for 10 minutes and once, and are limited per address and per identity; the page answers the same whether an identity exists, is online or not. Portal sign-ins never reach the admin interface. Admins switch it on per virtual server (off by default) on the new **Self-Service Portal** page, can limit it to server groups, change the code message, and see the linked identities with **Unlink**. *backend 2.137.0, frontend 3.162.0* [#479](https://github.com/DomeNinchen/ts6forkmanager/pull/479)
 
 ### Security
 

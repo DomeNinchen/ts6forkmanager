@@ -140,6 +140,8 @@ Starting from a fresh server? The wiki's [Install on Debian 13](https://github.c
 
 **Access and appearance**
 
+- **Self-service portal**: an optional area at `/portal` for ordinary TeamSpeak users, switched on per virtual server. Users sign in with their TeamSpeak identity through a one-time code sent to them in TeamSpeak, without a password, and see only their own profile (nickname, online state, server groups). It is kept apart from the admin interface, which a portal sign-in never reaches. → [Wiki](https://github.com/DomeNinchen/ts6forkmanager/wiki/Self-Service-Portal)
+
 - **Security**: six built-in roles (admin, server admin, moderator, bot operator, music operator, viewer) built from individual permissions, editable and joined by roles of your own, with access per server and virtual server checked by the backend, two-factor sign-in, Single Sign-On via OpenID Connect, and encrypted stored credentials. → [Wiki](https://github.com/DomeNinchen/ts6forkmanager/wiki/Users-and-Roles)
 - **Privacy**: no third-party requests, no HTTP cookies, and only what is needed stored in the browser. This describes the software and is not legal advice. → [Wiki](https://github.com/DomeNinchen/ts6forkmanager/wiki/Privacy-and-Hosting)
 - **Appearance**: two layouts (Cockpit and Lounge), eleven themes and ten accent colours, as an installation default that each user can override, and a global search (Ctrl+K) that opens any page, settings tab, client (online or from the client database), channel, group, flow or music bot the role may use. → [Wiki](https://github.com/DomeNinchen/ts6forkmanager/wiki/Themes-and-Appearance)
