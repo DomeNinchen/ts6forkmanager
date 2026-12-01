@@ -3,7 +3,9 @@ import { normalizePortalSettings, portalSettingsProblem, type PortalLinkEntry, t
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { requireRole } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error-handler.js';
-import { getPortalSettings } from '../utils/portal.js';
+import type { ConnectionPool } from '../ts-client/connection-pool.js';
+import { getPortalSettings, portalClient } from '../utils/portal.js';
+import { checkSelectableGroups } from '../utils/portal-groups.js';
 
 // The admin side of the self-service portal, per virtual server: switch it on, choose who may sign in,
 // the code message, which functions are on and for whom, the operator's links, and the list of linked
@@ -42,7 +44,18 @@ portalAdminRoutes.put('/settings', requireRole('admin'), async (req: Request, re
   } catch (err) { next(err); }
 });
 
-portalAdminRoutes.get('/links', requireRole('admin'), async (req: Request, res: Response, next) => {
+// The function "Groups" (roadmap #30): every regular server group with what speaks against making it
+// selectable - checked with the connection that gives the groups (Bot Identity, else the main one).
+portalAdminRoutes.get('/group-check', requireRole('admin'), async (req: Request, res: Response, next) => {
+  try {
+    const { prisma, serverConfigId, sid } = scope(req);
+    const pool = req.app.locals.connectionPool as ConnectionPool;
+    portalClient(pool, serverConfigId);
+    res.json(await checkSelectableGroups(prisma, pool.getBotClient(serverConfigId), serverConfigId, sid));
+  } catch (err) { next(err); }
+});
+
+portalAdminRoutes.get('/links',requireRole('admin'), async (req: Request, res: Response, next) => {
   try {
     const { prisma, serverConfigId, sid } = scope(req);
     const rows = await prisma.portalUser.findMany({ where: { serverConfigId, sid }, orderBy: { lastLoginAt: 'desc' } });
