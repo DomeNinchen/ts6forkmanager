@@ -19,7 +19,7 @@ import { serverGroupRoutes } from './routes/server-groups.routes.js';
 import { temporaryGroupRoutes } from './routes/temporary-groups.routes.js';
 import { supportQueueRoutes } from './routes/support-queue.routes.js';
 import { raidProtectionRoutes } from './routes/raid-protection.routes.js';
-import { portalRoutes } from './routes/portal.routes.js';
+import { portalErrors, portalRoutes } from './routes/portal.routes.js';
 import { portalAdminRoutes } from './routes/portal-admin.routes.js';
 import { channelGroupRoutes } from './routes/channel-groups.routes.js';
 import { permissionRoutes } from './routes/permissions.routes.js';
@@ -60,6 +60,10 @@ import { changeLogRoutes } from './routes/change-log.routes.js';
 import { backupRoutes, backupDownloadRoutes } from './routes/backups.routes.js';
 import { changeLogMiddleware } from './middleware/change-log.js';
 import { recordRateLimitHit } from './utils/connection-journal.js';
+
+/** Self-service portal requests per address and 15 minutes: sign-in steps, and token refreshes on their own. */
+export const PORTAL_SIGN_IN_LIMIT = 20;
+export const PORTAL_REFRESH_LIMIT = 120;
 
 export function createApp(): Express {
   const app = express();
@@ -122,18 +126,20 @@ export function createApp(): Express {
   app.use('/api/widget', widgetPublicRoutes);
 
   // Self-service portal for TeamSpeak users (roadmap #28/#29): its own sign-in and tokens, never accepted
-  // by authMiddleware (see utils/portal-auth.ts). Sign-in attempts and refreshes are limited per address;
-  // the per-identity limit sits in utils/portal-codes.ts.
-  const portalLimiter = rateLimit({
+  // by authMiddleware (see utils/portal-auth.ts). Sign-in attempts and token refreshes are limited per
+  // address, each on its own (stage 2, his decision 7): many signed-in users behind one address (mobile
+  // network, LAN party) refresh about every 15 minutes and must not use up the sign-in attempts. The
+  // per-identity limit sits in utils/portal-codes.ts.
+  const portalLimit = (max: number) => rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 20,
+    max,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many attempts, please try again later' },
   });
-  app.use('/api/portal/login', portalLimiter);
-  app.use('/api/portal/auth', portalLimiter);
-  app.use('/api/portal', portalRoutes);
+  app.use('/api/portal/login', portalLimit(PORTAL_SIGN_IN_LIMIT));
+  app.use('/api/portal/auth', portalLimit(PORTAL_REFRESH_LIMIT));
+  app.use('/api/portal', portalRoutes, portalErrors);
 
   // One-time file download links (unauthenticated — the link itself is the
   // credential, see file-downloads.routes.ts)

@@ -1,11 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import jwt from 'jsonwebtoken';
-import { PORTAL_CODE_LENGTH, PORTAL_CODE_TTL_MS, PORTAL_DEFAULTS, portalSettingsProblem } from '@ts6/common';
+import {
+  PORTAL_CODE_LENGTH,
+  PORTAL_CODE_TTL_MS,
+  PORTAL_URL_MAX,
+  normalizePortalSettings,
+  portalDefaults,
+  portalSettingsProblem,
+  portalUrlProblem,
+  type PortalSettings,
+} from '@ts6/common';
 import { config } from '../config.js';
 import { PORTAL_CODE_TRIES, PORTAL_CODES_PER_UID, PORTAL_UID_WINDOW_MS, PortalCodes, newPortalCode } from './portal-codes.js';
 import { signPortalAccess, verifyPortalAccess } from './portal-auth.js';
-import { findPortalIdentity, portalAllows, portalCodeMessage } from './portal.js';
+import { findPortalIdentity, portalAllows, portalCodeMessage, portalFeatureAllowed, portalFeaturesFor } from './portal.js';
 import type { ListedClient } from './support-queue.js';
 
 const ME = { uid: 'uidA=', cldbid: 7, nickname: 'Anna' };
@@ -89,17 +98,101 @@ test('the identity is found by exact UID or exact nickname, with every connectio
 });
 
 test('the allowed groups: empty lets everyone in, otherwise one listed group is needed', () => {
-  assert.equal(portalAllows({ ...PORTAL_DEFAULTS, allowedGroups: [] }, []), true);
-  assert.equal(portalAllows({ ...PORTAL_DEFAULTS, allowedGroups: [9] }, [8]), false);
-  assert.equal(portalAllows({ ...PORTAL_DEFAULTS, allowedGroups: [9] }, [8, 9]), true);
+  assert.equal(portalAllows({ ...portalDefaults(), allowedGroups: [] }, []), true);
+  assert.equal(portalAllows({ ...portalDefaults(), allowedGroups: [9] }, [8]), false);
+  assert.equal(portalAllows({ ...portalDefaults(), allowedGroups: [9] }, [8, 9]), true);
 });
 
 test('settings: the message must carry the code, the defaults are off and valid', () => {
-  assert.equal(PORTAL_DEFAULTS.enabled, false);
-  assert.equal(portalSettingsProblem(PORTAL_DEFAULTS), null);
-  assert.ok(portalSettingsProblem({ ...PORTAL_DEFAULTS, codeMessage: 'no code here' }));
-  assert.ok(portalSettingsProblem({ ...PORTAL_DEFAULTS, allowedGroups: [0] }));
-  assert.equal(portalCodeMessage({ ...PORTAL_DEFAULTS, codeMessage: '{code} and {code}' }, 'AB'), 'AB and AB');
+  assert.equal(portalDefaults().enabled, false);
+  assert.equal(portalSettingsProblem(portalDefaults()), null);
+  assert.ok(portalSettingsProblem({ ...portalDefaults(), codeMessage: 'no code here' }));
+  assert.ok(portalSettingsProblem({ ...portalDefaults(), allowedGroups: [0] }));
+  assert.equal(portalCodeMessage({ ...portalDefaults(), codeMessage: '{code} and {code}' }, 'AB'), 'AB and AB');
+});
+
+// ---- stage 2: functions, their rights, the operator's links -------------------------------------
+
+// A switchable function next to the profile, as a later task will add one.
+const FEATURES = [{ id: 'profile', alwaysOn: true }, { id: 'extra', alwaysOn: false }] as const;
+const PROFILE = FEATURES[0];
+const EXTRA = FEATURES[1];
+const on = (extra: Partial<PortalSettings> = {}): PortalSettings => ({ ...portalDefaults(), enabled: true, ...extra });
+
+test('defaults are a fresh object every time and keep the portal and every function off', () => {
+  const a = portalDefaults();
+  a.features.extra = { enabled: true, groups: [] };
+  a.allowedGroups.push(5);
+  const b = portalDefaults();
+  assert.equal(b.enabled, false);
+  assert.deepEqual(b.features, {});
+  assert.deepEqual(b.allowedGroups, []);
+});
+
+test('saving: unknown functions, the always-on profile and broken rights are refused', () => {
+  assert.equal(portalSettingsProblem(on({ features: { extra: { enabled: true, groups: [8] } } }), FEATURES), null, 'positive control');
+  assert.match(portalSettingsProblem(on({ features: { nope: { enabled: true, groups: [] } } }), FEATURES)!, /nope/);
+  assert.match(portalSettingsProblem(on({ features: { profile: { enabled: false, groups: [] } } }), FEATURES)!, /profile/);
+  assert.ok(portalSettingsProblem(on({ features: JSON.parse('{"__proto__":{"enabled":true,"groups":[]}}') }), FEATURES), '__proto__ as a function id');
+  assert.ok(portalSettingsProblem(on({ features: { extra: { enabled: 'yes' as any, groups: [] } } }), FEATURES));
+  assert.ok(portalSettingsProblem(on({ features: { extra: { enabled: true, groups: [0] } } }), FEATURES));
+  assert.ok(portalSettingsProblem(on({ features: [] as any }), FEATURES));
+  // With the real list there is nothing to switch yet: any entry is refused.
+  assert.ok(portalSettingsProblem(on({ features: { extra: { enabled: true, groups: [] } } })));
+});
+
+test('operator links: only empty or a complete http(s) address', () => {
+  for (const ok of ['', 'https://example.org/privacy', 'http://example.org/impressum?x=1#a']) {
+    assert.equal(portalUrlProblem(ok), null, ok);
+    assert.equal(portalSettingsProblem(on({ privacyUrl: ok, imprintUrl: ok })), null, ok);
+  }
+  for (const bad of ['javascript:alert(1)', 'JavaScript:alert(1)', 'data:text/html,<b>x</b>', 'ftp://example.org/', '/privacy', 'example.org', ' https://example.org', 'https://' + 'a'.repeat(PORTAL_URL_MAX)]) {
+    assert.ok(portalUrlProblem(bad), bad);
+    assert.ok(portalSettingsProblem(on({ privacyUrl: bad })), `privacyUrl ${bad}`);
+    assert.ok(portalSettingsProblem(on({ imprintUrl: bad })), `imprintUrl ${bad}`);
+  }
+  assert.ok(portalUrlProblem(42));
+});
+
+test('reading stored settings: what this version does not know is dropped, anything broken switches the portal off', () => {
+  const stored = { ...on(), allowedGroups: [8, 8, 9], features: { extra: { enabled: true, groups: [9, 9] }, gone: { enabled: true, groups: [] } }, unknownField: 1 };
+  const read = normalizePortalSettings(stored, FEATURES);
+  assert.equal(read.enabled, true, 'an unknown function does not switch the portal off');
+  assert.deepEqual(read.allowedGroups, [8, 9]);
+  assert.deepEqual(read.features, { extra: { enabled: true, groups: [9] } });
+  assert.equal('unknownField' in read, false);
+  // Settings from stage 1 (no functions, no links) read as before.
+  const stage1 = normalizePortalSettings({ enabled: true, allowedGroups: [], codeMessage: 'Code: {code}' });
+  assert.deepEqual(stage1, { ...portalDefaults(), enabled: true, codeMessage: 'Code: {code}' });
+  // Broken: off, with the defaults.
+  for (const broken of [null, 'x', [], { enabled: 'yes' }, { ...on(), codeMessage: 'no placeholder' }, { ...on(), privacyUrl: 'javascript:alert(1)' }]) {
+    assert.deepEqual(normalizePortalSettings(broken, FEATURES), portalDefaults(), JSON.stringify(broken));
+  }
+  // A broken entry of one function is dropped, not the whole portal.
+  assert.deepEqual(normalizePortalSettings({ ...on(), features: { extra: { enabled: 1, groups: [] } } }, FEATURES).features, {});
+  assert.equal(normalizePortalSettings({ ...on(), features: { extra: { enabled: 1, groups: [] } } }, FEATURES).enabled, true);
+});
+
+test('who may use a function: portal gate first, then switch and groups; the profile is always on', () => {
+  // The profile: everyone the portal lets in.
+  assert.equal(portalFeatureAllowed(on(), PROFILE, []), true);
+  assert.equal(portalFeatureAllowed(on({ allowedGroups: [9] }), PROFILE, [8]), false);
+  // A switchable function with no entry, or switched off: nobody.
+  assert.equal(portalFeatureAllowed(on(), EXTRA, [8]), false);
+  assert.equal(portalFeatureAllowed(on({ features: { extra: { enabled: false, groups: [] } } }), EXTRA, [8]), false);
+  // Switched on without groups: everyone the portal lets in (positive control).
+  assert.equal(portalFeatureAllowed(on({ features: { extra: { enabled: true, groups: [] } } }), EXTRA, [8]), true);
+  // Switched on for groups: only their members.
+  const forNine = on({ features: { extra: { enabled: true, groups: [9] } } });
+  assert.equal(portalFeatureAllowed(forNine, EXTRA, [8]), false);
+  assert.equal(portalFeatureAllowed(forNine, EXTRA, [8, 9]), true);
+  // The portal's own groups still apply on top.
+  assert.equal(portalFeatureAllowed({ ...forNine, allowedGroups: [7] }, EXTRA, [9]), false);
+  assert.equal(portalFeatureAllowed({ ...forNine, allowedGroups: [7] }, EXTRA, [7, 9]), true);
+  // In navigation order.
+  assert.deepEqual(portalFeaturesFor(on({ features: { extra: { enabled: true, groups: [] } } }), [8], FEATURES), ['profile', 'extra']);
+  assert.deepEqual(portalFeaturesFor(on(), [8], FEATURES), ['profile']);
+  assert.deepEqual(portalFeaturesFor(on(), [8]), ['profile'], 'the real list');
 });
 
 test('portal and admin tokens do not pass for each other', () => {

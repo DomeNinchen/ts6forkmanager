@@ -27,7 +27,12 @@ export const portalSession = {
   subscribe: (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; },
 };
 
-const api = axios.create({ baseURL: '/api/portal', timeout: 15000, headers: { 'Content-Type': 'application/json' } });
+/**
+ * The portal's HTTP client: base /api/portal, the portal sign-in attached, a 401 renewed once through the
+ * refresh token. A portal function's API module uses this one (e.g. `portalHttp.get('/<function id>/...')`).
+ */
+export const portalHttp = axios.create({ baseURL: '/api/portal', timeout: 15000, headers: { 'Content-Type': 'application/json' } });
+const api = portalHttp;
 api.interceptors.request.use((cfg) => {
   if (memory?.accessToken) cfg.headers.Authorization = `Bearer ${memory.accessToken}`;
   return cfg;
