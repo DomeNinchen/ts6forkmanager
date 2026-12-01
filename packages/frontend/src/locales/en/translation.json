@@ -80,7 +80,8 @@
       "serverAdmin": "Server Admin",
       "moderator": "Moderator",
       "musicOperator": "Music Operator",
-      "custom": "Custom role"
+      "custom": "Custom role",
+      "portal": "Self-service portal"
     }
   },
   "nav": {
@@ -164,6 +165,10 @@
       "profile": {
         "name": "My profile",
         "description": "Nickname, online state, server groups and unique ID."
+      },
+      "groups": {
+        "name": "Groups",
+        "description": "Give yourself the server groups the admin made selectable, and take them away again."
       }
     },
     "privacy": {
@@ -207,6 +212,24 @@
       "off": "The portal is switched off on this server.",
       "unreachable": "The TeamSpeak server cannot be reached right now. Please try again later.",
       "generic": "Something went wrong. Please try again."
+    },
+    "groups": {
+      "intro": "Switch a group on to join it, off to leave it. TeamSpeak shows the change at once.",
+      "limitInfo": "You have {{held}} of at most {{max}} of these groups.",
+      "none": "There are no groups to choose here right now.",
+      "temporary": "Runs out",
+      "temporaryHint": "A group marked \"Runs out\" was given to you for a limited time and ends on its own; it cannot be taken away here.",
+      "added": "You are now in \"{{name}}\".",
+      "removed": "You have left \"{{name}}\".",
+      "alreadyIn": "You were already in \"{{name}}\".",
+      "alreadyOut": "You were already out of \"{{name}}\".",
+      "errors": {
+        "notSelectable": "This group cannot be chosen here (any more).",
+        "limit": "You already have {{max}} of these groups. Leave one first.",
+        "temporary": "This group runs out on its own and cannot be taken away here.",
+        "power": "This group cannot be given right now. Please ask an admin.",
+        "tooFast": "Too many changes: at most {{max}} per minute. Please wait a moment."
+      }
     }
   },
   "pages": {
@@ -256,7 +279,22 @@
       "unlink": "Unlink",
       "unlinkTitle": "Unlink this identity?",
       "unlinkDescription": "{{nickname}} is signed out of the portal at once. They can link again with a new code as long as the portal lets them in.",
-      "unlinked": "Identity unlinked"
+      "unlinked": "Identity unlinked",
+      "groupSelection": {
+        "title": "Selectable groups",
+        "hint": "Tick the server groups users may give themselves and take away again. The default group and protected groups can never be chosen.",
+        "checkFailed": "The server groups could not be read from TeamSpeak.",
+        "blocked": {
+          "default": "The default group of this virtual server: never selectable.",
+          "protected": "A protected group: never selectable."
+        },
+        "tooPowerful": "The connection that gives the groups lacks the power for this group (i_group_member_add_power / i_group_member_remove_power), so TeamSpeak would refuse it.",
+        "rights_one": "Warning: this group grants a permission ({{list}}).",
+        "rights_other": "Warning: this group grants {{count}} permissions ({{list}}).",
+        "max": "At most per user",
+        "maxHint": "How many of these groups one user may hold at once. 0 = no limit.",
+        "maxInvalid": "A whole number from 0 to {{max}}."
+      }
     },
     "noServerSelected": "No server selected",
     "bans": {

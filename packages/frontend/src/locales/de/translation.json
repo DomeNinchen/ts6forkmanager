@@ -80,7 +80,8 @@
       "serverAdmin": "Serveradministrator",
       "moderator": "Moderator",
       "musicOperator": "Musik-Operator",
-      "custom": "Eigene Rolle"
+      "custom": "Eigene Rolle",
+      "portal": "Self-Service-Portal"
     }
   },
   "nav": {
@@ -164,6 +165,10 @@
       "profile": {
         "name": "Mein Profil",
         "description": "Nickname, Online-Status, Servergruppen und eindeutige ID."
+      },
+      "groups": {
+        "name": "Gruppen",
+        "description": "Server-Gruppen, die der Admin freigegeben hat, selbst nehmen und wieder abgeben."
       }
     },
     "privacy": {
@@ -207,6 +212,24 @@
       "off": "Das Portal ist auf diesem Server ausgeschaltet.",
       "unreachable": "Der TeamSpeak-Server ist gerade nicht erreichbar. Bitte versuche es später erneut.",
       "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+    },
+    "groups": {
+      "intro": "Schalte eine Gruppe an, um beizutreten, und aus, um sie zu verlassen. TeamSpeak zeigt die Änderung sofort.",
+      "limitInfo": "Du hast {{held}} von höchstens {{max}} dieser Gruppen.",
+      "none": "Hier gibt es gerade keine Gruppen zur Auswahl.",
+      "temporary": "Läuft ab",
+      "temporaryHint": "Eine Gruppe mit „Läuft ab“ hast du befristet bekommen; sie endet von selbst und lässt sich hier nicht entfernen.",
+      "added": "Du bist jetzt in „{{name}}“.",
+      "removed": "Du hast „{{name}}“ verlassen.",
+      "alreadyIn": "Du warst schon in „{{name}}“.",
+      "alreadyOut": "Du warst schon nicht mehr in „{{name}}“.",
+      "errors": {
+        "notSelectable": "Diese Gruppe kann hier nicht (mehr) gewählt werden.",
+        "limit": "Du hast schon {{max}} dieser Gruppen. Verlasse zuerst eine.",
+        "temporary": "Diese Gruppe läuft von selbst ab und lässt sich hier nicht entfernen.",
+        "power": "Diese Gruppe kann gerade nicht vergeben werden. Bitte wende dich an einen Admin.",
+        "tooFast": "Zu viele Änderungen: höchstens {{max}} pro Minute. Bitte warte kurz."
+      }
     }
   },
   "pages": {
@@ -256,7 +279,22 @@
       "unlink": "Verknüpfung lösen",
       "unlinkTitle": "Verknüpfung lösen?",
       "unlinkDescription": "{{nickname}} wird sofort aus dem Portal abgemeldet. Mit einem neuen Code ist eine neue Verknüpfung möglich, solange das Portal die Identität zulässt.",
-      "unlinked": "Verknüpfung gelöst"
+      "unlinked": "Verknüpfung gelöst",
+      "groupSelection": {
+        "title": "Wählbare Gruppen",
+        "hint": "Hake die Server-Gruppen an, die sich Nutzer selbst geben und wieder nehmen dürfen. Die Standard-Gruppe und geschützte Gruppen sind nie wählbar.",
+        "checkFailed": "Die Server-Gruppen konnten nicht von TeamSpeak gelesen werden.",
+        "blocked": {
+          "default": "Die Standard-Gruppe dieses virtuellen Servers: nie wählbar.",
+          "protected": "Eine geschützte Gruppe: nie wählbar."
+        },
+        "tooPowerful": "Der Verbindung, die die Gruppen vergibt, fehlt die Power für diese Gruppe (i_group_member_add_power / i_group_member_remove_power); TeamSpeak würde sie ablehnen.",
+        "rights_one": "Achtung: Diese Gruppe vergibt ein Recht ({{list}}).",
+        "rights_other": "Achtung: Diese Gruppe vergibt {{count}} Rechte ({{list}}).",
+        "max": "Höchstens pro Nutzer",
+        "maxHint": "Wie viele dieser Gruppen ein Nutzer gleichzeitig haben darf. 0 = keine Grenze.",
+        "maxInvalid": "Eine ganze Zahl von 0 bis {{max}}."
+      }
     },
     "noServerSelected": "Kein Server ausgewählt",
     "bans": {

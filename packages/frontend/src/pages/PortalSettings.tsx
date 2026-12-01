@@ -7,7 +7,9 @@ import {
   PORTAL_CODE_MESSAGE_MAX,
   PORTAL_CODE_PLACEHOLDER,
   PORTAL_FEATURES,
+  PORTAL_GROUPS_MAX_SELECTED,
   PORTAL_URL_MAX,
+  type PortalFeatureRights,
   portalDefaults,
   portalSettingsProblem,
   portalUrlProblem,
@@ -66,6 +68,84 @@ function GroupChecklist({ groups, loaded, selected, onChange, label }: {
   );
 }
 
+const validMax = (n?: number) => n === undefined || (Number.isInteger(n) && n >= 0 && n <= PORTAL_GROUPS_MAX_SELECTED);
+
+/**
+ * The own settings of the function "Groups" (roadmap #30): which groups users may choose and how many at
+ * once. Each group shows what speaks against it, read from TeamSpeak with the connection that gives the
+ * groups: the default and protected groups cannot be ticked, a group that connection lacks the power for
+ * is an error (TeamSpeak would refuse it), a group that grants rights is a warning.
+ */
+function GroupSelectionSettings({ configId, sid, rights, onChange }: {
+  configId: number;
+  sid: number;
+  rights: PortalFeatureRights;
+  onChange: (change: Partial<PortalFeatureRights>) => void;
+}) {
+  const { t } = useTranslation();
+  const checkQ = useQuery({ queryKey: ['portal-group-check', configId, sid], queryFn: () => portalAdminApi.groupCheck(configId, sid) });
+  const selectable = rights.selectable ?? [];
+  const maxSelected = rights.maxSelected ?? 0;
+  const known = checkQ.data ?? [];
+  const missing = checkQ.isSuccess ? selectable.filter((id) => !known.some((g) => g.sgid === id)) : [];
+  const set = (sgid: number, on: boolean) => onChange({ selectable: on ? [...selectable, sgid] : selectable.filter((x) => x !== sgid) });
+  const maxInvalid = !validMax(maxSelected);
+
+  return (
+    <div className="space-y-3 border-t border-border pt-3">
+      <div>
+        <p className="font-medium">{t('pages.portalSettings.groupSelection.title')}</p>
+        <p className="text-muted-foreground">{t('pages.portalSettings.groupSelection.hint')}</p>
+      </div>
+      {checkQ.isLoading ? <p className="text-muted-foreground">{t('common.loading')}</p>
+        : checkQ.isError ? <p role="alert" className="text-destructive">{t('pages.portalSettings.groupSelection.checkFailed')}</p>
+          : (
+            <ul className="space-y-2" aria-label={t('pages.portalSettings.groupSelection.title')}>
+              {known.map((g) => {
+                const ticked = selectable.includes(g.sgid);
+                const noteId = `portal-group-note-${g.sgid}`;
+                const hasNote = !!g.blocked || g.tooPowerful || g.rights.length > 0;
+                return (
+                  <li key={g.sgid} className="min-w-0">
+                    <label className="flex min-w-0 items-center gap-2">
+                      <Checkbox checked={ticked} disabled={!!g.blocked && !ticked} onCheckedChange={(v) => set(g.sgid, v === true)}
+                        aria-describedby={hasNote ? noteId : undefined} />
+                      <span className="truncate">{g.name}</span>
+                    </label>
+                    <div id={noteId} className="ml-6 space-y-0.5 text-xs">
+                      {g.blocked && <p className="text-muted-foreground">{t(`pages.portalSettings.groupSelection.blocked.${g.blocked}`)}</p>}
+                      {!g.blocked && g.tooPowerful && <p className="text-destructive">{t('pages.portalSettings.groupSelection.tooPowerful')}</p>}
+                      {!g.blocked && g.rights.length > 0 && (
+                        <p className="break-words text-amber-600 dark:text-amber-400">
+                          {t('pages.portalSettings.groupSelection.rights', { count: g.rights.length, list: g.rights.slice(0, 3).join(', ') + (g.rights.length > 3 ? ', …' : '') })}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+              {missing.map((id) => (
+                <li key={id}>
+                  <label className="flex min-w-0 items-center gap-2">
+                    <Checkbox checked onCheckedChange={() => set(id, false)} />
+                    <span className="truncate">{t('pages.portalSettings.unknownGroup', { id })}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+      <div className="space-y-1.5">
+        <Label htmlFor="portal-groups-max">{t('pages.portalSettings.groupSelection.max')}</Label>
+        <Input id="portal-groups-max" type="number" inputMode="numeric" min={0} max={PORTAL_GROUPS_MAX_SELECTED} className="w-28"
+          value={Number.isNaN(maxSelected) ? '' : maxSelected} aria-invalid={maxInvalid}
+          onChange={(e) => onChange({ maxSelected: e.target.value === '' ? 0 : Number(e.target.value) })} />
+        <p className="text-muted-foreground">{t('pages.portalSettings.groupSelection.maxHint')}</p>
+        {maxInvalid && <p role="alert" className="text-destructive">{t('pages.portalSettings.groupSelection.maxInvalid', { max: PORTAL_GROUPS_MAX_SELECTED })}</p>}
+      </div>
+    </div>
+  );
+}
+
 // Admin page of the self-service portal (roadmap #28/#29) for the selected virtual server.
 export default function PortalSettings() {
   const { t } = useTranslation();
@@ -101,7 +181,7 @@ export default function PortalSettings() {
   const invalid = !!portalSettingsProblem(draft);
   const dirty = JSON.stringify(draft) !== JSON.stringify(settingsQ.data ?? portalDefaults());
   const portalUrl = `${window.location.origin}/portal`;
-  const setFeature = (id: string, change: Partial<{ enabled: boolean; groups: number[] }>) =>
+  const setFeature = (id: string, change: Partial<PortalFeatureRights>) =>
     setDraft((d) => {
       const current = (d.features[id] as typeof d.features[string] | undefined) ?? { enabled: false, groups: [] };
       return { ...d, features: { ...d.features, [id]: { ...current, ...change } } };
@@ -196,7 +276,7 @@ export default function PortalSettings() {
                         : (
                           <div className="flex items-center gap-2">
                             {/* Named by the function and "On", not "On" alone: every function's switch reads the same otherwise. */}
-                            <Switch id={`portal-feature-${feature.id}`} checked={rights.enabled} onCheckedChange={(v) => setFeature(feature.id, { enabled: v })}
+                            <Switch id={`portal-feature-${feature.id}`} checked={rights.enabled} onCheckedChange={(v) => setFeature(feature.id, !v && !validMax(rights.maxSelected) ? { enabled: v, maxSelected: 0 } : { enabled: v })}
                               aria-labelledby={`portal-feature-name-${feature.id} portal-feature-on-${feature.id}`} />
                             <Label id={`portal-feature-on-${feature.id}`} htmlFor={`portal-feature-${feature.id}`}>{t('pages.portalSettings.features.on')}</Label>
                           </div>
@@ -208,6 +288,9 @@ export default function PortalSettings() {
                         <GroupChecklist groups={groups} loaded={groupsQ.isSuccess} selected={rights.groups} label={t(`portal.features.${feature.id}.name`)}
                           onChange={(next) => setFeature(feature.id, { groups: next })} />
                       </div>
+                    )}
+                    {feature.id === 'groups' && rights.enabled && (
+                      <GroupSelectionSettings configId={c!} sid={s!} rights={rights} onChange={(change) => setFeature(feature.id, change)} />
                     )}
                   </li>
                 );
@@ -228,7 +311,8 @@ export default function PortalSettings() {
           {!linksQ.data?.length ? (
             <EmptyState icon={UserRound} title={t('pages.portalSettings.noLinks')} />
           ) : (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
+              {/* relative: the sr-only header label is positioned absolutely and would widen the page on a phone otherwise. */}
               <table className="w-full min-w-[36rem] text-sm">
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground">

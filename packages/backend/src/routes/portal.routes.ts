@@ -3,7 +3,8 @@ import type { PortalProfile, PortalServerEntry } from '@ts6/common';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { ConnectionPool } from '../ts-client/connection-pool.js';
 import { AppError, TSApiError } from '../middleware/error-handler.js';
-import { portalAuth } from '../middleware/portal-auth.js';
+import { portalAuth, requirePortalFeature } from '../middleware/portal-auth.js';
+import { portalGroupRoutes } from './portal-groups.routes.js';
 import { PortalCodes } from '../utils/portal-codes.js';
 import { endPortalSignIn, issuePortalTokens, refreshPortalTokens } from '../utils/portal-auth.js';
 import {
@@ -30,6 +31,9 @@ import { parseClientList } from '../utils/support-queue.js';
 // cannot be given, ...); portalErrors below is only the safety net for the rest.
 export const portalRoutes: Router = Router();
 export const portalCodes = new PortalCodes();
+
+// Roadmap #30: users give themselves the server groups the admin made selectable.
+portalRoutes.use('/groups', portalAuth, requirePortalFeature('groups'), portalGroupRoutes);
 
 const IDENTITY_MAX = 128;
 
