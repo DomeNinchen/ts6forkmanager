@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.137.0 · frontend 3.162.0 · sidecar 2.6.1**
+Versions at the end of the month: **backend 2.137.1 · frontend 3.162.1 · sidecar 2.6.1**
 
 ### New Features
 
@@ -13,6 +13,10 @@ Versions at the end of the month: **backend 2.137.0 · frontend 3.162.0 · sidec
 ### Security
 
 - **`pion/dtls` updated to 3.1.16 in the video sidecar** — Closes a critical Dependabot alert (#76, [GHSA-7c2r-jhm9-43vf](https://github.com/advisories/GHSA-7c2r-jhm9-43vf)): the DTLS handshake of a video stream now checks that the peer's handshake signature really matches its certificate, so a party that can redirect the stream's connection can no longer pose as the other side. The WebRTC library itself (`pion/webrtc` 4.2.20) stays unchanged. *sidecar 2.6.1* [#478](https://github.com/DomeNinchen/ts6forkmanager/pull/478)
+
+### Bug Fixes
+
+- Fixed downloading and importing a bot flow that uses the **Recording Started/Stopped** trigger, which failed with `unknown node type "trigger_recording"`; the allowed server groups and channels of the trigger now become import fields like other server ids. *backend 2.137.1, frontend 3.162.1* PRLINK, reported in [#475](https://github.com/DomeNinchen/ts6forkmanager/discussions/475)
 
 ### Updating
 
