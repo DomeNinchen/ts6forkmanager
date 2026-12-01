@@ -826,6 +826,9 @@ func (s *Sidecar) CreatePeer(id string) (sdp string, err error) {
 
 	pc, err := api.NewPeerConnection(webrtc.Configuration{
 		ICEServers: iceServers,
+		// pion/webrtc 4.2.29 offers Cryptex (RFC 9335) by default, 4.2.20 did not; keep the offer the
+		// TS6 client is known to accept. Media stays SRTP-encrypted either way.
+		RTPHeaderEncryptionPolicy: webrtc.RTPHeaderEncryptionPolicyDisable,
 	})
 	if err != nil {
 		return "", fmt.Errorf("create PeerConnection: %w", err)
