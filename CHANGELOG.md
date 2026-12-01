@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.139.0 · frontend 3.164.0 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.139.1 · frontend 3.164.0 · sidecar 2.6.2**
 
 ### New Features
 
@@ -17,6 +17,7 @@ Versions at the end of the month: **backend 2.139.0 · frontend 3.164.0 · sidec
 
 ### Security
 
+- **`ws` updated to 8.23.1 in the backend** — Closes a high Dependabot alert (#81, [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)): a signed-in user can no longer exhaust the backend's memory through its live-update WebSocket by flooding it with pings while not reading the replies; such a connection is now closed. *backend 2.139.1* [#486](https://github.com/DomeNinchen/ts6forkmanager/pull/486)
 - **`cross-spawn` updated to 7.1.2 in the backend** — Closes a critical Dependabot alert (#80, [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)); it was not reachable here, because the package only comes with the Prisma command-line tool's local development server, which the app never starts, and the issue affects Windows only. *backend 2.137.2* [#482](https://github.com/DomeNinchen/ts6forkmanager/pull/482)
 - **`react-router` updated to 8.5.3 in the frontend** — Closes three Dependabot alerts (#77–#79: [GHSA-2rq8-3rm6-2w8f](https://github.com/advisories/GHSA-2rq8-3rm6-2w8f), [GHSA-qhgm-jj2j-75wj](https://github.com/advisories/GHSA-qhgm-jj2j-75wj), [GHSA-mjj8-rxh9-q8f5](https://github.com/advisories/GHSA-mjj8-rxh9-q8f5)); none was reachable here, because the web interface uses react-router only for client-side page navigation and the affected server-rendering code is not part of its build. *frontend 3.162.2* [#481](https://github.com/DomeNinchen/ts6forkmanager/pull/481)
 - **`pion/dtls` updated to 3.1.16 in the video sidecar** — Closes a critical Dependabot alert (#76, [GHSA-7c2r-jhm9-43vf](https://github.com/advisories/GHSA-7c2r-jhm9-43vf)): the DTLS handshake of a video stream now checks that the peer's handshake signature really matches its certificate, so a party that can redirect the stream's connection can no longer pose as the other side. The WebRTC library itself (`pion/webrtc` 4.2.20) stays unchanged. *sidecar 2.6.1* [#478](https://github.com/DomeNinchen/ts6forkmanager/pull/478)
