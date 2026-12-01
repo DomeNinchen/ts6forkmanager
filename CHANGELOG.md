@@ -16,7 +16,7 @@ Versions at the end of the month: **backend 2.137.1 · frontend 3.162.1 · sidec
 
 ### Bug Fixes
 
-- Fixed downloading and importing a bot flow that uses the **Recording Started/Stopped** trigger, which failed with `unknown node type "trigger_recording"`; the allowed server groups and channels of the trigger now become import fields like other server ids. *backend 2.137.1, frontend 3.162.1* PRLINK, reported in [#475](https://github.com/DomeNinchen/ts6forkmanager/discussions/475)
+- Fixed downloading and importing a bot flow that uses the **Recording Started/Stopped** trigger, which failed with `unknown node type "trigger_recording"`; the allowed server groups and channels of the trigger now become import fields like other server ids. *backend 2.137.1, frontend 3.162.1* [#480](https://github.com/DomeNinchen/ts6forkmanager/pull/480), reported in [#475](https://github.com/DomeNinchen/ts6forkmanager/discussions/475)
 
 ### Updating
 
