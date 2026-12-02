@@ -93,6 +93,21 @@ export function tierChanges(
 }
 
 /**
+ * The group changes after a manual correction: exactly the target tier's group (none below the first
+ * tier), every other tier group taken away - higher ones too. `keep` (temporary memberships) and `skip`
+ * (groups TeamSpeak refused) are left alone.
+ */
+export function correctionChanges(
+  groups: number[], tiers: readonly RankTier[], target: number,
+  keep: ReadonlySet<number> = new Set(), skip: ReadonlySet<number> = new Set(),
+): { add: number[]; remove: number[] } {
+  const want = target >= 0 ? tiers[target].groupId : null;
+  const add = want !== null && !groups.includes(want) && !skip.has(want) ? [want] : [];
+  const remove = tiers.map((t) => t.groupId).filter((g) => g !== want && groups.includes(g) && !keep.has(g) && !skip.has(g));
+  return { add, remove };
+}
+
+/**
  * Dropping one tier by inactivity: the time goes down to the threshold of the tier below (0 below the
  * first). Null when the client holds no tier.
  */

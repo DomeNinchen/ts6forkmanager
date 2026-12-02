@@ -14,6 +14,7 @@
 export const PORTAL_FEATURES = [
   { id: 'profile', alwaysOn: true },
   { id: 'groups', alwaysOn: false },
+  { id: 'rank', alwaysOn: false },
 ] as const satisfies readonly PortalFeatureDefinition[];
 
 export interface PortalFeatureDefinition {
@@ -33,6 +34,8 @@ export interface PortalFeatureRights {
   selectable?: number[];
   /** Function 'groups' only: how many of the selectable groups one identity may hold at once; 0 = no limit. */
   maxSelected?: number;
+  /** Function 'rank' only: show the top 10 with nicknames to everyone who may open the function. */
+  leaderboard?: boolean;
 }
 
 /** The own settings of the function 'groups' (roadmap #30), filled in with their defaults. */
@@ -48,6 +51,11 @@ export const PORTAL_GROUPS_CHANGES_PER_MINUTE = 10;
 export function portalGroupSelection(s: PortalSettings): PortalGroupSelection {
   const rights = s.features.groups;
   return { selectable: rights?.selectable ?? [], maxSelected: rights?.maxSelected ?? 0 };
+}
+
+/** The own setting of the function 'rank' (roadmap #39): off unless the admin switched the leaderboard on. */
+export function portalRankOptions(s: PortalSettings): { leaderboard: boolean } {
+  return { leaderboard: s.features.rank?.leaderboard === true };
 }
 
 export type PortalGroupChangeProblem = 'notSelectable' | 'limit';
@@ -121,6 +129,7 @@ const PORTAL_URL_PATTERN = /^https?:\/\/[^\u0000- \u007f/?#\\]+(?:[/?#][^\u0000-
 
 /** The own settings of one function's entry: what is wrong with them (missing = defaults), or null. */
 function featureExtrasProblem(id: string, rights: PortalFeatureRights): string | null {
+  if (id === 'rank') return rights.leaderboard === undefined || typeof rights.leaderboard === 'boolean' ? null : 'leaderboard must be true or false';
   if (id !== 'groups') return null;
   if (rights.selectable !== undefined && !isGroupList(rights.selectable)) return 'selectable must be a list of server group ids';
   const max = rights.maxSelected;
@@ -130,6 +139,7 @@ function featureExtrasProblem(id: string, rights: PortalFeatureRights): string |
 
 /** The own settings of one function's entry, with defaults and without duplicates; {} for a function without any. */
 function featureExtras(id: string, rights: PortalFeatureRights): Partial<PortalFeatureRights> {
+  if (id === 'rank') return { leaderboard: rights.leaderboard ?? false };
   if (id !== 'groups') return {};
   return { selectable: [...new Set(rights.selectable ?? [])], maxSelected: rights.maxSelected ?? 0 };
 }

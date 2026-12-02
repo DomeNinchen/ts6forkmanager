@@ -1,7 +1,44 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { RANK_DEFAULTS, cleanRankSettings, rankProgress, rankSettingsProblem, rankTierIndex, type RankSettings } from '@ts6/common';
-import { creditSeconds, decayDue, decayStep, factorFor, importMax, mergeSeen, rankCheckModes, rowActive, tierChanges } from './rank-logic.js';
+import {
+  RANK_DEFAULTS, cleanRankSettings, normalizePortalSettings, portalDefaults, portalRankOptions, portalSettingsProblem,
+  rankAdjustProblem, rankAdjustedSeconds, rankProgress, rankSettingsProblem, rankTierIndex, type RankSettings,
+} from '@ts6/common';
+import { correctionChanges, creditSeconds, decayDue, decayStep, factorFor, importMax, mergeSeen, rankCheckModes, rowActive, tierChanges } from './rank-logic.js';
+
+test('correctionChanges: exactly the target group, higher and lower tier groups go, temporary and refused ones stay', () => {
+  const tiers = [{ hours: 1, groupId: 10 }, { hours: 5, groupId: 11 }, { hours: 20, groupId: 12 }];
+  assert.deepEqual(correctionChanges([8, 12], tiers, 0), { add: [10], remove: [12] }); // corrected down
+  assert.deepEqual(correctionChanges([8, 10], tiers, 2), { add: [12], remove: [10] }); // corrected up
+  assert.deepEqual(correctionChanges([8, 10, 11], tiers, -1), { add: [], remove: [10, 11] }); // below every tier
+  assert.deepEqual(correctionChanges([11], tiers, 1), { add: [], remove: [] });
+  assert.deepEqual(correctionChanges([12], tiers, 0, new Set([12])), { add: [10], remove: [] });
+  assert.deepEqual(correctionChanges([12], tiers, 0, new Set(), new Set([10, 12])), { add: [], remove: [] });
+});
+
+test('rankAdjustProblem / rankAdjustedSeconds: reason required, never below 0', () => {
+  assert.equal(rankAdjustProblem({ mode: 'add', hours: 2, reason: 'event bonus' }), null);
+  assert.match(rankAdjustProblem({ mode: 'add', hours: 2, reason: '  ' })!, /reason/);
+  assert.match(rankAdjustProblem({ mode: 'add', hours: 0, reason: 'nothing' })!, /not be 0/);
+  assert.match(rankAdjustProblem({ mode: 'set', hours: -1, reason: 'negative' })!, /0 or more/);
+  assert.match(rankAdjustProblem({ mode: 'add', hours: Number.NaN, reason: 'nan here' })!, /number/);
+  assert.match(rankAdjustProblem({ mode: 'x' as any, hours: 1, reason: 'bad mode' })!, /mode/);
+  assert.equal(rankAdjustedSeconds(3600, { mode: 'add', hours: 2 }), 3 * 3600);
+  assert.equal(rankAdjustedSeconds(3600, { mode: 'add', hours: -5 }), 0);
+  assert.equal(rankAdjustedSeconds(3600, { mode: 'set', hours: 10 }), 36000);
+});
+
+test('portal function rank: leaderboard off by default, a boolean, kept by normalize', () => {
+  const s = { ...portalDefaults(), features: { rank: { enabled: true, groups: [] } } };
+  assert.equal(portalSettingsProblem(s), null);
+  assert.equal(portalRankOptions(normalizePortalSettings(s)).leaderboard, false);
+  const on = { ...s, features: { rank: { enabled: true, groups: [], leaderboard: true } } };
+  assert.equal(portalRankOptions(normalizePortalSettings(on)).leaderboard, true);
+  assert.match(portalSettingsProblem({ ...s, features: { rank: { enabled: true, groups: [], leaderboard: 'yes' as any } } })!, /leaderboard/);
+  // a leaderboard flag on another function is dropped, not kept
+  const other = normalizePortalSettings({ ...s, features: { groups: { enabled: true, groups: [], leaderboard: true } } });
+  assert.equal((other.features.groups as any)?.leaderboard, undefined);
+});
 
 const S: RankSettings = { ...RANK_DEFAULTS, tiers: [{ hours: 1, groupId: 10 }, { hours: 5, groupId: 11 }, { hours: 20, groupId: 12 }] };
 const row = (extra: Record<string, unknown> = {}) => ({

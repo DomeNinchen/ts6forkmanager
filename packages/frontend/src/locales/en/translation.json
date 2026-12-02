@@ -170,6 +170,10 @@
       "groups": {
         "name": "Groups",
         "description": "Give yourself the server groups the admin made selectable, and take them away again."
+      },
+      "rank": {
+        "name": "Rank",
+        "description": "Users see their own active time, their tier and how far it is to the next one; optionally the top 10."
       }
     },
     "privacy": {
@@ -231,6 +235,22 @@
         "power": "This group cannot be given right now. Please ask an admin.",
         "tooFast": "Too many changes: at most {{max}} per minute. Please wait a moment."
       }
+    },
+    "rank": {
+      "notRunning": "Time is not being counted on this server right now.",
+      "excluded": "Your server groups are not part of the ranking.",
+      "ownTitle": "Your time",
+      "hours": "{{hours}} h",
+      "tier": "Your rank: {{name}}",
+      "noTier": "No rank yet",
+      "place": "place {{place}}",
+      "progressLabel": "Progress to {{name}}",
+      "next": "{{hours}} h to {{name}}",
+      "top": "You have reached the highest rank.",
+      "howCounted": "Only active time counts: time while you are idle for long, muted or away may not count on this server.",
+      "leaderboard": "Top 10",
+      "leaderboardEmpty": "Nobody has counted time yet.",
+      "you": "you"
     }
   },
   "pages": {
@@ -295,6 +315,10 @@
         "max": "At most per user",
         "maxHint": "How many of these groups one user may hold at once. 0 = no limit.",
         "maxInvalid": "A whole number from 0 to {{max}}."
+      },
+      "rank": {
+        "leaderboard": "Show the top 10",
+        "leaderboardHint": "Everyone who may open this function then sees the nicknames, hours and places of the 10 clients with the most time. Mention it in your privacy policy."
       }
     },
     "noServerSelected": "No server selected",
@@ -4988,7 +5012,53 @@
         "protected": "it is a protected group"
       },
       "members_one": "{{count}} client with counted time",
-      "members_other": "{{count}} clients with counted time"
+      "members_other": "{{count}} clients with counted time",
+      "ranking": {
+        "title": "Ranking",
+        "search": "Search nickname, database ID or unique ID",
+        "empty": "Nobody has counted time yet.",
+        "noMatch": "No client matches the search.",
+        "place": "Place",
+        "client": "Client",
+        "hours": "Time",
+        "activeHours": "{{hours}} h active time without group factors",
+        "tier": "Tier",
+        "progress": "To the next tier",
+        "progressLabel": "{{percent}} % of the way to {{name}}",
+        "toNext": "{{hours}} h to {{name}}",
+        "top": "highest tier",
+        "lastActive": "Last active",
+        "correct": "Correct",
+        "correctFor": "Correct the time of {{name}}",
+        "prev": "Previous",
+        "next": "Next",
+        "pageOf": "Page {{page}} of {{pages}}",
+        "offNote": "The rank system is off: corrections change the time, the groups follow once it is switched on."
+      },
+      "adjust": {
+        "title": "Correct the time of {{name}}",
+        "description": "Now {{hours}} h. The change and its reason go to the change log, and the client's tier group follows at once - also downwards.",
+        "mode": "Correction",
+        "add": "Add or take away hours",
+        "set": "Set to hours",
+        "addHint": "A negative number takes time away; the time never goes below 0.",
+        "setHint": "The time becomes exactly this many hours.",
+        "reason": "Reason (required)",
+        "reasonHint": "At least {{min}} characters, kept with the change.",
+        "after": "Afterwards: {{hours}} h",
+        "history": "Earlier changes",
+        "noHistory": "None yet.",
+        "confirm": "Save correction",
+        "saved": "{{name}} now has {{hours}} h",
+        "groupError": "The time is saved, but the groups could not be changed right now: {{note}}",
+        "sources": {
+          "manual": "correction",
+          "flow-import": "taken over from flows",
+          "decay": "rank loss",
+          "identity-changed": "other identity on this ID",
+          "bonus": "bonus"
+        }
+      }
     }
   },
   "components": {
