@@ -820,6 +820,52 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
     },
   },
   {
+    id: 'channel-pool',
+    name: t('data.botTemplates.items.channelPool.name'),
+    description: t('data.botTemplates.items.channelPool.description'),
+    category: 'automation',
+    icon: FolderPlus,
+    configFields: [
+      { key: 'parentChannelId', label: t('data.botTemplates.items.channelPool.fields.parentChannelId.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '19' }), required: true },
+      { key: 'nameTemplate', label: t('data.botTemplates.items.channelPool.fields.nameTemplate.label'), type: 'text', defaultValue: 'Talk {n}', required: true },
+      { key: 'minFree', label: t('data.botTemplates.items.channelPool.fields.minFree.label'), type: 'number', defaultValue: '1', required: true },
+      { key: 'maxChannels', label: t('data.botTemplates.items.channelPool.fields.maxChannels.label'), type: 'number', defaultValue: '10', required: true },
+      { key: 'channelKind', label: t('data.botTemplates.items.channelPool.fields.channelKind.label'), type: 'select', defaultValue: 'semi', options: [
+        { label: t('data.botTemplates.items.channelPool.fields.channelKind.options.0'), value: 'semi' },
+        { label: t('data.botTemplates.items.channelPool.fields.channelKind.options.1'), value: 'permanent' },
+      ] },
+      { key: 'maxClients', label: t('data.botTemplates.items.channelPool.fields.maxClients.label'), type: 'number', placeholder: '0' },
+      { key: 'removeExtra', label: t('data.botTemplates.items.channelPool.fields.removeExtra.label'), type: 'select', defaultValue: 'yes', options: [
+        { label: t('data.botTemplates.items.channelPool.fields.removeExtra.options.0'), value: 'yes' },
+        { label: t('data.botTemplates.items.channelPool.fields.removeExtra.options.1'), value: 'no' },
+      ] },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const nPool = nid();
+      // Joins, moves and leaves change which channels are free; the minute timer catches anything missed.
+      const triggers: [string, Record<string, string>][] = [
+        ['Client Enter', { eventName: 'notifycliententerview' }],
+        ['Client Moved', { eventName: 'notifyclientmoved' }],
+        ['Client Left', { eventName: 'notifyclientleftview' }],
+      ];
+      const nodes: any[] = [makeNode(nPool, 'action_channelPool', 'Keep Free Channels', {
+        parentChannelId: idList(cfg.parentChannelId)[0] ?? '', nameTemplate: cfg.nameTemplate || 'Talk {n}',
+        minFree: cfg.minFree || '1', maxChannels: cfg.maxChannels || '10', channelKind: cfg.channelKind === 'permanent' ? 'permanent' : 'semi',
+        maxClients: cfg.maxClients || '0', removeExtra: cfg.removeExtra !== 'no',
+      }, 300, 80)];
+      const edges: any[] = [];
+      const add = (label: string, type: string, config: Record<string, string>, y: number) => {
+        const id = nid();
+        nodes.push(makeNode(id, type, label, config, 60, y));
+        edges.push(makeEdge(eid(), id, nPool));
+      };
+      add('Every Minute', 'trigger_cron', { cron: '* * * * *' }, 80);
+      triggers.forEach(([label, config], i) => add(label, 'trigger_event', config, 200 + i * 120));
+      return { nodes, edges };
+    },
+  },
+  {
     id: 'auto-rank',
     name: t('data.botTemplates.items.autoRank.name'),
     description: t('data.botTemplates.items.autoRank.description'),

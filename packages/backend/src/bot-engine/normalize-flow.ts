@@ -34,6 +34,7 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   action_serverName: { name } → { actionType:'serverName', name }
  *   action_inactiveChannels: { parentChannelIds, inactiveDays, includePermanent, protectedChannelIds, dryRun } → dryRun true unless false
  *   action_inactiveClients: { inactiveDays, exemptGroupIds, dryRun } → dryRun true unless false
+ *   action_channelPool: { parentChannelId, nameTemplate, minFree, maxChannels, channelKind, maxClients, removeExtra } → removeExtra true unless false
  */
 const MUTED_ONLY = ['input', 'output', 'any'];
 /** A switch from the editor (true) or a hand-written/imported file ('true'). */
@@ -219,6 +220,11 @@ export function normalizeFlowData(raw: any): FlowDefinition {
       type = 'action';
       data = { actionType: 'inactiveChannels', label, parentChannelIds: String(config.parentChannelIds ?? ''), inactiveDays: parseFloat(config.inactiveDays) || 0,
         includePermanent: isOn(config.includePermanent), protectedChannelIds: String(config.protectedChannelIds ?? ''), dryRun: !isOff(config.dryRun) };
+    } else if (nodeType === 'action_channelPool') {
+      type = 'action';
+      data = { actionType: 'channelPool', label, parentChannelId: String(config.parentChannelId ?? ''), nameTemplate: String(config.nameTemplate ?? ''),
+        minFree: parseInt(config.minFree) || 1, maxChannels: parseInt(config.maxChannels) || 10, channelKind: config.channelKind === 'permanent' ? 'permanent' : 'semi',
+        maxClients: parseInt(config.maxClients) || 0, removeExtra: !isOff(config.removeExtra) };
     } else if (nodeType === 'action_inactiveClients') {
       type = 'action';
       data = { actionType: 'inactiveClients', label, inactiveDays: parseFloat(config.inactiveDays) || 0, exemptGroupIds: String(config.exemptGroupIds ?? ''), dryRun: !isOff(config.dryRun) };
