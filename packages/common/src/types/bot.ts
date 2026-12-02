@@ -119,7 +119,23 @@ export type ActionNodeData =
   | ServerNameActionData
   | InactiveChannelsActionData
   | InactiveClientsActionData
+  | RankBonusActionData
   | ChannelPoolActionData;
+
+/**
+ * Gives (or, negative, takes away) rank-system time to one client (roadmap #38/#39 stage 3). Only while
+ * the rank system runs on the virtual server; positive amounts count against its daily bonus cap. The
+ * change is kept with the flow's name and the reason, and the client's tier group follows at once.
+ */
+export interface RankBonusActionData {
+  actionType: 'rankBonus';
+  label: string;
+  /** The client's database ID, usually {{event.client_database_id}}. */
+  clientDbId: string;
+  /** Hours, may be negative; placeholders allowed. */
+  hours: string;
+  reason: string;
+}
 
 export interface KickActionData {
   actionType: 'kick';

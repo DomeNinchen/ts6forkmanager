@@ -47,6 +47,12 @@ export async function groupReferences(prisma: PrismaClient, configId: number, si
       try { s = JSON.parse(q.settings); } catch { /* unreadable settings name nothing */ }
       if (parseIds(s.afkChannelIds).includes(id)) out.push({ where: 'support-queue', detail: `${q.channelId}:afkChannelIds` });
     }
+    const ranks = await prisma.rankSystem.findFirst({ where: { serverConfigId: configId, sid } });
+    if (ranks) {
+      let s: Record<string, any> = {};
+      try { s = JSON.parse(ranks.settings); } catch { /* unreadable settings name nothing */ }
+      if (Array.isArray(s.channelMultipliers) && s.channelMultipliers.some((x: any) => Number(x?.channelId) === id)) out.push({ where: 'rank-system', detail: 'channelMultipliers' });
+    }
     // A music bot's default channel is per connection and may also be a name; only an exact id counts.
     for (const b of await prisma.musicBot.findMany({ where: { serverConfigId: configId, defaultChannel: String(id) }, select: { name: true } })) {
       out.push({ where: 'music-bot', detail: b.name });

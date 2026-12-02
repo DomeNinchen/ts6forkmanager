@@ -13,6 +13,7 @@ import type {
 import { FLOW_TEST_MAX_FRAMES } from '@ts6/common';
 import { AnimationManager } from './animation-manager.js';
 import { normalizeFlowData } from './normalize-flow.js';
+import type { RankSystemService } from '../utils/rank-system.js';
 import { eventFilterMismatch, matchCommand, supportQueueMismatch, webhookEventData, webhookSecretFrom, webhookSecretMatches, webhookSignatureCheck, SignatureReplayGuard } from './trigger-match.js';
 import { webhookSettings } from '../utils/webhook-settings.js';
 import { noteQuerySecretUse, startQuerySecretFlusher, stopQuerySecretFlusher } from '../utils/webhook-query-secret.js';
@@ -87,6 +88,11 @@ export class BotEngine {
 
   setVoiceBotManager(manager: any): void {
     this.flowRunner.setVoiceBotManager(manager);
+  }
+
+  /** The Give Rank Time node gives its hours through the rank system (stage 3). */
+  setRankSystem(ranks: RankSystemService): void {
+    this.flowRunner.setRankSystem(ranks);
   }
 
   getEventBridge(): EventBridge {

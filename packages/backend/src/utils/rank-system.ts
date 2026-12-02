@@ -3,7 +3,7 @@ import { RANK_DEFAULTS, TEMP_GROUP_OPEN_STATES, rankSettingsProblem, rankTierInd
 import type { ConnectionPool } from '../ts-client/connection-pool.js';
 import type { WebQueryClient } from '../ts-client/webquery-client.js';
 import { ConnectionUnavailableError, TSApiError } from '../middleware/error-handler.js';
-import { correctionChanges, creditSeconds, decayDue, decayStep, factorFor, mergeSeen, tierChanges } from './rank-logic.js';
+import { bonusAllowed, channelFactor, correctionChanges, creditSeconds, dayRollover, dayStart, decayDue, decayStep, factorFor, mergeSeen, tierChanges } from './rank-logic.js';
 
 // The rank system (roadmap #38/#39): per enabled virtual server one client list per tick, active time
 // credited by group factor, tier groups given (and lower ones taken) right away; an hourly pass drops
@@ -30,6 +30,12 @@ export function groupErrorNote(err: unknown): { stop: boolean; note: string } | 
     return { stop: false, note: `${err.code} ${err.message}` };
   }
   return { stop: false, note: err instanceof Error ? err.message : String(err) };
+}
+
+/** What a Give Rank Time node did: `hours` actually changed (after the daily limit and the floor at 0). */
+export interface RankBonusOutcome {
+  result: 'ok' | 'capped' | 'off' | 'excluded' | 'unknown';
+  hours: number;
 }
 
 export interface RankSystemDeps {
@@ -144,30 +150,59 @@ export class RankSystemService {
 
     for (const c of seen) {
       let m = byDbid.get(c.cldbid) ?? null;
+      let reset = false;
       if (m && m.uid && m.uid !== c.uid) {
+        reset = true;
         // TeamSpeak handed this database id to another identity: the old time is not theirs.
         ops.push(prisma.rankAdjustment.create({ data: { serverConfigId: configId, sid, cldbid: c.cldbid, deltaSeconds: -m.seconds, source: 'identity-changed', reason: `was ${m.uid}`, username: 'system' } }));
         console.log(`[RankSystem] ${configId}/${sid}: cldbid ${c.cldbid} now belongs to another identity, its time starts again`);
-        m = { ...m, seconds: 0, activeSeconds: 0, lastSeenAt: null, lastActiveAt: null, decayedAt: null };
+        m = { ...m, seconds: 0, activeSeconds: 0, lastSeenAt: null, lastActiveAt: null, decayedAt: null, dailyBonusAt: null, streakDays: 0, streakDayAt: null };
       }
       if (!m && c.excluded) continue; // nothing to keep for someone who never counts
       const counts = c.active && !c.excluded;
       const credit = counts ? creditSeconds(nowMs, m?.lastSeenAt?.getTime() ?? null, s.intervalSec) : 0;
-      const seconds = (m?.seconds ?? 0) + credit * factorFor(c.groups, s.multipliers);
-      const data = {
+      let added = credit * factorFor(c.groups, s.multipliers) * channelFactor(c.cid, s.channelMultipliers);
+
+      // Bonus rules (stage 3): on the first active sighting of a day, the daily bonus and the streak.
+      let dailyBonusAt = m?.dailyBonusAt ?? null;
+      let streakDays = m?.streakDays ?? 0;
+      let streakDayAt = m?.streakDayAt ?? null;
+      const roll = counts ? dayRollover(nowMs, { dailyBonusAt, streakDays, streakDayAt }, s) : null;
+      if (roll) {
+        streakDays = roll.streakDays;
+        streakDayAt = now;
+        if (roll.daily) dailyBonusAt = now;
+        const wanted = (roll.daily ? s.dailyBonusHours : 0) + (roll.streak ? s.streakBonusHours : 0);
+        const given = wanted > 0 ? bonusAllowed(wanted, await this.bonusUsedToday(configId, sid, c.cldbid, nowMs), s.bonusCapHours) : 0;
+        if (given > 0) {
+          added += given * 3600;
+          const why = [roll.daily && 'daily bonus', roll.streak && `streak of ${roll.streakDays} days`].filter(Boolean).join(' + ');
+          ops.push(prisma.rankAdjustment.create({ data: {
+            serverConfigId: configId, sid, cldbid: c.cldbid, deltaSeconds: given * 3600, source: 'bonus',
+            reason: given < wanted ? `${why} (cut to the daily limit)` : why, username: 'system', createdAt: now,
+          } }));
+        }
+      }
+      const seconds = (m?.seconds ?? 0) + added;
+      const fields = {
         uid: c.uid,
         nickname: c.nickname,
         excluded: c.excluded,
-        seconds,
-        activeSeconds: (m?.activeSeconds ?? 0) + credit,
         lastSeenAt: now,
         lastActiveAt: counts ? now : (m?.lastActiveAt ?? null),
         decayedAt: m?.decayedAt ?? null,
+        dailyBonusAt,
+        streakDays,
+        streakDayAt,
       };
+      // Added on top of what is stored, not written as a total: a correction or a flow bonus that lands
+      // between this tick's read and its write is kept. Only a new identity on the id starts from 0.
       ops.push(prisma.rankMember.upsert({
         where: { serverConfigId_sid_cldbid: { serverConfigId: configId, sid, cldbid: c.cldbid } },
-        create: { serverConfigId: configId, sid, cldbid: c.cldbid, ...data },
-        update: data,
+        create: { serverConfigId: configId, sid, cldbid: c.cldbid, ...fields, seconds, activeSeconds: credit },
+        update: reset
+          ? { ...fields, seconds, activeSeconds: credit }
+          : { ...fields, seconds: { increment: added }, activeSeconds: { increment: credit } },
       }));
       if (!c.excluded && s.tiers.length) promotions.push({ cldbid: c.cldbid, nickname: c.nickname, groups: c.groups, seconds });
     }
@@ -225,6 +260,52 @@ export class RankSystemService {
     for (const sgid of ch.remove) await this.groupCall(st, client, 'servergroupdelclient', sgid, cldbid);
     if (ch.add.length || ch.remove.length) console.log(`[RankSystem] ${configId}/${sid}: correction for cldbid ${cldbid}: added [${ch.add}] removed [${ch.remove}]`);
     return { added: ch.add, removed: ch.remove };
+  }
+
+  /** Bonus seconds a client was given today (daily, streak and flow bonuses; take-aways do not count back). */
+  private async bonusUsedToday(configId: number, sid: number, cldbid: number, nowMs: number): Promise<number> {
+    const r = await this.deps.prisma.rankAdjustment.aggregate({
+      _sum: { deltaSeconds: true },
+      where: { serverConfigId: configId, sid, cldbid, source: 'bonus', deltaSeconds: { gt: 0 }, createdAt: { gte: new Date(dayStart(nowMs)) } },
+    });
+    return r._sum.deltaSeconds ?? 0;
+  }
+
+  /**
+   * The flow node "Give Rank Time" (stage 3): hours for one client, negative to take time away (never
+   * below 0). Only while the rank system runs; positive hours are cut to the daily bonus limit. A client
+   * the rank system has not seen yet is added (its identity read from TeamSpeak). The tier groups follow
+   * at once, like after a correction.
+   */
+  async giveBonus(configId: number, sid: number, cldbid: number, hours: number, reason: string, by: string, nowMs = Date.now()): Promise<RankBonusOutcome> {
+    const { prisma } = this.deps;
+    const st = this.vs.get(keyOf(configId, sid));
+    if (!st) return { result: 'off', hours: 0 };
+    let m = await prisma.rankMember.findUnique({ where: { serverConfigId_sid_cldbid: { serverConfigId: configId, sid, cldbid } } });
+    if (m?.excluded) return { result: 'excluded', hours: 0 };
+    if (!m) {
+      let info: any;
+      try {
+        [info] = rows(await this.deps.pool.getBotClient(configId).execute(sid, 'clientdbinfo', { cldbid }));
+      } catch (err) {
+        if (err instanceof TSApiError && err.code === 512) return { result: 'unknown', hours: 0 };
+        throw err;
+      }
+      m = await prisma.rankMember.create({ data: { serverConfigId: configId, sid, cldbid, uid: info?.client_unique_identifier ?? null, nickname: String(info?.client_nickname ?? '') } });
+    }
+    const allowed = hours > 0 ? bonusAllowed(hours, await this.bonusUsedToday(configId, sid, cldbid, nowMs), st.settings.bonusCapHours) : hours;
+    const seconds = Math.max(0, m.seconds + allowed * 3600);
+    const delta = seconds - m.seconds;
+    if (delta !== 0) {
+      await prisma.$transaction([
+        prisma.rankMember.update({ where: { id: m.id }, data: { seconds } }),
+        prisma.rankAdjustment.create({ data: { serverConfigId: configId, sid, cldbid, deltaSeconds: delta, source: 'bonus', reason: `${by}: ${reason}`.slice(0, 300), username: 'flow', createdAt: new Date(nowMs) } }),
+      ]);
+      try { await this.syncMember(configId, sid, cldbid); } catch (err) {
+        console.warn(`[RankSystem] ${configId}/${sid}: groups after a bonus for cldbid ${cldbid} not changed: ${err instanceof Error ? err.message : err}`);
+      }
+    }
+    return { result: hours > 0 && allowed < hours ? 'capped' : 'ok', hours: delta / 3600 };
   }
 
   /** Running temporary memberships (R13) per database id: the rank system never takes those away. */

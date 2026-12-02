@@ -34,6 +34,23 @@ export interface RankSettings {
   removeLowerTiers: boolean;
   /** After this many days without active time a client drops one tier; 0 = off. */
   decayDays: number;
+
+  // ---- bonus rules (stage 3) ----
+  /** Active time in these channels counts this many times as fast (0 = not at all); multiplied with the group factor. */
+  channelMultipliers: RankChannelMultiplier[];
+  /** Once per day (the manager's time zone), the first time a client is seen active: this many hours; 0 = off. */
+  dailyBonusHours: number;
+  /** Every this many days in a row with active time: streakBonusHours; 0 = off. */
+  streakDays: number;
+  streakBonusHours: number;
+  /** At most this many bonus hours per client and day (daily, streak and flow bonuses together); 0 = no limit. */
+  bonusCapHours: number;
+}
+
+/** Active time in channel `channelId` counts `factor` times as fast (0..10). */
+export interface RankChannelMultiplier {
+  channelId: number;
+  factor: number;
 }
 
 export const RANK_DEFAULTS: RankSettings = {
@@ -46,6 +63,11 @@ export const RANK_DEFAULTS: RankSettings = {
   multipliers: [],
   removeLowerTiers: true,
   decayDays: 0,
+  channelMultipliers: [],
+  dailyBonusHours: 0,
+  streakDays: 0,
+  streakBonusHours: 0,
+  bonusCapHours: 24,
 };
 
 export const RANK_LIMITS = {
@@ -56,6 +78,10 @@ export const RANK_LIMITS = {
   hours: [0, 1_000_000],
   factor: [0.1, 10],
   groupsMax: 100,
+  channelFactor: [0, 10],
+  bonusHours: [0, 1000],
+  streakDays: [0, 365],
+  bonusCapHours: [0, 1000],
 } as const;
 
 const intIn = (v: unknown, [min, max]: readonly [number, number]) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
@@ -83,6 +109,15 @@ export function rankSettingsProblem(s: RankSettings): string | null {
   }
   if (new Set(s.multipliers.map((m) => m.groupId)).size !== s.multipliers.length) return 'multipliers: a group is listed twice';
   if (s.multipliers.some((m) => s.tiers.some((t) => t.groupId === m.groupId))) return 'multipliers: a tier group cannot have a factor';
+  if (!Array.isArray(s.channelMultipliers) || s.channelMultipliers.length > RANK_LIMITS.groupsMax) return 'channelMultipliers: list';
+  for (const m of s.channelMultipliers) {
+    if (!m || !isGroupId(m.channelId) || !numIn(m.factor, RANK_LIMITS.channelFactor)) return `channelMultipliers: each needs a channel id and a factor ${RANK_LIMITS.channelFactor[0]}-${RANK_LIMITS.channelFactor[1]}`;
+  }
+  if (new Set(s.channelMultipliers.map((m) => m.channelId)).size !== s.channelMultipliers.length) return 'channelMultipliers: a channel is listed twice';
+  for (const k of ['dailyBonusHours', 'streakBonusHours'] as const) if (!numIn(s[k], RANK_LIMITS.bonusHours)) return `${k} must be ${RANK_LIMITS.bonusHours[0]}-${RANK_LIMITS.bonusHours[1]}`;
+  if (!intIn(s.streakDays, RANK_LIMITS.streakDays)) return `streakDays must be ${RANK_LIMITS.streakDays[0]}-${RANK_LIMITS.streakDays[1]}`;
+  if (s.streakDays > 0 && s.streakBonusHours <= 0) return 'streakBonusHours: hours for the streak';
+  if (!numIn(s.bonusCapHours, RANK_LIMITS.bonusCapHours)) return `bonusCapHours must be ${RANK_LIMITS.bonusCapHours[0]}-${RANK_LIMITS.bonusCapHours[1]}`;
   return null;
 }
 
@@ -98,6 +133,11 @@ export function cleanRankSettings(s: RankSettings): RankSettings {
     multipliers: s.multipliers.map((m) => ({ groupId: m.groupId, factor: m.factor })),
     removeLowerTiers: s.removeLowerTiers,
     decayDays: s.decayDays,
+    channelMultipliers: s.channelMultipliers.map((m) => ({ channelId: m.channelId, factor: m.factor })),
+    dailyBonusHours: s.dailyBonusHours,
+    streakDays: s.streakDays,
+    streakBonusHours: s.streakBonusHours,
+    bonusCapHours: s.bonusCapHours,
   };
 }
 
@@ -177,6 +217,8 @@ export interface RankSystemView {
   status: RankSystemStatus;
   /** Flows with a rankCheck node on this virtual server. */
   oldFlows: RankOldFlow[];
+  /** Channels for the channel factors; empty when TeamSpeak could not be asked. */
+  channels: Array<{ cid: number; name: string }>;
   /** Regular server groups (type 1) for the pickers; empty when TeamSpeak could not be asked. */
   groups: Array<{ sgid: number; name: string }>;
   /** The default group and protected groups cannot be tier groups. */

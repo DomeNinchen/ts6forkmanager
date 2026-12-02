@@ -4,7 +4,62 @@ import {
   RANK_DEFAULTS, cleanRankSettings, normalizePortalSettings, portalDefaults, portalRankOptions, portalSettingsProblem,
   rankAdjustProblem, rankAdjustedSeconds, rankProgress, rankSettingsProblem, rankTierIndex, type RankSettings,
 } from '@ts6/common';
-import { correctionChanges, creditSeconds, decayDue, decayStep, factorFor, importMax, mergeSeen, rankCheckModes, rowActive, tierChanges } from './rank-logic.js';
+import {
+  bonusAllowed, channelFactor, correctionChanges, creditSeconds, dayRollover, dayStart, decayDue, decayStep, factorFor, importMax, mergeSeen, rankCheckModes, rowActive, tierChanges,
+} from './rank-logic.js';
+
+test('stage 3: channel factor per channel, 0 counts nothing, 1 without one; mergeSeen keeps the active connection\x27s channel', () => {
+  const ch = [{ channelId: 5, factor: 2 }, { channelId: 6, factor: 0 }];
+  assert.equal(channelFactor(5, ch), 2);
+  assert.equal(channelFactor(6, ch), 0);
+  assert.equal(channelFactor(7, ch), 1);
+  const s: RankSettings = { ...RANK_DEFAULTS };
+  const base = { client_type: '0', client_database_id: '7', client_unique_identifier: 'u', client_nickname: 'A', client_servergroups: '8', client_idle_time: '0', client_input_muted: '0', client_output_muted: '0', client_away: '0' };
+  const [c] = mergeSeen([{ ...base, cid: '6', client_away: '1' }, { ...base, cid: '5' }], s);
+  assert.equal(c.cid, 5, 'the away connection in channel 6 does not decide the channel');
+});
+
+test('stage 3: daily cap - cut to what is left, 0 = no cap, never negative', () => {
+  assert.equal(bonusAllowed(2, 0, 24), 2);
+  assert.equal(bonusAllowed(2, 23.5 * 3600, 24), 0.5);
+  assert.equal(bonusAllowed(2, 30 * 3600, 24), 0);
+  assert.equal(bonusAllowed(500, 30 * 3600, 0), 500);
+  assert.equal(bonusAllowed(-1, 0, 24), 0);
+});
+
+test('stage 3: day rollover - daily once a day, streak counts days in a row, a gap starts again, every N days a bonus', () => {
+  const s = { dailyBonusHours: 1, streakDays: 3, streakBonusHours: 2 };
+  const noon = (d: number) => new Date(2026, 11, d, 12, 0, 0).getTime();
+  const at = (d: number) => new Date(noon(d));
+  // First sighting ever.
+  assert.deepEqual(dayRollover(noon(1), { dailyBonusAt: null, streakDays: 0, streakDayAt: null }, s), { daily: true, streakDays: 1, streak: false });
+  // Same day again: nothing.
+  assert.equal(dayRollover(noon(1) + 3600_000, { dailyBonusAt: at(1), streakDays: 1, streakDayAt: at(1) }, s), null);
+  // Next day: day 2 of the run; the day after: day 3 = streak bonus.
+  assert.deepEqual(dayRollover(noon(2), { dailyBonusAt: at(1), streakDays: 1, streakDayAt: at(1) }, s), { daily: true, streakDays: 2, streak: false });
+  assert.deepEqual(dayRollover(noon(3), { dailyBonusAt: at(2), streakDays: 2, streakDayAt: at(2) }, s), { daily: true, streakDays: 3, streak: true });
+  // A day missed: the run starts again.
+  assert.deepEqual(dayRollover(noon(5), { dailyBonusAt: at(3), streakDays: 3, streakDayAt: at(3) }, s), { daily: true, streakDays: 1, streak: false });
+  // Just after midnight counts as the new day.
+  const justAfter = new Date(2026, 11, 4, 0, 0, 5).getTime();
+  assert.deepEqual(dayRollover(justAfter, { dailyBonusAt: at(3), streakDays: 3, streakDayAt: new Date(2026, 11, 3, 23, 59, 0) }, s), { daily: true, streakDays: 4, streak: false });
+  // Off: no daily, no streak bonus, but the run is still counted.
+  assert.deepEqual(dayRollover(noon(2), { dailyBonusAt: null, streakDays: 1, streakDayAt: at(1) }, { dailyBonusHours: 0, streakDays: 0, streakBonusHours: 0 }), { daily: false, streakDays: 2, streak: false });
+  assert.equal(dayStart(noon(1)), new Date(2026, 11, 1).getTime());
+});
+
+test('stage 3: settings for the bonus rules', () => {
+  const S3: RankSettings = { ...RANK_DEFAULTS };
+  assert.equal(rankSettingsProblem(S3), null, 'defaults (cap 24 h, everything else off) are valid');
+  assert.equal(RANK_DEFAULTS.bonusCapHours, 24);
+  assert.equal(rankSettingsProblem({ ...S3, channelMultipliers: [{ channelId: 5, factor: 0 }] }), null, 'factor 0 is allowed for channels');
+  assert.match(rankSettingsProblem({ ...S3, channelMultipliers: [{ channelId: 5, factor: 11 }] })!, /channelMultipliers/);
+  assert.match(rankSettingsProblem({ ...S3, channelMultipliers: [{ channelId: 5, factor: 2 }, { channelId: 5, factor: 3 }] })!, /twice/);
+  assert.match(rankSettingsProblem({ ...S3, streakDays: 7, streakBonusHours: 0 })!, /streakBonusHours/);
+  assert.match(rankSettingsProblem({ ...S3, dailyBonusHours: -1 })!, /dailyBonusHours/);
+  assert.match(rankSettingsProblem({ ...S3, bonusCapHours: Number.NaN })!, /bonusCapHours/);
+  assert.deepEqual(cleanRankSettings({ ...S3, channelMultipliers: [{ channelId: 5, factor: 2, extra: 1 } as any] }).channelMultipliers, [{ channelId: 5, factor: 2 }]);
+});
 
 test('correctionChanges: exactly the target group, higher and lower tier groups go, temporary and refused ones stay', () => {
   const tiers = [{ hours: 1, groupId: 10 }, { hours: 5, groupId: 11 }, { hours: 20, groupId: 12 }];

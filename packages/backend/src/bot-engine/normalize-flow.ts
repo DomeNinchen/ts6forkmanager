@@ -32,6 +32,7 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   action_countOnlineInGroups: { ..., storeNamesAs, skipAway } → both only when set
  *   action_exclusiveGroups: { groupIds, onlyTriggeringClient } → { actionType:'exclusiveGroups', groupIds, onlyTriggeringClient: boolean }
  *   action_serverName: { name } → { actionType:'serverName', name }
+ *   action_rankBonus: { clientDbId, hours, reason } → { actionType:'rankBonus', clientDbId, hours, reason }
  *   action_inactiveChannels: { parentChannelIds, inactiveDays, includePermanent, protectedChannelIds, dryRun } → dryRun true unless false
  *   action_inactiveClients: { inactiveDays, exemptGroupIds, dryRun } → dryRun true unless false
  *   action_channelPool: { parentChannelId, nameTemplate, minFree, maxChannels, channelKind, maxClients, removeExtra } → removeExtra true unless false
@@ -213,6 +214,9 @@ export function normalizeFlowData(raw: any): FlowDefinition {
     } else if (nodeType === 'action_exclusiveGroups') {
       type = 'action';
       data = { actionType: 'exclusiveGroups', label, groupIds: config.groupIds || '', onlyTriggeringClient: isOn(config.onlyTriggeringClient) };
+    } else if (nodeType === 'action_rankBonus') {
+      type = 'action';
+      data = { actionType: 'rankBonus', label, clientDbId: String(config.clientDbId ?? '').trim() || '{{event.client_database_id}}', hours: String(config.hours ?? ''), reason: String(config.reason ?? '') };
     } else if (nodeType === 'action_serverName') {
       type = 'action';
       data = { actionType: 'serverName', label, name: config.name || '' };

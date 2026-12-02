@@ -1065,6 +1065,11 @@ model RankMember {
   lastActiveAt   DateTime?
   // The last drop by inactivity; the next one needs decayDays after the later of this and lastActiveAt.
   decayedAt      DateTime?
+  // Bonus rules (stage 3): when the daily bonus was last given, and the run of days in a row with active
+  // time (streakDayAt = the last day counted).
+  dailyBonusAt   DateTime?
+  streakDays     Int            @default(0)
+  streakDayAt    DateTime?
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   serverConfig   TsServerConfig @relation(fields: [serverConfigId], references: [id], onDelete: Cascade)

@@ -49,6 +49,7 @@ const ACTIONS: Record<string, Record<string, unknown>> = {
   serverName: { name: 'Server | {{event.client_nickname}}' },
   inactiveChannels: { parentChannelIds: '40', inactiveDays: 1, includePermanent: true, dryRun: false },
   inactiveClients: { inactiveDays: 1, exemptGroupIds: '', dryRun: false },
+  rankBonus: { clientDbId: '{{event.client_database_id}}', hours: '1,5', reason: 'welcome {{event.client_nickname}}' },
   channelPool: { parentChannelId: '40', nameTemplate: 'Room {n}', minFree: 1, maxChannels: 5, removeExtra: true },
   animatedChannel: { channelId: '5', text: 'x' },
 };
@@ -182,6 +183,8 @@ test('a test run of a flow with every action changes nothing', async () => {
   // Client 30 is in both exclusive groups: the lower one (9) would go, nothing is sent.
   assert.deepEqual(step('exclusiveGroups').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'servergroupdelclient', params: { sgid: '9', cldbid: '30' }, names: undefined }]);
   assert.deepEqual(step('serverName').effects.find((e) => e.kind === 'write'), { kind: 'write', command: 'serveredit', params: { virtualserver_name: 'Server | Max' }, names: undefined });
+  // Give Rank Time is only described: no rank row is written (the rig has no rank system at all).
+  assert.deepEqual(step('rankBonus').effects.find((e) => e.kind === 'rankTime'), { kind: 'rankTime', cldbid: String(EVENT.client_database_id), hours: 1.5, reason: 'welcome Max' });
   assert.deepEqual(step('inactiveChannels').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'channeldelete', params: { cid: '50', force: 0 }, names: undefined }]);
   // Client 30 is online: only the offline one (31) would go.
   assert.deepEqual(step('inactiveClients').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'clientdbdelete', params: { cldbid: '31' }, names: undefined }]);

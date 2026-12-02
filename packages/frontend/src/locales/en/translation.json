@@ -3791,7 +3791,8 @@
           "blocked": "Would be blocked: {{reason}}",
           "voice": "Would tell a music bot: {{action}}",
           "variable": "Variable {{name}}: \"{{from}}\" → \"{{to}}\"",
-          "delay": "Would wait {{seconds}} s (the test does not wait)"
+          "delay": "Would wait {{seconds}} s (the test does not wait)",
+          "rankTime": "Would give {{hours}} h rank time to database ID {{cldbid}}"
         },
         "note": {
           "animationManagedByEngine": "Animated Channel runs on its own timer once the flow is on; the test does not start it.",
@@ -3909,7 +3910,8 @@
         "action_serverName": "Set Server Name",
         "action_inactiveChannels": "Inactive Channels",
         "action_inactiveClients": "Inactive Clients",
-        "action_channelPool": "Channel Pool"
+        "action_channelPool": "Channel Pool",
+        "action_rankBonus": "Give Rank Time"
       },
       "categories": {
         "triggers": "Triggers",
@@ -4265,6 +4267,15 @@
           "excludeChannelsLabel": "Ignore channels (IDs)",
           "excludeHint": "Comma-separated IDs. A client in one of these server groups or channels does not start the flow. Empty = every client in every channel.",
           "triggerHint": "Watches TeamSpeak's built-in recording of every voice client on this virtual server. TeamSpeak sends no event for it, so the client list is read every few seconds (interval on the Bot Flows page); needs no SSH. A client already recording when the flow is switched on or the backend starts counts once. Recording with other software cannot be detected. The event carries:"
+        },
+        "actionRankBonus": {
+          "intro": "Gives a client time in the rank system (negative hours take time away, never below 0). Only while the rank system runs on this virtual server; positive hours count against its daily bonus limit. The tier group follows at once.",
+          "clientLabel": "Client database ID",
+          "clientHint": "Empty = the client of the event ({{placeholder}}).",
+          "hoursLabel": "Hours",
+          "hoursHint": "For example 0.5 or -1; placeholders allowed.",
+          "reasonLabel": "Reason",
+          "reasonPlaceholder": "Event participation"
         }
       },
       "paletteButton": "Nodes",
@@ -5057,7 +5068,7 @@
       "remove": "Remove",
       "pickGroup": "Choose a group",
       "unknownGroup": "Unknown group #{{id}}",
-      "invalid": "Not saved yet: pick a group in every row and check the numbers (hours 0 or more and different per tier, factor 0.1-10, read every 30-3600 seconds; a tier group cannot be excluded or have a factor).",
+      "invalid": "Not saved yet: pick a group or channel in every row and check the numbers (hours 0 or more and different per tier, group factor 0.1-10, channel factor 0-10, read every 30-3600 seconds, bonus hours 0-1000, a streak needs its hours; a tier group cannot be excluded or have a factor).",
       "save": "Save",
       "cancel": "Discard changes",
       "saved": "Rank system saved",
@@ -5117,6 +5128,24 @@
           "identity-changed": "other identity on this ID",
           "bonus": "bonus"
         }
+      },
+      "bonus": {
+        "title": "Bonus rules",
+        "intro": "Extra time on top of the counted active time. Every bonus is kept in the client's history.",
+        "daily": "Daily bonus",
+        "dailyHint": "The first time a client is seen active on a day (by the manager's time zone), it gets these hours once.",
+        "streak": "Streak bonus",
+        "streakHint": "Every time a client has been active this many days in a row, it gets these hours. A day without active time starts the count again.",
+        "streakDays": "Days in a row",
+        "cap": "Bonus limit per client and day (hours)",
+        "capHint": "Daily bonus, streak bonus and the flow node Give Rank Time together; more is cut off. 0 = no limit.",
+        "channels": "Channel factors",
+        "channelsHint": "Active time in these channels counts faster (2 = twice as fast) or slower, 0 = not at all. Multiplied with the factor of the client's groups.",
+        "channel": "Channel",
+        "pickChannel": "Choose a channel",
+        "unknownChannel": "Unknown channel #{{id}}",
+        "addChannel": "Add channel factor",
+        "flowNote": "For any other bonus - joining an event, a webhook from your website, a penalty - use the bot-flow node Give Rank Time."
       }
     }
   },

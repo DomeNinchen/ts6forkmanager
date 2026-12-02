@@ -1,4 +1,4 @@
-import { rankTierIndex, type RankMultiplier, type RankSettings, type RankTier } from '@ts6/common';
+import { rankTierIndex, type RankChannelMultiplier, type RankMultiplier, type RankSettings, type RankTier } from '@ts6/common';
 
 // The rank system's decisions as pure functions (roadmap #38/#39), kept apart from the timer and the
 // database so the tests can feed them client lists. Measured on TeamSpeak 6.0.0-beta14 (2026-12-01):
@@ -15,6 +15,8 @@ export interface RankSeen {
   active: boolean;
   /** In an excluded group. */
   excluded: boolean;
+  /** The channel of an active connection (else of the first one), for the channel factor. */
+  cid: number;
 }
 
 const flag = (v: unknown) => String(v) === '1';
@@ -45,10 +47,11 @@ export function mergeSeen(rows: Array<Record<string, unknown>>, s: RankSettings)
     const active = rowActive(row, s);
     const prev = byDbid.get(cldbid);
     if (prev) {
+      if (active && !prev.active) prev.cid = Number(row.cid) || 0;
       prev.active ||= active;
       prev.groups = [...new Set([...prev.groups, ...groups])];
     } else {
-      byDbid.set(cldbid, { cldbid, uid: String(row.client_unique_identifier ?? ''), nickname: String(row.client_nickname ?? ''), groups, active, excluded: false });
+      byDbid.set(cldbid, { cldbid, uid: String(row.client_unique_identifier ?? ''), nickname: String(row.client_nickname ?? ''), groups, active, excluded: false, cid: Number(row.cid) || 0 });
     }
   }
   const out = [...byDbid.values()];
@@ -60,6 +63,47 @@ export function mergeSeen(rows: Array<Record<string, unknown>>, s: RankSettings)
 export function factorFor(groups: number[], multipliers: readonly RankMultiplier[]): number {
   const factors = multipliers.filter((m) => groups.includes(m.groupId)).map((m) => m.factor);
   return factors.length ? Math.max(...factors) : 1;
+}
+
+/** The factor of the channel a client is in (stage 3), 1 for a channel without one; 0 means the time there does not count. */
+export function channelFactor(cid: number, channels: readonly RankChannelMultiplier[]): number {
+  return channels.find((c) => c.channelId === cid)?.factor ?? 1;
+}
+
+/** Midnight that starts the day `ms` lies in, in the manager's own time zone. */
+export function dayStart(ms: number): number {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** Bonus hours that may still be given today: `hours` cut to what the daily cap leaves (0 = no cap). Never negative. */
+export function bonusAllowed(hours: number, usedSecondsToday: number, capHours: number): number {
+  if (hours <= 0) return 0;
+  if (capHours <= 0) return hours;
+  return Math.max(0, Math.min(hours, capHours - usedSecondsToday / 3600));
+}
+
+/**
+ * The first active sighting of a client on a new day (stage 3): whether the daily bonus is due, the
+ * new run of days in a row, and whether that run earns the streak bonus. Null when today was counted
+ * already.
+ */
+export function dayRollover(
+  nowMs: number,
+  m: { dailyBonusAt: Date | null; streakDays: number; streakDayAt: Date | null },
+  s: Pick<RankSettings, 'dailyBonusHours' | 'streakDays' | 'streakBonusHours'>,
+): { daily: boolean; streakDays: number; streak: boolean } | null {
+  const today = dayStart(nowMs);
+  if (m.streakDayAt && m.streakDayAt.getTime() >= today) return null;
+  // Yesterday by the calendar, also across a daylight saving change (a day of 23 or 25 hours).
+  const yesterday = dayStart(today - 12 * 3600_000);
+  const run = m.streakDayAt && dayStart(m.streakDayAt.getTime()) === yesterday ? m.streakDays + 1 : 1;
+  return {
+    daily: s.dailyBonusHours > 0 && !(m.dailyBonusAt && m.dailyBonusAt.getTime() >= today),
+    streakDays: run,
+    streak: s.streakDays > 0 && s.streakBonusHours > 0 && run % s.streakDays === 0,
+  };
 }
 
 /**

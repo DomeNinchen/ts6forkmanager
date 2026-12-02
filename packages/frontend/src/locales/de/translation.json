@@ -3791,7 +3791,8 @@
           "blocked": "Würde blockiert: {{reason}}",
           "voice": "Würde einem Musikbot sagen: {{action}}",
           "variable": "Variable {{name}}: „{{from}}“ → „{{to}}“",
-          "delay": "Würde {{seconds}} s warten (der Test wartet nicht)"
+          "delay": "Würde {{seconds}} s warten (der Test wartet nicht)",
+          "rankTime": "Würde Datenbank-ID {{cldbid}} {{hours}} h Rangzeit geben"
         },
         "note": {
           "animationManagedByEngine": "Animierter Kanal läuft mit eigenem Timer, sobald der Flow an ist; der Test startet ihn nicht.",
@@ -3909,7 +3910,8 @@
         "action_serverName": "Servername setzen",
         "action_inactiveChannels": "Inaktive Channels",
         "action_inactiveClients": "Inaktive Clients",
-        "action_channelPool": "Channel-Pool"
+        "action_channelPool": "Channel-Pool",
+        "action_rankBonus": "Rangzeit vergeben"
       },
       "categories": {
         "triggers": "Trigger",
@@ -4265,6 +4267,15 @@
           "excludeChannelsLabel": "Channels ignorieren (IDs)",
           "excludeHint": "IDs mit Komma getrennt. Ein Client in einer dieser Servergruppen oder Channels startet den Flow nicht. Leer = jeder Client in jedem Channel.",
           "triggerHint": "Beobachtet die eingebaute TeamSpeak-Aufnahme aller Sprach-Clients auf diesem virtuellen Server. TeamSpeak meldet sie nicht als Event, deshalb wird die Clientliste alle paar Sekunden gelesen (Intervall auf der Seite Bot-Flows); SSH ist nicht nötig. Wer beim Einschalten des Flows oder beim Start des Backends schon aufnimmt, zählt einmal. Aufnahmen mit anderer Software lassen sich nicht erkennen. Das Event enthält:"
+        },
+        "actionRankBonus": {
+          "intro": "Gibt einem Client Zeit im Rangsystem (negative Stunden ziehen Zeit ab, nie unter 0). Nur solange das Rangsystem auf diesem virtuellen Server läuft; positive Stunden zählen gegen seine tägliche Bonus-Grenze. Die Ranggruppe folgt sofort.",
+          "clientLabel": "Datenbank-ID des Clients",
+          "clientHint": "Leer = der Client des Ereignisses ({{placeholder}}).",
+          "hoursLabel": "Stunden",
+          "hoursHint": "Zum Beispiel 0,5 oder -1; Platzhalter erlaubt.",
+          "reasonLabel": "Grund",
+          "reasonPlaceholder": "Teilnahme am Event"
         }
       },
       "paletteButton": "Knoten",
@@ -5057,7 +5068,7 @@
       "remove": "Entfernen",
       "pickGroup": "Gruppe wählen",
       "unknownGroup": "Unbekannte Gruppe #{{id}}",
-      "invalid": "Noch nicht speicherbar: In jeder Zeile eine Gruppe wählen und die Zahlen prüfen (Stunden ab 0 und je Stufe verschieden, Faktor 0,1-10, Lesen alle 30-3600 Sekunden; eine Ranggruppe kann weder ausgenommen sein noch einen Faktor haben).",
+      "invalid": "Noch nicht speicherbar: In jeder Zeile eine Gruppe oder einen Channel wählen und die Zahlen prüfen (Stunden ab 0 und je Stufe verschieden, Gruppenfaktor 0,1-10, Channel-Faktor 0-10, Lesen alle 30-3600 Sekunden, Bonusstunden 0-1000, eine Serie braucht ihre Stunden; eine Ranggruppe kann weder ausgenommen sein noch einen Faktor haben).",
       "save": "Speichern",
       "cancel": "Änderungen verwerfen",
       "saved": "Rangsystem gespeichert",
@@ -5117,6 +5128,24 @@
           "identity-changed": "andere Identität auf dieser ID",
           "bonus": "Bonus"
         }
+      },
+      "bonus": {
+        "title": "Bonusregeln",
+        "intro": "Zusätzliche Zeit zur gezählten aktiven Zeit. Jeder Bonus steht im Verlauf des Clients.",
+        "daily": "Täglicher Bonus",
+        "dailyHint": "Wird ein Client an einem Tag zum ersten Mal aktiv gesehen (nach der Zeitzone des Managers), bekommt er diese Stunden einmal.",
+        "streak": "Serien-Bonus",
+        "streakHint": "Jedes Mal, wenn ein Client so viele Tage in Folge aktiv war, bekommt er diese Stunden. Ein Tag ohne aktive Zeit beginnt die Zählung neu.",
+        "streakDays": "Tage in Folge",
+        "cap": "Bonus-Grenze pro Client und Tag (Stunden)",
+        "capHint": "Täglicher Bonus, Serien-Bonus und der Flow-Knoten Rangzeit vergeben zusammen; mehr wird abgeschnitten. 0 = keine Grenze.",
+        "channels": "Channel-Faktoren",
+        "channelsHint": "Aktive Zeit in diesen Channels zählt schneller (2 = doppelt so schnell) oder langsamer, 0 = gar nicht. Wird mit dem Faktor der Gruppen des Clients multipliziert.",
+        "channel": "Channel",
+        "pickChannel": "Channel wählen",
+        "unknownChannel": "Unbekannter Channel #{{id}}",
+        "addChannel": "Channel-Faktor hinzufügen",
+        "flowNote": "Für jeden anderen Bonus - Teilnahme an einem Event, ein Webhook von deiner Website, eine Strafe - nimm den Bot-Flow-Knoten Rangzeit vergeben."
       }
     }
   },
