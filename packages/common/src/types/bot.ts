@@ -119,7 +119,8 @@ export type ActionNodeData =
   | ServerNameActionData
   | InactiveChannelsActionData
   | InactiveClientsActionData
-  | RankBonusActionData;
+  | RankBonusActionData
+  | ChannelPoolActionData;
 
 /**
  * Gives (or, negative, takes away) rank-system time to one client (roadmap #38/#39 stage 3). Only while
@@ -362,6 +363,26 @@ export interface InactiveClientsActionData {
   exemptGroupIds?: string;
   /** false only when explicitly switched off. */
   dryRun: boolean;
+}
+
+/**
+ * Keeps `minFree` empty channels named after `nameTemplate` below a parent: creates the lowest free
+ * numbers up to `maxChannels`, and (unless `removeExtra` is false) deletes empty ones beyond
+ * `minFree`, highest numbers first. Only direct sub-channels whose name matches the template count.
+ */
+export interface ChannelPoolActionData {
+  actionType: 'channelPool';
+  label: string;
+  parentChannelId: string;
+  /** Must contain {n}, e.g. "Talk {n}". */
+  nameTemplate: string;
+  minFree: number;
+  maxChannels: number;
+  /** 'semi' (default) or 'permanent'. */
+  channelKind?: 'semi' | 'permanent';
+  /** 0 or unset = unlimited. */
+  maxClients?: number;
+  removeExtra: boolean;
 }
 
 /** Moves the triggering client (event.clid) into a support queue's waiting channel; the queue job then queues them. */

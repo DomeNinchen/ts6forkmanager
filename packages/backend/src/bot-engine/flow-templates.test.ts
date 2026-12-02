@@ -152,6 +152,7 @@ test('the new templates survive export to a template file and import again (ever
     'dynamic-server-name': { nameTemplate: 'S {{temp.onlineCount}}', schedule: '*/5 * * * *', timezone: 'UTC' },
     'inactive-channels': { parentChannelIds: '40,41', inactiveDays: '30', protectedChannelIds: '55', includePermanent: 'yes', mode: 'delete' },
     'inactive-clients': { inactiveDays: '180', exemptGroupIds: '6,7', mode: 'dryRun' },
+    'channel-pool': { parentChannelId: '40', nameTemplate: 'Talk {n}', minFree: '2', maxChannels: '8', channelKind: 'permanent', maxClients: '5', removeExtra: 'no' },
   };
   for (const [id, cfg] of Object.entries(full)) {
     const raw = template(id).flowDataFactory(cfg);
@@ -347,6 +348,55 @@ test('a flow that really deletes is recognised (editor and engine format); dry r
   // A node without the setting (dragged from the palette) is a dry run too.
   assert.equal((normalizeFlowData({ nodes: [{ id: 'a', type: 'action_inactiveChannels', config: {} }], edges: [] }).nodes[0].data as any).dryRun, true);
   assert.deepEqual(reallyDeletingNodes({ nodes: [{ id: 'a', type: 'action_inactiveChannels', config: { dryRun: 'false' } }] }), ['a']);
+});
+
+// --- Stage 4: Auto Channel Pool ---
+
+test('Channel Pool: lowest free number is created in order; extra empty ones go, highest first; busy, foreign and full pools are respected', async () => {
+  const room = (cid: string, name: string, clients = 0, pid = '40') => ({ cid, pid, channel_name: name, total_clients: String(clients) });
+  const cfg = { parentChannelId: '40', nameTemplate: 'Room {n}', minFree: '1', maxChannels: '5' };
+  const pool = async (channels: any[], c: Record<string, string> = {}) => (await run('channel-pool', { ...cfg, ...c }, 'Every Minute', {}, { channellist: channels })).writes;
+  const created = (w: any[]) => w.filter((x) => x.command === 'channelcreate').map((x) => x.params);
+  const removed = (w: any[]) => w.filter((x) => x.command === 'channeldelete').map((x) => x.params.cid);
+
+  assert.deepEqual(created(await pool([])), [{ channel_name: 'Room 1', cpid: '40', channel_flag_semi_permanent: '1', channel_order: '0' }]);
+  // 1 and 3 busy: 2 is the lowest free number and goes after 1.
+  assert.deepEqual(created(await pool([room('51', 'Room 1', 2), room('53', 'Room 3', 1)])), [{ channel_name: 'Room 2', cpid: '40', channel_flag_semi_permanent: '1', channel_order: '51' }]);
+  // One free already: nothing to do. Foreign names, leading zeros and other parents are not part of the pool.
+  assert.deepEqual(await pool([room('51', 'Room 1', 1), room('52', 'Room 2'), room('60', 'Lobby'), room('61', 'Room 07'), room('62', 'Room 3', 0, '41')]), []);
+  // Three empty, one busy: keep one free, remove 3 and 2 (highest first), force 0.
+  const extra = await pool([room('51', 'Room 1'), room('52', 'Room 2'), room('53', 'Room 3'), room('54', 'Room 4', 3)]);
+  assert.deepEqual(removed(extra), ['53', '52']);
+  assert.ok(extra.every((w) => w.command !== 'channeldelete' || w.params.force === 0));
+  assert.deepEqual(await pool([room('51', 'Room 1'), room('52', 'Room 2')], { removeExtra: 'no' }), [], 'removing switched off');
+  // Full: two allowed, both busy - nothing created, a warning instead.
+  const full = await run('channel-pool', { ...cfg, maxChannels: '2' }, 'Every Minute', {}, { channellist: [room('51', 'Room 1', 1), room('52', 'Room 2', 1)] });
+  assert.deepEqual(full.writes, []);
+  assert.ok(full.report.steps.some((s) => s.logs.some((l) => l.level === 'warn' && l.message.includes('all 2 channels are in use'))));
+  // Options: permanent, client limit.
+  assert.deepEqual(created(await pool([], { channelKind: 'permanent', maxClients: '5' })), [{ channel_name: 'Room 1', cpid: '40', channel_flag_permanent: '1', channel_order: '0', channel_maxclients: '5', channel_flag_maxclients_unlimited: '0' }]);
+  // Every trigger reaches the pool node.
+  for (const trigger of ['Client Enter', 'Client Moved', 'Client Left']) assert.equal(created((await run('channel-pool', cfg, trigger, { clid: '3' }, { channellist: [] })).writes).length, 1, trigger);
+});
+
+test('Channel Pool: several at once in a real run, each after the previous; the flow\'s own query client does not make a channel busy; bad names are reported', async () => {
+  let next = 70;
+  const sent = await runReal('channel-pool', { parentChannelId: '40', nameTemplate: 'Talk {n}', minFree: '3', maxChannels: '10' }, 'Every Minute', {}, {
+    channellist: [], channelcreate: () => [{ cid: String(next++) }],
+  });
+  assert.deepEqual(sent.filter((c) => c.command === 'channelcreate').map((c) => [c.params.channel_name, c.params.channel_order]), [['Talk 1', '0'], ['Talk 2', '70'], ['Talk 3', '71']]);
+  // The query client sits in Talk 1 (total_clients 1): it still counts as free.
+  const own = await runReal('channel-pool', { parentChannelId: '40', nameTemplate: 'Talk {n}', minFree: '1', maxChannels: '10' }, 'Every Minute', {}, {
+    whoami: [{ client_id: '1', client_channel_id: '51' }], channellist: [{ cid: '51', pid: '40', channel_name: 'Talk 1', total_clients: '1' }],
+  });
+  assert.ok(!own.some((c) => c.command === 'channelcreate'));
+
+  const fail = async (nameTemplate: string) => {
+    const r = await rig({ channellist: [] }).runner.test({ id: 1, name: 'x', serverConfigId: 1, virtualServerId: 1, flowData: normalizeFlowData(template('channel-pool').flowDataFactory({ parentChannelId: '40', nameTemplate, maxChannels: '50' })) } as any, 'tpl_2', 'event', {});
+    return String(r.error ?? r.steps.map((s) => s.error).join(' '));
+  };
+  assert.match(await fail('Talk'), /needs \{n\} exactly once/);
+  assert.match(await fail('A really long channel name for the pool {n}'), /longer than TeamSpeak's 40 characters/);
 });
 
 test('Webhook -> Server Message reaches the server chat, also as a flow saved with the old targetMode "3"', async () => {

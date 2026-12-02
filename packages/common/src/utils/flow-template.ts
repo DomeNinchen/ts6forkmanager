@@ -22,7 +22,8 @@ export const FLOW_EDITOR_NODE_TYPES: readonly string[] = [
   'action_voicePauseResume', 'action_voiceSkip', 'action_voiceSeek', 'action_voiceTts',
   'action_afkMover', 'action_idleKicker', 'action_pokeGroup', 'action_rankCheck', 'action_tempChannelCleanup',
   'action_supportEnqueue', 'action_animatedChannel', 'action_generateCode', 'action_countOnlineInGroups', 'action_listMembership',
-  'action_exclusiveGroups', 'action_serverName', 'action_inactiveChannels', 'action_inactiveClients', 'action_rankBonus',
+  'action_exclusiveGroups', 'action_serverName', 'action_inactiveChannels', 'action_inactiveClients',
+  'action_rankBonus', 'action_channelPool',
 ];
 
 interface IdField { field: string; type: FlowTemplateInputType; multiple?: boolean }
@@ -51,6 +52,7 @@ const ID_FIELDS: Record<string, IdField[]> = {
   action_exclusiveGroups: [GROUP('groupIds', true)],
   action_inactiveChannels: [CHANNEL('parentChannelIds', true), CHANNEL('protectedChannelIds', true)],
   action_inactiveClients: [GROUP('exemptGroupIds', true)],
+  action_channelPool: [CHANNEL('parentChannelId')],
   action_voicePlay: [BOT], action_voiceStop: [BOT], action_voiceLeaveChannel: [BOT], action_voiceVolume: [BOT],
   action_voicePauseResume: [BOT], action_voiceSkip: [BOT], action_voiceSeek: [BOT], action_voiceTts: [BOT],
   action_voiceJoinChannel: [BOT, CHANNEL('channelId')],
@@ -438,7 +440,7 @@ const CAPABILITY_OF: Record<string, FlowCapabilityKind> = {
   // Rank time decides the rank system's tier groups.
   action_rankBonus: 'groups',
   action_channelCreate: 'channels', action_channelEdit: 'channels', action_channelDelete: 'channels',
-  action_tempChannelCleanup: 'channels', action_animatedChannel: 'channels', action_inactiveChannels: 'channels',
+  action_tempChannelCleanup: 'channels', action_animatedChannel: 'channels', action_inactiveChannels: 'channels', action_channelPool: 'channels',
   // Change a server setting (its name) or delete client database entries, like a writing WebQuery command.
   action_webquery: 'serverquery', action_serverName: 'serverquery', action_inactiveClients: 'serverquery',
   action_httpRequest: 'http', action_webhook: 'http',

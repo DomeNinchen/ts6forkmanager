@@ -13,7 +13,7 @@ import type {
   WebQueryActionData, WebhookActionData, HttpRequestActionData,
   AfkMoverActionData, IdleKickerActionData, PokeGroupActionData, RankCheckActionData, TempChannelCleanupActionData,
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
-  ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData,
+  ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData, ChannelPoolActionData,
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData,
 } from '@ts6/common';
 import axios from 'axios';
@@ -50,6 +50,10 @@ const CLIENTDBLIST_PAGE = 200; // TeamSpeak's own maximum per call (measured)
 // seconds_empty at (about) the server's uptime means "empty since the server started", not a real leave.
 const RESTART_SLACK_SECONDS = 60;
 const DAY_SECONDS = 86400;
+/** Channel Pool: at most this many channels in one pool, and this many kept free. */
+export const CHANNEL_POOL_MAX = 50;
+export const CHANNEL_POOL_MAX_FREE = 10;
+const CHANNEL_NAME_MAX = 40; // TeamSpeak's limit (measured: 41 = 1541)
 /** How late a Delay that a restart left waiting may still go on; later than this it is interrupted. */
 const MAX_RESUME_LATE_MS = MAX_DELAY_MS;
 const MAX_LOOP_ITERATIONS_DEFAULT = 50;
@@ -636,6 +640,7 @@ export class FlowRunner {
         case 'inactiveChannels': await this.executeInactiveChannels(data as InactiveChannelsActionData, ctx, client, node.id); break;
         case 'inactiveClients': await this.executeInactiveClients(data as InactiveClientsActionData, ctx, client); break;
         case 'rankBonus': await this.executeRankBonus(data as RankBonusActionData, ctx, node); break;
+        case 'channelPool': await this.executeChannelPool(data as ChannelPoolActionData, ctx, client); break;
         case 'animatedChannel':
           // Animation lifecycle managed by BotEngine (not per-execution)
           await this.log(ctx, node, 'info', 'Animation managed by engine');
@@ -1656,6 +1661,94 @@ export class FlowRunner {
     if (due.length > INACTIVE_CLEANUP_MAX_PER_RUN) await this.log(ctx, null, 'warn', `Inactive Clients: more than ${INACTIVE_CLEANUP_MAX_PER_RUN} clients are due, only ${INACTIVE_CLEANUP_MAX_PER_RUN} per run; the rest follows on the next run`);
     if (!due.length) await this.log(ctx, null, 'info', 'Inactive Clients: no client is due');
     ctx.setTemp('inactiveClientsDeleted', deleted);
+  }
+
+  private async executeChannelPool(data: ChannelPoolActionData, ctx: ExecutionContext, client: FlowQueryClient): Promise<void> {
+    const parent = (await ctx.resolveTemplate(data.parentChannelId)).trim();
+    const parts = (await ctx.resolveTemplate(data.nameTemplate)).trim().split('{n}');
+    if (!parent) throw new Error('Channel Pool: no parent channel set');
+    if (parts.length !== 2) throw new Error('Channel Pool: the channel name needs {n} exactly once, e.g. "Talk {n}"');
+    const max = Math.min(Math.max(1, data.maxChannels || 10), CHANNEL_POOL_MAX);
+    const minFree = Math.min(Math.max(1, data.minFree || 1), max, CHANNEL_POOL_MAX_FREE);
+    const nameOf = (n: number) => `${parts[0]}${n}${parts[1]}`;
+    if ([...nameOf(max)].length > CHANNEL_NAME_MAX) throw new Error(`Channel Pool: "${nameOf(max)}" is longer than TeamSpeak's ${CHANNEL_NAME_MAX} characters`);
+    const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const pattern = new RegExp(`^${esc(parts[0])}([1-9]\\d*)${esc(parts[1])}$`);
+
+    // A test creates nothing, so it neither waits for nor holds the lock other channel creates use.
+    const test = !!ctx.trace;
+    // An earlier Create Channel node of this run may already hold it (waiting for it would never end).
+    const release = test || ctx.releaseChannelLock ? undefined : await acquireChannelCreateLock(`${ctx.configId}:${ctx.sid}`);
+    let who: any;
+    let created = 0;
+    try {
+      // Read inside the lock: two runs at once (a join and a leave) must not both create the same number.
+      who = test ? undefined : (await client.execute(ctx.sid, 'whoami'))?.[0];
+      const channels = await client.execute(ctx.sid, 'channellist');
+      const pool = new Map<number, { cid: string; clients: number }>();
+      for (const ch of Array.isArray(channels) ? channels : []) {
+        if (String(ch.pid) !== parent) continue;
+        const m = pattern.exec(String(ch.channel_name ?? ''));
+        if (!m) continue;
+        const cid = String(ch.cid);
+        // The flow's own query client sitting in it does not make a channel busy.
+        const own = who && String(who.client_channel_id) === cid ? 1 : 0;
+        pool.set(Number(m[1]), { cid, clients: Math.max(0, (parseInt(ch.total_clients) || 0) - own) });
+      }
+      let free = [...pool.values()].filter((c) => c.clients === 0).length;
+
+      while (free < minFree && pool.size < max) {
+        let n = 1;
+        while (pool.has(n)) n++;
+        const before = [...pool.keys()].filter((k) => k < n).sort((a, b) => b - a)[0];
+        const params: Record<string, string> = {
+          channel_name: nameOf(n), cpid: parent,
+          ...(data.channelKind === 'permanent' ? { channel_flag_permanent: '1' } : { channel_flag_semi_permanent: '1' }),
+          // Sorted by number: after the next lower one, or first below the parent.
+          channel_order: before !== undefined ? pool.get(before)!.cid : '0',
+          ...((data.maxClients ?? 0) > 0 && { channel_maxclients: String(data.maxClients), channel_flag_maxclients_unlimited: '0' }),
+        };
+        const result = await client.executePost(ctx.sid, 'channelcreate', params);
+        pool.set(n, { cid: String(result?.[0]?.cid ?? ''), clients: 0 });
+        free++;
+        created++;
+        await this.log(ctx, null, 'info', `Channel Pool: created "${nameOf(n)}"`);
+      }
+      if (free < minFree) await this.log(ctx, null, 'warn', `Channel Pool: all ${max} channels are in use; no more are created`);
+
+      let deleted = 0;
+      if (data.removeExtra) {
+        const empty = [...pool.entries()].filter(([, c]) => c.clients === 0).sort((a, b) => b[0] - a[0]);
+        for (const [n, c] of empty) {
+          if (free <= minFree) break;
+          try {
+            // force 0: TeamSpeak refuses if someone joined since the list was read.
+            await client.executePost(ctx.sid, 'channeldelete', { cid: c.cid, force: 0 });
+            free--;
+            deleted++;
+            await this.log(ctx, null, 'info', `Channel Pool: removed empty "${nameOf(n)}"`);
+          } catch (err: any) {
+            if (err instanceof FlowTestReadLimit) throw err;
+            await this.log(ctx, null, 'warn', `Channel Pool: could not remove "${nameOf(n)}": ${err.message}`);
+          }
+        }
+      }
+      ctx.setTemp('poolFree', free);
+      ctx.setTemp('poolChannels', pool.size - deleted);
+    } finally {
+      if (!test) {
+        // TeamSpeak may put the creating query client into the new channel; it goes back at once.
+        if (created && who?.client_id) {
+          try {
+            const now = (await client.execute(ctx.sid, 'whoami'))?.[0]?.client_channel_id;
+            if (String(now) !== String(who.client_channel_id)) await clientMoveTolerating770(client, ctx.sid, String(who.client_id), String(who.client_channel_id));
+          } catch (err: any) {
+            await this.log(ctx, null, 'warn', `Channel Pool: could not move the query client back: ${err.message}`);
+          }
+        }
+        release?.();
+      }
+    }
   }
 
   // Backs a persistent, JSON-array-shaped BotVariable (e.g. an "ignore list" clients

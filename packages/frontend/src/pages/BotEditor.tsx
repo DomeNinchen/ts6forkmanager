@@ -108,6 +108,7 @@ function getSmartActionNodes(t: TFunction): NodeTypeDef[] {
     { type: 'action_serverName', label: l('action_serverName'), icon: PenLine, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_inactiveChannels', label: l('action_inactiveChannels'), icon: FolderMinus, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_inactiveClients', label: l('action_inactiveClients'), icon: UserX, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
+    { type: 'action_channelPool', label: l('action_channelPool'), icon: FolderPlus, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_supportEnqueue', label: l('action_supportEnqueue'), icon: Headset, color: 'bg-rose-500/20 text-rose-400 border-rose-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_animatedChannel', label: l('action_animatedChannel'), icon: Sparkles, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: [], outputs: [] } },
   ];
@@ -2619,6 +2620,54 @@ export default function BotEditor() {
                           <Switch checked={dryRun} onCheckedChange={(v) => setCfg('dryRun', v)} />
                         </div>
                         <p className={`text-[9px] mt-1 ${dryRun ? 'text-muted-foreground' : 'text-destructive'}`}>{t(dryRun ? 'pages.botEditor.config.inactiveCleanup.dryRunOnHint' : 'pages.botEditor.config.inactiveCleanup.dryRunOffHint')}</p>
+                      </div>
+                    );
+                  })()}
+
+                  {selectedNodeData.type === 'action_channelPool' && (() => {
+                    const setCfg = (key: string, value: unknown) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, [key]: value } } : n));
+                    const cfg = selectedNodeData.config;
+                    const k = (s: string) => t(`pages.botEditor.config.actionChannelPool.${s}`);
+                    return (
+                      <div className="space-y-2">
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.shared.parentChannelIdLabel')}</Label>
+                          <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="19" value={cfg.parentChannelId || ''} onChange={(e) => setCfg('parentChannelId', e.target.value)} />
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{k('nameTemplateLabel')}</Label>
+                          <Input className="h-7 text-xs mt-1" placeholder="Talk {n}" value={cfg.nameTemplate || ''} onChange={(e) => setCfg('nameTemplate', e.target.value)} />
+                          <p className="text-[9px] text-muted-foreground mt-1">{k('nameTemplateHint')}</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-[10px] text-muted-foreground">{k('minFreeLabel')}</Label>
+                            <Input type="number" min={1} max={10} className="h-7 text-xs mt-1 font-mono-data" placeholder="1" value={cfg.minFree ?? ''} onChange={(e) => setCfg('minFree', e.target.value)} />
+                          </div>
+                          <div>
+                            <Label className="text-[10px] text-muted-foreground">{k('maxChannelsLabel')}</Label>
+                            <Input type="number" min={1} max={50} className="h-7 text-xs mt-1 font-mono-data" placeholder="10" value={cfg.maxChannels ?? ''} onChange={(e) => setCfg('maxChannels', e.target.value)} />
+                          </div>
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{k('channelKindLabel')}</Label>
+                          <Select value={cfg.channelKind === 'permanent' ? 'permanent' : 'semi'} onValueChange={(v) => setCfg('channelKind', v)}>
+                            <SelectTrigger className="h-7 text-xs mt-1"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="semi">{k('kindSemi')}</SelectItem>
+                              <SelectItem value="permanent">{k('kindPermanent')}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{k('maxClientsLabel')}</Label>
+                          <Input type="number" min={0} className="h-7 text-xs mt-1 font-mono-data" placeholder="0" value={cfg.maxClients ?? ''} onChange={(e) => setCfg('maxClients', e.target.value)} />
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <Label className="text-[10px] text-muted-foreground">{k('removeExtraLabel')}</Label>
+                          <Switch checked={cfg.removeExtra !== false} onCheckedChange={(v) => setCfg('removeExtra', v)} />
+                        </div>
+                        <p className="text-[9px] text-muted-foreground">{k('hint')}</p>
                       </div>
                     );
                   })()}

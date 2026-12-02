@@ -50,6 +50,7 @@ const ACTIONS: Record<string, Record<string, unknown>> = {
   inactiveChannels: { parentChannelIds: '40', inactiveDays: 1, includePermanent: true, dryRun: false },
   inactiveClients: { inactiveDays: 1, exemptGroupIds: '', dryRun: false },
   rankBonus: { clientDbId: '{{event.client_database_id}}', hours: '1,5', reason: 'welcome {{event.client_nickname}}' },
+  channelPool: { parentChannelId: '40', nameTemplate: 'Room {n}', minFree: 1, maxChannels: 5, removeExtra: true },
   animatedChannel: { channelId: '5', text: 'x' },
 };
 
@@ -188,6 +189,8 @@ test('a test run of a flow with every action changes nothing', async () => {
   // Client 30 is online: only the offline one (31) would go.
   assert.deepEqual(step('inactiveClients').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'clientdbdelete', params: { cldbid: '31' }, names: undefined }]);
   assert.ok(report.variables.some((v) => v.name === 'inactiveChannels_inactiveChannels'), 'the last use is kept in the report only');
+  // "Old Room" does not match "Room {n}", so the pool is empty and Room 1 would be created.
+  assert.deepEqual(step('channelPool').effects.find((e) => e.kind === 'write'), { kind: 'write', command: 'channelcreate', params: { channel_name: 'Room 1', cpid: '40', channel_flag_semi_permanent: '1', channel_order: '0' }, names: undefined });
 
   // Variables: read from the database, written only into the report.
   assert.deepEqual(report.variables.find((v) => v.name === 'joins'), { name: 'joins', before: '3', after: '4' });
