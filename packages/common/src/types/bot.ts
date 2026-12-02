@@ -114,7 +114,9 @@ export type ActionNodeData =
   | GenerateCodeActionData
   | CountOnlineInGroupsActionData
   | ListMembershipActionData
-  | SupportEnqueueActionData;
+  | SupportEnqueueActionData
+  | ExclusiveGroupsActionData
+  | ServerNameActionData;
 
 export interface KickActionData {
   actionType: 'kick';
@@ -217,6 +219,12 @@ export interface AfkMoverActionData {
   idleThresholdSeconds: number;
   exemptGroupIds?: string;
   exemptChannelIds?: string;
+  /**
+   * Only clients muted this way: 'input' (microphone), 'output' (speakers), 'any' (either one).
+   * Unset or '' = everyone idle long enough. Muting resets TeamSpeak's idle time (measured), so
+   * "muted and idle for N seconds" means muted for at least N seconds without doing anything else.
+   */
+  mutedOnly?: '' | 'input' | 'output' | 'any';
 }
 
 export interface IdleKickerActionData {
@@ -279,6 +287,32 @@ export interface CountOnlineInGroupsActionData {
   excludeChannelIds?: string;
   /** Temp variable name to store the resulting count under (as a number, referenced via {{temp.<storeAs>}}). */
   storeAs: string;
+  /** Optional temp variable for the counted clients' nicknames, sorted, one per line ('' when nobody). */
+  storeNamesAs?: string;
+  /** Clients marked away are not counted (and not named). */
+  skipAway?: boolean;
+}
+
+/**
+ * Server groups that exclude each other, listed by priority (first = kept): a client in more
+ * than one keeps the first listed and loses the others. Covers offline members too
+ * (servergroupclientlist), unless `onlyTriggeringClient` limits it to the event's client.
+ */
+export interface ExclusiveGroupsActionData {
+  actionType: 'exclusiveGroups';
+  label: string;
+  /** Comma-separated server group IDs, highest priority first. */
+  groupIds: string;
+  /** Only the client of the triggering event (event.client_database_id + client_servergroups), no reads. */
+  onlyTriggeringClient?: boolean;
+}
+
+/** Sets virtualserver_name, nothing else; cut to TeamSpeak's 64 characters, skipped when unchanged. */
+export interface ServerNameActionData {
+  actionType: 'serverName';
+  label: string;
+  /** Name template, placeholders allowed. */
+  name: string;
 }
 
 /** Moves the triggering client (event.clid) into a support queue's waiting channel; the queue job then queues them. */

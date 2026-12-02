@@ -1,4 +1,4 @@
-import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles, CircleDot, LogIn, BellRing, ShieldAlert, Pin } from 'lucide-react';
+import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles, CircleDot, LogIn, BellRing, ShieldAlert, Pin, UserCheck, Server, MicOff, Layers } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 export interface TemplateConfigField {
@@ -197,6 +197,81 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
           }, 200, 100),
         ],
         edges: [],
+      };
+    },
+  },
+  {
+    id: 'staff-online',
+    name: t('data.botTemplates.items.staffOnline.name'),
+    description: t('data.botTemplates.items.staffOnline.description'),
+    category: 'info-channels',
+    icon: UserCheck,
+    configFields: [
+      { key: 'groupIds', label: t('data.botTemplates.items.staffOnline.fields.groupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '6,9' }), required: true },
+      { key: 'channelId', label: t('data.botTemplates.items.staffOnline.fields.channelId.label'), type: 'number', placeholder: '42', required: true },
+      { key: 'skipAway', label: t('data.botTemplates.items.staffOnline.fields.skipAway.label'), type: 'select', defaultValue: 'yes', options: [
+        { label: t('data.botTemplates.items.staffOnline.fields.skipAway.options.0'), value: 'yes' },
+        { label: t('data.botTemplates.items.staffOnline.fields.skipAway.options.1'), value: 'no' },
+      ] },
+      { key: 'excludeChannelIds', label: t('data.botTemplates.items.staffOnline.fields.excludeChannelIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '12' }) },
+      { key: 'title', label: t('data.botTemplates.items.staffOnline.fields.title.label'), type: 'text', defaultValue: 'Staff online' },
+      { key: 'emptyText', label: t('data.botTemplates.items.staffOnline.fields.emptyText.label'), type: 'text', defaultValue: 'No staff online right now.' },
+      { key: 'countInName', label: t('data.botTemplates.items.staffOnline.fields.countInName.label'), type: 'select', defaultValue: 'no', options: [
+        { label: t('data.botTemplates.items.staffOnline.fields.countInName.options.0'), value: 'no' },
+        { label: t('data.botTemplates.items.staffOnline.fields.countInName.options.1'), value: 'yes' },
+      ] },
+      { key: 'nameTemplate', label: t('data.botTemplates.items.staffOnline.fields.nameTemplate.label'), type: 'text', defaultValue: '[cspacer]Staff online: {{temp.staffOnline}}', indent: 1, conditions: [{ field: 'countInName', value: 'yes' }] },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const channelId = String(cfg.channelId || '').trim();
+      const title = cfg.title || 'Staff online';
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      const nCron = nid(), nCount = nid(), nAny = nid(), nList = nid(), nNone = nid();
+      nodes.push(makeNode(nCron, 'trigger_cron', 'Every Minute', { cron: '* * * * *' }, 60, 160));
+      nodes.push(makeNode(nCount, 'action_countOnlineInGroups', 'Find Staff Online', {
+        groupIds: cfg.groupIds || '', excludeChannelIds: cfg.excludeChannelIds || '', skipAway: cfg.skipAway !== 'no', storeAs: 'staffOnline', storeNamesAs: 'staffNames',
+      }, 300, 160));
+      edges.push(makeEdge(eid(), nCron, nCount));
+      if (cfg.countInName === 'yes') {
+        const n = nid();
+        nodes.push(makeNode(n, 'action_channelEdit', 'Count in Name', { channelId, channel_name: cfg.nameTemplate || '[cspacer]Staff online: {{temp.staffOnline}}' }, 540, 400));
+        edges.push(makeEdge(eid(), nCount, n));
+      }
+      nodes.push(makeNode(nAny, 'condition', 'Anyone Online?', { expression: 'temp.staffOnline > 0' }, 540, 160));
+      nodes.push(makeNode(nList, 'action_channelEdit', 'List Names', { channelId, channel_description: `[b]${title} ({{temp.staffOnline}})[/b]\n{{temp.staffNames}}` }, 780, 40));
+      nodes.push(makeNode(nNone, 'action_channelEdit', 'Nobody Online', { channelId, channel_description: `[b]${title}[/b]\n${cfg.emptyText || 'No staff online right now.'}` }, 780, 280));
+      edges.push(makeEdge(eid(), nCount, nAny), makeEdge(eid(), nAny, nList, 'true', 'in'), makeEdge(eid(), nAny, nNone, 'false', 'in'));
+      return { nodes, edges };
+    },
+  },
+  {
+    id: 'dynamic-server-name',
+    name: t('data.botTemplates.items.dynamicServerName.name'),
+    description: t('data.botTemplates.items.dynamicServerName.description'),
+    category: 'info-channels',
+    icon: Server,
+    variablesHint: t('data.botTemplates.items.dynamicServerName.variablesHint', { returnObjects: true }) as string[],
+    configFields: [
+      { key: 'nameTemplate', label: t('data.botTemplates.items.dynamicServerName.fields.nameTemplate.label'), type: 'text', defaultValue: 'My Server | {{temp.onlineCount}} online', required: true },
+      { key: 'schedule', label: t('data.botTemplates.items.dynamicServerName.fields.schedule.label'), type: 'select', defaultValue: '*/5 * * * *', options: [
+        { label: t('data.botTemplates.items.dynamicServerName.fields.schedule.options.0'), value: '* * * * *' },
+        { label: t('data.botTemplates.items.dynamicServerName.fields.schedule.options.1'), value: '*/5 * * * *' },
+        { label: t('data.botTemplates.items.dynamicServerName.fields.schedule.options.2'), value: '*/15 * * * *' },
+      ] },
+      { key: 'timezone', label: t('data.botTemplates.items.clockChannel.fields.timezone.label'), type: 'select', defaultValue: 'Europe/Berlin', options: TIMEZONE_OPTIONS },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const n1 = nid(), n2 = nid(), n3 = nid();
+      return {
+        nodes: [
+          makeNode(n1, 'trigger_cron', 'Name Timer', { cron: cfg.schedule || '*/5 * * * *', timezone: cfg.timezone || 'Europe/Berlin' }, 60, 80),
+          makeNode(n2, 'action_countOnlineInGroups', 'Count Online', { groupIds: '', storeAs: 'onlineCount' }, 300, 80),
+          makeNode(n3, 'action_serverName', 'Set Server Name', { name: cfg.nameTemplate || 'My Server | {{temp.onlineCount}} online' }, 540, 80),
+        ],
+        edges: [makeEdge(eid(), n1, n2), makeEdge(eid(), n2, n3)],
       };
     },
   },
@@ -1011,6 +1086,78 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
         ],
         edges: [makeEdge(eid(), n1, n2)],
       };
+    },
+  },
+  {
+    id: 'mute-mover',
+    name: t('data.botTemplates.items.muteMover.name'),
+    description: t('data.botTemplates.items.muteMover.description'),
+    category: 'moderation',
+    icon: MicOff,
+    configFields: [
+      { key: 'afkChannelId', label: t('data.botTemplates.items.muteMover.fields.afkChannelId.label'), type: 'number', placeholder: '10', required: true },
+      { key: 'mutedOnly', label: t('data.botTemplates.items.muteMover.fields.mutedOnly.label'), type: 'select', defaultValue: 'any', options: [
+        { label: t('data.botTemplates.items.muteMover.fields.mutedOnly.options.0'), value: 'any' },
+        { label: t('data.botTemplates.items.muteMover.fields.mutedOnly.options.1'), value: 'input' },
+        { label: t('data.botTemplates.items.muteMover.fields.mutedOnly.options.2'), value: 'output' },
+      ] },
+      { key: 'idleThresholdSeconds', label: t('data.botTemplates.items.muteMover.fields.idleThresholdSeconds.label'), type: 'number', placeholder: '600', required: true },
+      { key: 'exemptGroupIds', label: t('data.botTemplates.items.afkMover.fields.exemptGroupIds.label'), type: 'text', placeholder: '6,7' },
+      { key: 'exemptChannelIds', label: t('data.botTemplates.items.afkMover.fields.exemptChannelIds.label'), type: 'text', placeholder: '12,15' },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const n1 = nid(), n2 = nid();
+      return {
+        nodes: [
+          makeNode(n1, 'trigger_cron', 'Mute Check', { cron: '* * * * *' }, 60, 80),
+          makeNode(n2, 'action_afkMover', 'Move Muted', {
+            afkChannelId: cfg.afkChannelId, idleThresholdSeconds: cfg.idleThresholdSeconds || '600', mutedOnly: cfg.mutedOnly || 'any',
+            exemptGroupIds: cfg.exemptGroupIds || '', exemptChannelIds: cfg.exemptChannelIds || '',
+          }, 300, 80),
+        ],
+        edges: [makeEdge(eid(), n1, n2)],
+      };
+    },
+  },
+  {
+    id: 'exclusive-groups',
+    name: t('data.botTemplates.items.exclusiveGroups.name'),
+    description: t('data.botTemplates.items.exclusiveGroups.description'),
+    category: 'moderation',
+    icon: Layers,
+    configFields: [
+      { key: 'groupIds', label: t('data.botTemplates.items.exclusiveGroups.fields.groupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '20,21,22' }), required: true },
+      { key: 'schedule', label: t('data.botTemplates.items.exclusiveGroups.fields.schedule.label'), type: 'select', defaultValue: '*/5 * * * *', options: [
+        { label: t('data.botTemplates.items.exclusiveGroups.fields.schedule.options.0'), value: '* * * * *' },
+        { label: t('data.botTemplates.items.exclusiveGroups.fields.schedule.options.1'), value: '*/5 * * * *' },
+        { label: t('data.botTemplates.items.exclusiveGroups.fields.schedule.options.2'), value: '0 * * * *' },
+      ] },
+      { key: 'checkOnJoin', label: t('data.botTemplates.items.exclusiveGroups.fields.checkOnJoin.label'), type: 'select', defaultValue: 'yes', options: [
+        { label: t('data.botTemplates.items.exclusiveGroups.fields.checkOnJoin.options.0'), value: 'yes' },
+        { label: t('data.botTemplates.items.exclusiveGroups.fields.checkOnJoin.options.1'), value: 'no' },
+      ] },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const groups = idList(cfg.groupIds);
+      const groupIds = groups.join(',');
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      // Every few minutes all members (offline ones too); on connect at once for the client who joined.
+      const nCron = nid(), nAll = nid();
+      nodes.push(makeNode(nCron, 'trigger_cron', 'Group Check', { cron: cfg.schedule || '*/5 * * * *' }, 60, 80));
+      nodes.push(makeNode(nAll, 'action_exclusiveGroups', 'Keep One Group', { groupIds }, 300, 80));
+      edges.push(makeEdge(eid(), nCron, nAll));
+      if (cfg.checkOnJoin !== 'no') {
+        const nJoin = nid(), nTwo = nid(), nOne = nid();
+        const sum = groups.length ? groups.map((g) => `hasGroup(event.client_servergroups,'${g}')`).join(' + ') : '0';
+        nodes.push(makeNode(nJoin, 'trigger_event', 'Client Enter', { eventName: 'notifycliententerview' }, 60, 240));
+        nodes.push(makeNode(nTwo, 'condition', 'In Two or More?', { expression: `event.client_type == 0 and (${sum}) >= 2` }, 300, 240));
+        nodes.push(makeNode(nOne, 'action_exclusiveGroups', 'Keep One (Joiner)', { groupIds, onlyTriggeringClient: true }, 540, 240));
+        edges.push(makeEdge(eid(), nJoin, nTwo), makeEdge(eid(), nTwo, nOne, 'true', 'in'));
+      }
+      return { nodes, edges };
     },
   },
   {

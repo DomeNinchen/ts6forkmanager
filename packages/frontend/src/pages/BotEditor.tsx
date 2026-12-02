@@ -102,6 +102,8 @@ function getSmartActionNodes(t: TFunction): NodeTypeDef[] {
     { type: 'action_pokeGroup', label: l('action_pokeGroup'), icon: Megaphone, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_rankCheck', label: l('action_rankCheck'), icon: Award, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_tempChannelCleanup', label: l('action_tempChannelCleanup'), icon: Trash2, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
+    { type: 'action_exclusiveGroups', label: l('action_exclusiveGroups'), icon: Shield, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
+    { type: 'action_serverName', label: l('action_serverName'), icon: PenLine, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_supportEnqueue', label: l('action_supportEnqueue'), icon: Headset, color: 'bg-rose-500/20 text-rose-400 border-rose-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_animatedChannel', label: l('action_animatedChannel'), icon: Sparkles, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: [], outputs: [] } },
   ];
@@ -2054,6 +2056,18 @@ export default function BotEditor() {
                         <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionAfkMover.exemptChannelIdsLabel')}</Label>
                         <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="12,15" value={selectedNodeData.config.exemptChannelIds || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, exemptChannelIds: e.target.value } } : n))} />
                       </div>
+                      <div>
+                        <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionAfkMover.mutedOnlyLabel')}</Label>
+                        <Select value={selectedNodeData.config.mutedOnly || 'off'} onValueChange={(v) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, mutedOnly: v === 'off' ? '' : v } } : n))}>
+                          <SelectTrigger className="h-7 text-xs mt-1"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {(['off', 'any', 'input', 'output'] as const).map((v) => (
+                              <SelectItem key={v} value={v}>{t(`pages.botEditor.config.actionAfkMover.mutedOnlyOptions.${v}`)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {selectedNodeData.config.mutedOnly && <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.actionAfkMover.mutedOnlyHint')}</p>}
+                      </div>
                     </div>
                   )}
 
@@ -2491,6 +2505,43 @@ export default function BotEditor() {
                         <p className="text-[9px] text-muted-foreground/60 mt-0.5">
                           {t('pages.botEditor.config.shared.useAsHintPrefix')} {'{{temp.'}{(selectedNodeData.config.storeAs || 'teamOnline')}{'}}'}
                         </p>
+                      </div>
+                      <div>
+                        <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionCountOnlineInGroups.storeNamesAsLabel')}</Label>
+                        <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="teamNames" value={selectedNodeData.config.storeNamesAs || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, storeNamesAs: e.target.value } } : n))} />
+                        {selectedNodeData.config.storeNamesAs && (
+                          <p className="text-[9px] text-muted-foreground/60 mt-0.5 break-words">
+                            {t('pages.botEditor.config.actionCountOnlineInGroups.storeNamesAsHint')} {'{{temp.'}{selectedNodeData.config.storeNamesAs}{'}}'}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionCountOnlineInGroups.skipAwayLabel')}</Label>
+                        <Switch checked={selectedNodeData.config.skipAway === true} onCheckedChange={(v) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, skipAway: v } } : n))} />
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedNodeData.type === 'action_exclusiveGroups' && (
+                    <div className="space-y-2">
+                      <div>
+                        <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionExclusiveGroups.groupIdsLabel')}</Label>
+                        <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="9,10,11" value={selectedNodeData.config.groupIds || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, groupIds: e.target.value } } : n))} />
+                        <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.actionExclusiveGroups.groupIdsHint')}</p>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionExclusiveGroups.onlyTriggeringClientLabel')}</Label>
+                        <Switch checked={selectedNodeData.config.onlyTriggeringClient === true} onCheckedChange={(v) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, onlyTriggeringClient: v } } : n))} />
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedNodeData.type === 'action_serverName' && (
+                    <div className="space-y-2">
+                      <div>
+                        <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionServerName.nameLabel')}</Label>
+                        <Input className="h-7 text-xs mt-1" placeholder="My Server | {{temp.onlineCount}} online" value={selectedNodeData.config.name || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, name: e.target.value } } : n))} />
+                        <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.actionServerName.nameHint')}</p>
                       </div>
                     </div>
                   )}
