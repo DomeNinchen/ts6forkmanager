@@ -3908,7 +3908,8 @@
         "action_exclusiveGroups": "Exclusive Groups",
         "action_serverName": "Set Server Name",
         "action_inactiveChannels": "Inactive Channels",
-        "action_inactiveClients": "Inactive Clients"
+        "action_inactiveClients": "Inactive Clients",
+        "action_channelPool": "Channel Pool"
       },
       "categories": {
         "triggers": "Triggers",
@@ -4206,6 +4207,18 @@
           "groupIdsLabel": "Server group IDs, highest priority first",
           "groupIdsHint": "A client in more than one of these keeps the first listed and loses the others - offline members too. At most 100 removals per run; every removal is logged.",
           "onlyTriggeringClientLabel": "Only the client of the event (e.g. on connect)"
+        },
+        "actionChannelPool": {
+          "nameTemplateLabel": "Channel name",
+          "nameTemplateHint": "{n} becomes the number (1, 2, 3 …). Only sub-channels with a name like this belong to the pool; other channels under the parent are left alone. At most 40 characters.",
+          "minFreeLabel": "Keep free",
+          "maxChannelsLabel": "At most",
+          "channelKindLabel": "Channel type",
+          "kindSemi": "Semi-permanent (gone after a server restart, then created again)",
+          "kindPermanent": "Permanent",
+          "maxClientsLabel": "Clients per channel (0 = no limit)",
+          "removeExtraLabel": "Remove extra empty channels",
+          "hint": "Creates the lowest free numbers until enough channels are empty, and removes empty ones beyond that, highest numbers first. At most 50 channels per pool, at most 10 kept free."
         },
         "actionInactiveChannels": {
           "parentChannelIdsLabel": "Parent channels (IDs, comma-separated)",
@@ -6455,6 +6468,41 @@
             },
             "idleThresholdSeconds": {
               "label": "Muted for at least (seconds)"
+            }
+          }
+        },
+        "channelPool": {
+          "name": "Auto Channel Pool",
+          "description": "Keeps a number of free channels ready below a parent channel: once they fill up, the next one is created (Talk 1, Talk 2 …), and extra empty ones are removed again.",
+          "fields": {
+            "parentChannelId": {
+              "label": "Parent channel (ID)"
+            },
+            "nameTemplate": {
+              "label": "Channel name, {n} becomes the number"
+            },
+            "minFree": {
+              "label": "Free channels to keep (1-10)"
+            },
+            "maxChannels": {
+              "label": "At most this many channels (1-50)"
+            },
+            "channelKind": {
+              "label": "Channel type",
+              "options": [
+                "Semi-permanent",
+                "Permanent"
+              ]
+            },
+            "maxClients": {
+              "label": "Clients per channel (empty or 0 = no limit)"
+            },
+            "removeExtra": {
+              "label": "Remove extra empty channels",
+              "options": [
+                "Yes",
+                "No"
+              ]
             }
           }
         },

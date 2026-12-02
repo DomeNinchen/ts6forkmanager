@@ -3908,7 +3908,8 @@
         "action_exclusiveGroups": "Exklusive Gruppen",
         "action_serverName": "Servername setzen",
         "action_inactiveChannels": "Inaktive Channels",
-        "action_inactiveClients": "Inaktive Clients"
+        "action_inactiveClients": "Inaktive Clients",
+        "action_channelPool": "Channel-Pool"
       },
       "categories": {
         "triggers": "Trigger",
@@ -4206,6 +4207,18 @@
           "groupIdsLabel": "Servergruppen-IDs, höchste Priorität zuerst",
           "groupIdsHint": "Wer in mehreren davon ist, behält die zuerst genannte und verliert die anderen - auch Offline-Mitglieder. Höchstens 100 Entfernungen pro Lauf; jede steht im Protokoll.",
           "onlyTriggeringClientLabel": "Nur den Client des Ereignisses (z. B. beim Verbinden)"
+        },
+        "actionChannelPool": {
+          "nameTemplateLabel": "Channelname",
+          "nameTemplateHint": "{n} wird zur Nummer (1, 2, 3 …). Nur Unterchannels mit so einem Namen gehören zum Pool; andere Channels unter dem Oberchannel bleiben unberührt. Höchstens 40 Zeichen.",
+          "minFreeLabel": "Frei halten",
+          "maxChannelsLabel": "Höchstens",
+          "channelKindLabel": "Channel-Art",
+          "kindSemi": "Semi-permanent (nach einem Serverneustart weg, dann neu angelegt)",
+          "kindPermanent": "Permanent",
+          "maxClientsLabel": "Clients pro Channel (0 = unbegrenzt)",
+          "removeExtraLabel": "Überzählige leere Channels entfernen",
+          "hint": "Legt die niedrigsten freien Nummern an, bis genug Channels leer sind, und entfernt leere darüber hinaus, höchste Nummern zuerst. Höchstens 50 Channels pro Pool, höchstens 10 frei gehalten."
         },
         "actionInactiveChannels": {
           "parentChannelIdsLabel": "Oberchannels (IDs, mit Komma getrennt)",
@@ -6455,6 +6468,41 @@
             },
             "idleThresholdSeconds": {
               "label": "Mindestens so lange stumm (Sekunden)"
+            }
+          }
+        },
+        "channelPool": {
+          "name": "Automatischer Channel-Pool",
+          "description": "Hält unter einem Oberchannel eine Anzahl freier Channels bereit: Sind sie belegt, wird der nächste angelegt (Talk 1, Talk 2 …), überzählige leere werden wieder entfernt.",
+          "fields": {
+            "parentChannelId": {
+              "label": "Oberchannel (ID)"
+            },
+            "nameTemplate": {
+              "label": "Channelname, {n} wird zur Nummer"
+            },
+            "minFree": {
+              "label": "Frei zu haltende Channels (1-10)"
+            },
+            "maxChannels": {
+              "label": "Höchstens so viele Channels (1-50)"
+            },
+            "channelKind": {
+              "label": "Channel-Art",
+              "options": [
+                "Semi-permanent",
+                "Permanent"
+              ]
+            },
+            "maxClients": {
+              "label": "Clients pro Channel (leer oder 0 = unbegrenzt)"
+            },
+            "removeExtra": {
+              "label": "Überzählige leere Channels entfernen",
+              "options": [
+                "Ja",
+                "Nein"
+              ]
             }
           }
         },
