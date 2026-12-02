@@ -28,7 +28,15 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   variable:        { operation, name, value, storeAs } → { nodeType:'variable', operation, variableName: name, value, storeAs } (also accepts legacy varName/varValue keys; storeAs only used when operation is 'get', to name the temp.* slot the read value lands in)
  *   log:             { level, message } → { nodeType:'log', level, message }
  *   loop:            { arrayVariable, itemVariable, maxIterations } → { nodeType:'loop', arrayVariable, itemVariable, maxIterations }
+ *   action_afkMover: { ..., mutedOnly } → mutedOnly only when 'input' | 'output' | 'any'
+ *   action_countOnlineInGroups: { ..., storeNamesAs, skipAway } → both only when set
+ *   action_exclusiveGroups: { groupIds, onlyTriggeringClient } → { actionType:'exclusiveGroups', groupIds, onlyTriggeringClient: boolean }
+ *   action_serverName: { name } → { actionType:'serverName', name }
  */
+const MUTED_ONLY = ['input', 'output', 'any'];
+/** A switch from the editor (true) or a hand-written/imported file ('true'). */
+const isOn = (v: unknown) => v === true || v === 'true';
+
 export function normalizeFlowData(raw: any): FlowDefinition {
   // The numbers too: the "Webhook -> Server Message" template wrote targetMode '3' before frontend 3.166.0,
   // which used to fall back to 1 (a private message without a target, "parameter not found").
@@ -135,7 +143,9 @@ export function normalizeFlowData(raw: any): FlowDefinition {
       data = { actionType: 'httpRequest', label, url: config.url || '', method: config.method || 'GET', headers: config.headers, body: config.body, storeAs: config.storeAs || undefined };
     } else if (nodeType === 'action_afkMover') {
       type = 'action';
-      data = { actionType: 'afkMover', label, afkChannelId: config.afkChannelId || '', idleThresholdSeconds: parseInt(config.idleThresholdSeconds) || 300, exemptGroupIds: config.exemptGroupIds || '', exemptChannelIds: config.exemptChannelIds || '' };
+      data = { actionType: 'afkMover', label, afkChannelId: config.afkChannelId || '', idleThresholdSeconds: parseInt(config.idleThresholdSeconds) || 300, exemptGroupIds: config.exemptGroupIds || '', exemptChannelIds: config.exemptChannelIds || '',
+        // Only when set: an unchanged flow keeps its normalized shape (and so its approval key).
+        ...(MUTED_ONLY.includes(config.mutedOnly) && { mutedOnly: config.mutedOnly }) };
     } else if (nodeType === 'action_idleKicker') {
       type = 'action';
       data = { actionType: 'idleKicker', label, idleThresholdSeconds: parseInt(config.idleThresholdSeconds) || 1800, reason: config.reason || '', exemptGroupIds: config.exemptGroupIds || '' };
@@ -192,7 +202,15 @@ export function normalizeFlowData(raw: any): FlowDefinition {
       data = { actionType: 'generateCode', label, length: parseInt(config.length, 10) || 5, storeAs: config.storeAs || 'code', numericOnly: config.numericOnly !== false, };
     } else if (nodeType === 'action_countOnlineInGroups') {
       type = 'action';
-      data = { actionType: 'countOnlineInGroups', label, groupIds: config.groupIds || '', excludeChannelIds: config.excludeChannelIds || '', storeAs: config.storeAs || 'onlineCount' };
+      data = { actionType: 'countOnlineInGroups', label, groupIds: config.groupIds || '', excludeChannelIds: config.excludeChannelIds || '', storeAs: config.storeAs || 'onlineCount',
+        ...(config.storeNamesAs && { storeNamesAs: String(config.storeNamesAs) }),
+        ...(isOn(config.skipAway) && { skipAway: true }) };
+    } else if (nodeType === 'action_exclusiveGroups') {
+      type = 'action';
+      data = { actionType: 'exclusiveGroups', label, groupIds: config.groupIds || '', onlyTriggeringClient: isOn(config.onlyTriggeringClient) };
+    } else if (nodeType === 'action_serverName') {
+      type = 'action';
+      data = { actionType: 'serverName', label, name: config.name || '' };
     } else if (nodeType === 'action_listMembership') {
       type = 'action';
       data = { actionType: 'listMembership', label, listName: config.listName || '', operation: config.operation || 'add', value: config.value || '' };

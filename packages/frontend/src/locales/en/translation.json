@@ -3877,7 +3877,9 @@
         "action_generateCode": "Generate Code",
         "action_countOnlineInGroups": "Count Online in Groups",
         "action_listMembership": "List Add/Remove",
-        "trigger_recording": "Recording Started/Stopped"
+        "trigger_recording": "Recording Started/Stopped",
+        "action_exclusiveGroups": "Exclusive Groups",
+        "action_serverName": "Set Server Name"
       },
       "categories": {
         "triggers": "Triggers",
@@ -4052,7 +4054,15 @@
         },
         "actionAfkMover": {
           "afkChannelIdLabel": "AFK Channel ID",
-          "exemptChannelIdsLabel": "Exempt Channel IDs (comma-separated)"
+          "exemptChannelIdsLabel": "Exempt Channel IDs (comma-separated)",
+          "mutedOnlyLabel": "Only muted clients",
+          "mutedOnlyOptions": {
+            "off": "No, everyone idle long enough",
+            "any": "Microphone or speakers muted",
+            "input": "Microphone muted",
+            "output": "Speakers muted"
+          },
+          "mutedOnlyHint": "Muting resets TeamSpeak's idle time, so the idle threshold then counts from the moment the client muted."
         },
         "actionIdleKicker": {
           "kickReasonLabel": "Kick Reason",
@@ -4157,7 +4167,19 @@
         },
         "actionCountOnlineInGroups": {
           "groupIdsLabel": "Server Group IDs (comma-separated)",
-          "excludeChannelIdsLabel": "AFK / excluded channel IDs (comma-separated, optional)"
+          "excludeChannelIdsLabel": "AFK / excluded channel IDs (comma-separated, optional)",
+          "storeNamesAsLabel": "Store names as (optional)",
+          "storeNamesAsHint": "Nicknames of the counted clients, sorted, one per line - empty when nobody:",
+          "skipAwayLabel": "Do not count clients marked away"
+        },
+        "actionExclusiveGroups": {
+          "groupIdsLabel": "Server group IDs, highest priority first",
+          "groupIdsHint": "A client in more than one of these keeps the first listed and loses the others - offline members too. At most 100 removals per run; every removal is logged.",
+          "onlyTriggeringClientLabel": "Only the client of the event (e.g. on connect)"
+        },
+        "actionServerName": {
+          "nameLabel": "Server name",
+          "nameHint": "Placeholders allowed. Cut to 64 characters (TeamSpeak's limit); an unchanged name is not written again."
         },
         "actionListMembership": {
           "listNameLabel": "List Name",
@@ -6253,6 +6275,109 @@
             },
             "notifyMessage": {
               "label": "Message to the team"
+            }
+          }
+        },
+        "staffOnline": {
+          "name": "Staff Online",
+          "description": "Lists the members of your team groups who are online in a channel's description, once a minute; optionally the number in the channel name too.",
+          "fields": {
+            "groupIds": {
+              "label": "Team server groups (IDs, comma-separated)"
+            },
+            "channelId": {
+              "label": "Channel to show it in (ID)"
+            },
+            "skipAway": {
+              "label": "Clients marked away",
+              "options": [
+                "Do not list them",
+                "List them too"
+              ]
+            },
+            "excludeChannelIds": {
+              "label": "Do not list clients in these channels (IDs, e.g. AFK)"
+            },
+            "title": {
+              "label": "Heading"
+            },
+            "emptyText": {
+              "label": "Text when nobody is online"
+            },
+            "countInName": {
+              "label": "Number in the channel name",
+              "options": [
+                "No",
+                "Yes"
+              ]
+            },
+            "nameTemplate": {
+              "label": "Channel name (max. 40 characters)"
+            }
+          }
+        },
+        "dynamicServerName": {
+          "name": "Dynamic Server Name",
+          "description": "Keeps the server name up to date with placeholders, e.g. the number of clients online. Only the name is changed, and only when it differs.",
+          "variablesHint": [
+            "{{temp.onlineCount}} — clients online (without query logins)",
+            "{{time.time}} — the time, HH:MM"
+          ],
+          "fields": {
+            "nameTemplate": {
+              "label": "Server name (max. 64 characters)"
+            },
+            "schedule": {
+              "label": "Update",
+              "options": [
+                "Every minute",
+                "Every 5 minutes",
+                "Every 15 minutes"
+              ]
+            }
+          }
+        },
+        "muteMover": {
+          "name": "Mute Mover",
+          "description": "Moves clients who have been muted for a while into a channel, e.g. an AFK channel.",
+          "fields": {
+            "afkChannelId": {
+              "label": "Move into channel (ID)"
+            },
+            "mutedOnly": {
+              "label": "Muted",
+              "options": [
+                "Microphone or speakers",
+                "Microphone",
+                "Speakers"
+              ]
+            },
+            "idleThresholdSeconds": {
+              "label": "Muted for at least (seconds)"
+            }
+          }
+        },
+        "exclusiveGroups": {
+          "name": "Exclusive Groups",
+          "description": "Server groups that exclude each other: whoever holds more than one keeps the first listed and loses the others. Checked on a schedule (offline members too) and when a client connects.",
+          "fields": {
+            "groupIds": {
+              "label": "Server groups (IDs, comma-separated), highest priority first"
+            },
+            "schedule": {
+              "label": "Check all members",
+              "options": [
+                "Every minute",
+                "Every 5 minutes",
+                "Every hour"
+              ]
+            },
+            "checkOnJoin": {
+              "label": "Also check on connect",
+              "options": [
+                "Yes",
+                "No"
+              ]
             }
           }
         }
