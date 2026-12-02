@@ -188,3 +188,100 @@ export const RANK_ERROR_CODES = {
   oldFlowsActive: 'RANK_OLD_FLOWS_ACTIVE',
   badTierGroup: 'RANK_BAD_TIER_GROUP',
 } as const;
+
+// --- Stage 2: the ranking, manual corrections, the portal function "Rank" ----------------------
+
+/** One counted client in the ranking (admin page). */
+export interface RankMemberEntry {
+  cldbid: number;
+  /** Null for a time taken over from an old flow until the client is seen. */
+  uid: string | null;
+  nickname: string;
+  /** 1 = most time. */
+  place: number;
+  /** Weighted time, what the tiers use. */
+  hours: number;
+  /** Active time without the group factors. */
+  activeHours: number;
+  /** Index into the tiers (ascending), -1 below the first. */
+  tier: number;
+  /** Next tier's index, null at the top. */
+  next: number | null;
+  /** Share of the way to the next tier, 0..1 (1 at the top). */
+  share: number;
+  lastSeenAt: string | null;
+  lastActiveAt: string | null;
+}
+
+export interface RankMembersPage {
+  total: number;
+  rows: RankMemberEntry[];
+}
+
+export const RANK_MEMBERS_PAGE_MAX = 100;
+export const RANK_REASON_MIN = 3;
+export const RANK_REASON_MAX = 200;
+/** A correction can move a time by at most this much (and never below 0). */
+export const RANK_ADJUST_HOURS_MAX = 1_000_000;
+
+/** A manual correction: add (or take away, negative) hours, or set the time to a number of hours. Needs a reason. */
+export interface RankAdjustBody {
+  mode: 'add' | 'set';
+  hours: number;
+  reason: string;
+}
+
+export function rankAdjustProblem(b: RankAdjustBody): string | null {
+  if (!b || typeof b !== 'object') return 'body missing';
+  if (b.mode !== 'add' && b.mode !== 'set') return 'mode must be add or set';
+  if (typeof b.hours !== 'number' || !Number.isFinite(b.hours) || Math.abs(b.hours) > RANK_ADJUST_HOURS_MAX) return 'hours must be a number';
+  if (b.mode === 'set' && b.hours < 0) return 'hours must be 0 or more';
+  if (b.mode === 'add' && b.hours === 0) return 'hours must not be 0';
+  if (typeof b.reason !== 'string' || b.reason.trim().length < RANK_REASON_MIN || b.reason.length > RANK_REASON_MAX) return `reason: ${RANK_REASON_MIN}-${RANK_REASON_MAX} characters`;
+  return null;
+}
+
+/** The time after a correction, in seconds (never below 0). */
+export function rankAdjustedSeconds(current: number, b: Pick<RankAdjustBody, 'mode' | 'hours'>): number {
+  return Math.max(0, b.mode === 'set' ? b.hours * 3600 : current + b.hours * 3600);
+}
+
+/** The answer to a correction: the client as it stands now, and what happened to its tier groups. */
+export interface RankAdjustResult {
+  member: RankMemberEntry;
+  /** Null while the rank system is off, for an excluded client, or another identity on this database id. */
+  groups: { added: number[]; removed: number[] } | null;
+  /** TeamSpeak could not be reached for the groups; the time is saved anyway and the next tick gives the groups. */
+  groupError: string | null;
+}
+
+export type RankAdjustmentSource = 'manual' | 'flow-import' | 'decay' | 'identity-changed' | 'bonus';
+
+/** One recorded change to a client's time that was not counted. */
+export interface RankAdjustmentEntry {
+  id: number;
+  deltaHours: number;
+  source: RankAdjustmentSource;
+  reason: string;
+  username: string;
+  createdAt: string;
+}
+
+/** The portal page "Rank": the signed-in identity's own progress, and the top 10 when the admin allows it. */
+export interface PortalRankView {
+  /** The rank system is switched on for this virtual server. */
+  running: boolean;
+  /** In an excluded group when last seen: not counted. */
+  excluded: boolean;
+  hours: number;
+  /** The tier reached, named by its server group; null below the first. */
+  tier: { name: string; hours: number } | null;
+  next: { name: string; hours: number } | null;
+  share: number;
+  /** Own place; null without counted time or when excluded. */
+  place: number | null;
+  /** Null when the admin did not switch the leaderboard on. Nickname, hours and place only. */
+  leaderboard: Array<{ place: number; nickname: string; hours: number; me: boolean }> | null;
+}
+
+export const RANK_LEADERBOARD_SIZE = 10;

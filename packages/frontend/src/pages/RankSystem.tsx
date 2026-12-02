@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { RankingCard } from '@/components/rank-system/RankingCard';
 
 type Group = { sgid: number; name: string };
 const hoursText = (h: number) => (Math.round(h * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
@@ -97,6 +98,8 @@ export default function RankSystem() {
           ))}
         </CardContent>
       </Card>
+
+      <RankingCard configId={c} sid={s} view={data} />
 
       {data.oldFlows.length > 0 && (
         <Card>

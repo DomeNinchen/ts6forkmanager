@@ -292,6 +292,17 @@ export default function PortalSettings() {
                     {feature.id === 'groups' && rights.enabled && (
                       <GroupSelectionSettings configId={c!} sid={s!} rights={rights} onChange={(change) => setFeature(feature.id, change)} />
                     )}
+                    {feature.id === 'rank' && rights.enabled && (
+                      // His decision 8: off by default; switching it on shows nicknames to everyone who may open the function.
+                      <div className="flex items-start gap-3">
+                        <Switch id="portal-rank-leaderboard" checked={rights.leaderboard === true} onCheckedChange={(v) => setFeature(feature.id, { leaderboard: v })}
+                          aria-describedby="portal-rank-leaderboard-hint" />
+                        <div>
+                          <Label htmlFor="portal-rank-leaderboard">{t('pages.portalSettings.rank.leaderboard')}</Label>
+                          <p id="portal-rank-leaderboard-hint" className="text-muted-foreground">{t('pages.portalSettings.rank.leaderboardHint')}</p>
+                        </div>
+                      </div>
+                    )}
                   </li>
                 );
               })}

@@ -1,8 +1,10 @@
 import { Router, Request, Response } from 'express';
 import {
-  RANK_ERROR_CODES, RANK_IMPORT_PREVIEW_MAX, cleanRankSettings, rankSettingsProblem,
-  type RankFlowImportPreview, type RankFlowImportResult, type RankOldFlow, type RankSettings, type RankSystemView,
+  RANK_ERROR_CODES, RANK_IMPORT_PREVIEW_MAX, RANK_MEMBERS_PAGE_MAX, cleanRankSettings, rankAdjustProblem, rankAdjustedSeconds, rankProgress, rankSettingsProblem,
+  type RankAdjustBody, type RankAdjustResult, type RankAdjustmentEntry, type RankAdjustmentSource, type RankFlowImportPreview, type RankFlowImportResult,
+  type RankMemberEntry, type RankMembersPage, type RankOldFlow, type RankSettings, type RankSystemView, type RankTier,
 } from '@ts6/common';
+import type { RankMember } from '../generated/prisma/client.js';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import type { ConnectionPool } from '../ts-client/connection-pool.js';
 import type { BotEngine } from '../bot-engine/engine.js';
@@ -161,5 +163,91 @@ rankSystemRoutes.post('/flow-import', requirePermission('ranks.manage'), async (
     for (const f of running) await botEngine?.disableFlow(f.id);
     const result: RankFlowImportResult = { changed: plan.rows.filter((r) => r.seconds > (r.current?.seconds ?? 0)).length, flowsDisabled: running.length };
     res.json(result);
+  } catch (err) { next(err); }
+});
+
+// --- Stage 2: the ranking and manual corrections ----------------------------------------------
+
+export function toMemberEntry(m: RankMember, place: number, tiers: readonly RankTier[]): RankMemberEntry {
+  const p = rankProgress(m.seconds, tiers);
+  return {
+    cldbid: m.cldbid, uid: m.uid, nickname: m.nickname, place,
+    hours: m.seconds / 3600, activeHours: m.activeSeconds / 3600,
+    tier: p.tier, next: p.next, share: p.share,
+    lastSeenAt: m.lastSeenAt?.toISOString() ?? null, lastActiveAt: m.lastActiveAt?.toISOString() ?? null,
+  };
+}
+
+/** Place of a time among the counted (not excluded) members: 1 + how many have more. */
+export async function rankPlace(prisma: PrismaClient, serverConfigId: number, sid: number, seconds: number): Promise<number> {
+  return 1 + await prisma.rankMember.count({ where: { serverConfigId, sid, excluded: false, seconds: { gt: seconds } } });
+}
+
+const cldbidOf = (req: Request) => {
+  const raw = String(req.params.cldbid);
+  if (!/^\d{1,9}$/.test(raw) || Number(raw) < 1) throw new AppError(400, 'Unknown client');
+  return Number(raw);
+};
+
+// The ranking, most time first (?search= nickname, database ID or unique ID; ?page=, ?pageSize=). Members
+// of excluded groups are not part of it.
+rankSystemRoutes.get('/members', requirePermission('ranks.manage'), async (req: Request, res: Response, next) => {
+  try {
+    const { prisma, serverConfigId, sid } = scope(req);
+    const pageSize = Math.min(RANK_MEMBERS_PAGE_MAX, Math.max(1, parseInt(String(req.query.pageSize ?? '50')) || 50));
+    const page = Math.max(0, parseInt(String(req.query.page ?? '0')) || 0);
+    const search = String(req.query.search ?? '').trim().slice(0, 100);
+    const where: any = { serverConfigId, sid, excluded: false };
+    if (search) {
+      where.OR = [{ nickname: { contains: search } }, { uid: search }];
+      if (/^\d{1,9}$/.test(search)) where.OR.push({ cldbid: Number(search) });
+    }
+    const settings = parseRankSettings((await prisma.rankSystem.findUnique({ where: { serverConfigId_sid: { serverConfigId, sid } } }))?.settings);
+    const [total, list] = await Promise.all([
+      prisma.rankMember.count({ where }),
+      prisma.rankMember.findMany({ where, orderBy: [{ seconds: 'desc' }, { cldbid: 'asc' }], skip: page * pageSize, take: pageSize }),
+    ]);
+    // Without a search the place follows from the order; with one each row asks (at most a page of them).
+    const rows = await Promise.all(list.map(async (m, i) => toMemberEntry(m, search ? await rankPlace(prisma, serverConfigId, sid, m.seconds) : page * pageSize + i + 1, settings.tiers)));
+    res.json({ total, rows } satisfies RankMembersPage);
+  } catch (err) { next(err); }
+});
+
+rankSystemRoutes.get('/members/:cldbid/history', requirePermission('ranks.manage'), async (req: Request, res: Response, next) => {
+  try {
+    const { prisma, serverConfigId, sid } = scope(req);
+    const cldbid = cldbidOf(req);
+    const list = await prisma.rankAdjustment.findMany({ where: { serverConfigId, sid, cldbid }, orderBy: { id: 'desc' }, take: 50 });
+    res.json(list.map((a): RankAdjustmentEntry => ({
+      id: a.id, deltaHours: a.deltaSeconds / 3600, source: a.source as RankAdjustmentSource, reason: a.reason, username: a.username, createdAt: a.createdAt.toISOString(),
+    })));
+  } catch (err) { next(err); }
+});
+
+// A manual correction (his decision 9): a reason is required; the change log keeps the request with it,
+// RankAdjustment keeps the change per client. The client's tier groups follow at once while the rank
+// system runs - also downwards.
+rankSystemRoutes.post('/members/:cldbid/adjust', requirePermission('ranks.manage'), async (req: Request, res: Response, next) => {
+  try {
+    const { prisma, ranks, serverConfigId, sid } = scope(req);
+    const cldbid = cldbidOf(req);
+    const body = req.body as RankAdjustBody;
+    const problem = rankAdjustProblem(body);
+    if (problem) throw new AppError(400, `Invalid correction: ${problem}`);
+    const m = await prisma.rankMember.findUnique({ where: { serverConfigId_sid_cldbid: { serverConfigId, sid, cldbid } } });
+    if (!m) throw new AppError(404, 'This client has no counted time on this virtual server');
+    const seconds = rankAdjustedSeconds(m.seconds, body);
+    const [updated] = await prisma.$transaction([
+      prisma.rankMember.update({ where: { id: m.id }, data: { seconds } }),
+      prisma.rankAdjustment.create({ data: {
+        serverConfigId, sid, cldbid, deltaSeconds: seconds - m.seconds, source: 'manual', reason: body.reason.trim(),
+        userId: req.user?.id ?? null, username: req.user?.username ?? 'unknown',
+      } }),
+    ]);
+    let groups: { added: number[]; removed: number[] } | null = null;
+    let groupError: string | null = null;
+    try { groups = await ranks.syncMember(serverConfigId, sid, cldbid); } catch (err) { groupError = err instanceof Error ? err.message : String(err); }
+    const settings = parseRankSettings((await prisma.rankSystem.findUnique({ where: { serverConfigId_sid: { serverConfigId, sid } } }))?.settings);
+    res.json({ member: toMemberEntry(updated, await rankPlace(prisma, serverConfigId, sid, updated.seconds), settings.tiers), groups, groupError } satisfies RankAdjustResult);
   } catch (err) { next(err); }
 });
