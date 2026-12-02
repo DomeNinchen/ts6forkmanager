@@ -3901,7 +3901,9 @@
         "action_generateCode": "Code generieren",
         "action_countOnlineInGroups": "Online in Gruppen zählen",
         "action_listMembership": "Liste hinzufügen/entfernen",
-        "trigger_recording": "Aufnahme gestartet/beendet"
+        "trigger_recording": "Aufnahme gestartet/beendet",
+        "action_exclusiveGroups": "Exklusive Gruppen",
+        "action_serverName": "Servername setzen"
       },
       "categories": {
         "triggers": "Trigger",
@@ -4076,7 +4078,15 @@
         },
         "actionAfkMover": {
           "afkChannelIdLabel": "AFK-Channel-ID",
-          "exemptChannelIdsLabel": "Ausgenommene Channel-IDs (kommagetrennt)"
+          "exemptChannelIdsLabel": "Ausgenommene Channel-IDs (kommagetrennt)",
+          "mutedOnlyLabel": "Nur stummgeschaltete Clients",
+          "mutedOnlyOptions": {
+            "off": "Nein, alle, die lange genug inaktiv sind",
+            "any": "Mikrofon oder Lautsprecher stumm",
+            "input": "Mikrofon stumm",
+            "output": "Lautsprecher stumm"
+          },
+          "mutedOnlyHint": "Stummschalten setzt die Inaktivitätszeit von TeamSpeak zurück; die Schwelle zählt dann ab dem Moment des Stummschaltens."
         },
         "actionIdleKicker": {
           "kickReasonLabel": "Kick-Grund",
@@ -4181,7 +4191,19 @@
         },
         "actionCountOnlineInGroups": {
           "groupIdsLabel": "Servergruppen-IDs (kommagetrennt)",
-          "excludeChannelIdsLabel": "AFK-/ausgeschlossene Channel-IDs (kommagetrennt, optional)"
+          "excludeChannelIdsLabel": "AFK-/ausgeschlossene Channel-IDs (kommagetrennt, optional)",
+          "storeNamesAsLabel": "Namen speichern als (optional)",
+          "storeNamesAsHint": "Nicknames der gezählten Clients, sortiert, einer pro Zeile - leer, wenn niemand:",
+          "skipAwayLabel": "Als abwesend markierte Clients nicht zählen"
+        },
+        "actionExclusiveGroups": {
+          "groupIdsLabel": "Servergruppen-IDs, höchste Priorität zuerst",
+          "groupIdsHint": "Wer in mehreren davon ist, behält die zuerst genannte und verliert die anderen - auch Offline-Mitglieder. Höchstens 100 Entfernungen pro Lauf; jede steht im Protokoll.",
+          "onlyTriggeringClientLabel": "Nur den Client des Ereignisses (z. B. beim Verbinden)"
+        },
+        "actionServerName": {
+          "nameLabel": "Servername",
+          "nameHint": "Platzhalter erlaubt. Wird auf 64 Zeichen gekürzt (Grenze von TeamSpeak); ein unveränderter Name wird nicht erneut geschrieben."
         },
         "actionListMembership": {
           "listNameLabel": "Listenname",
@@ -6198,6 +6220,234 @@
             },
             "excludeChannelIds": {
               "label": "Dürfen aufnehmen: Channels (IDs, mit Komma getrennt)"
+            }
+          }
+        },
+        "autoMoveOnConnect": {
+          "name": "Beim Verbinden verschieben",
+          "description": "Verschiebt Clients beim Verbinden je nach Servergruppe in einen Channel. Bis zu drei Regeln, die erste passende gewinnt.",
+          "fields": {
+            "groupIds": {
+              "label": "Regel {{n}}: Servergruppen (IDs, mit Komma getrennt)"
+            },
+            "channelId": {
+              "label": "Regel {{n}}: in diesen Channel verschieben (ID)"
+            },
+            "onlyFromChannelId": {
+              "label": "Nur, wenn sie in diesem Channel ankommen (ID)",
+              "placeholder": "leer = immer, z. B. der Standard-Channel"
+            },
+            "message": {
+              "label": "Nachricht an den verschobenen Client (leer = keine)"
+            }
+          }
+        },
+        "groupNotify": {
+          "name": "Gruppen-Benachrichtigung",
+          "description": "Stupst dein Team an, wenn ein Mitglied bestimmter Servergruppen sich verbindet, z. B. VIPs oder neue Bewerber. Schreibt jede Verbindung ins Ausführungsprotokoll.",
+          "variablesHint": [
+            "{{event.client_nickname}} — wer sich verbunden hat",
+            "{{event.client_servergroups}} — seine Servergruppen",
+            "{{event.client_unique_identifier}} — seine eindeutige ID"
+          ],
+          "fields": {
+            "watchGroupIds": {
+              "label": "Diese Servergruppen beobachten (IDs, mit Komma getrennt)"
+            },
+            "notifyGroupIds": {
+              "label": "Diese Servergruppen anstupsen (IDs, mit Komma getrennt)"
+            },
+            "message": {
+              "label": "Text zum Anstupsen (max. 100 Zeichen)"
+            }
+          }
+        },
+        "scheduledAnnouncements": {
+          "name": "Zeitgesteuerte Ansagen",
+          "description": "Schickt Nachrichten nach Zeitplan in den Server-Chat oder einen Channel, entweder abwechselnd nacheinander oder alle auf einmal.",
+          "fields": {
+            "messages": {
+              "label": "Nachrichten (eine pro Zeile, max. 10)"
+            },
+            "schedule": {
+              "label": "Wann",
+              "options": [
+                "Alle 15 Minuten",
+                "Alle 30 Minuten",
+                "Jede Stunde",
+                "Alle 2 Stunden",
+                "Alle 6 Stunden",
+                "Täglich um 20:00"
+              ]
+            },
+            "mode": {
+              "label": "Pro Lauf",
+              "options": [
+                "Nächste Nachricht (abwechselnd)",
+                "Alle Nachrichten"
+              ]
+            },
+            "target": {
+              "label": "Senden an",
+              "options": [
+                "Server-Chat",
+                "Chat eines Channels"
+              ]
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            }
+          }
+        },
+        "stickyChannel": {
+          "name": "Channel-Bindung",
+          "description": "Hält Mitglieder bestimmter Servergruppen in einem Channel: Wer ihn verlässt oder sich woanders verbindet, wird zurückverschoben.",
+          "fields": {
+            "groupIds": {
+              "label": "Diese Servergruppen dort halten (IDs, mit Komma getrennt)"
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            },
+            "message": {
+              "label": "Nachricht nach dem Zurückverschieben (leer = keine)"
+            }
+          }
+        },
+        "badChannelName": {
+          "name": "Unzulässige Channelnamen",
+          "description": "Prüft Channelnamen, wenn ein Channel angelegt oder umbenannt wird. Meldet verbotene Wörter ins Protokoll und an dein Team; umbenennen oder löschen ist optional.",
+          "variablesHint": [
+            "{{event.channel_name}} — der neue Channelname",
+            "{{event.cid}} — die Channel-ID",
+            "{{event.invokername}} — wer ihn angelegt oder umbenannt hat"
+          ],
+          "fields": {
+            "badWords": {
+              "label": "Verbotene Wörter (mit Komma getrennt, irgendwo im Namen)"
+            },
+            "action": {
+              "label": "Dann",
+              "options": [
+                "Nur melden",
+                "Channel umbenennen",
+                "Channel löschen (Clients darin kommen in den Standard-Channel)"
+              ]
+            },
+            "renameTo": {
+              "label": "Neuer Name (max. 40 Zeichen, muss eindeutig sein)"
+            },
+            "warnMessage": {
+              "label": "Nachricht an den, der ihn benannt hat (leer = keine)"
+            },
+            "notifyGroupIds": {
+              "label": "Diese Servergruppen anstupsen (IDs, mit Komma getrennt)"
+            },
+            "notifyMessage": {
+              "label": "Nachricht an das Team"
+            }
+          }
+        },
+        "staffOnline": {
+          "name": "Team online",
+          "description": "Zeigt die Mitglieder deiner Team-Gruppen, die online sind, jede Minute in der Beschreibung eines Channels; optional auch die Anzahl im Channelnamen.",
+          "fields": {
+            "groupIds": {
+              "label": "Team-Servergruppen (IDs, mit Komma getrennt)"
+            },
+            "channelId": {
+              "label": "Anzeigen in Channel (ID)"
+            },
+            "skipAway": {
+              "label": "Als abwesend markierte Clients",
+              "options": [
+                "Nicht anzeigen",
+                "Auch anzeigen"
+              ]
+            },
+            "excludeChannelIds": {
+              "label": "Clients in diesen Channels nicht anzeigen (IDs, z. B. AFK)"
+            },
+            "title": {
+              "label": "Überschrift"
+            },
+            "emptyText": {
+              "label": "Text, wenn niemand online ist"
+            },
+            "countInName": {
+              "label": "Anzahl im Channelnamen",
+              "options": [
+                "Nein",
+                "Ja"
+              ]
+            },
+            "nameTemplate": {
+              "label": "Channelname (max. 40 Zeichen)"
+            }
+          }
+        },
+        "dynamicServerName": {
+          "name": "Dynamischer Servername",
+          "description": "Hält den Servernamen mit Platzhaltern aktuell, z. B. mit der Zahl der Clients online. Geändert wird nur der Name, und nur wenn er sich unterscheidet.",
+          "variablesHint": [
+            "{{temp.onlineCount}} — Clients online (ohne Query-Logins)",
+            "{{time.time}} — die Uhrzeit, HH:MM"
+          ],
+          "fields": {
+            "nameTemplate": {
+              "label": "Servername (max. 64 Zeichen)"
+            },
+            "schedule": {
+              "label": "Aktualisieren",
+              "options": [
+                "Jede Minute",
+                "Alle 5 Minuten",
+                "Alle 15 Minuten"
+              ]
+            }
+          }
+        },
+        "muteMover": {
+          "name": "Stumm-Verschieber",
+          "description": "Verschiebt Clients, die eine Weile stummgeschaltet sind, in einen Channel, z. B. einen AFK-Channel.",
+          "fields": {
+            "afkChannelId": {
+              "label": "In Channel verschieben (ID)"
+            },
+            "mutedOnly": {
+              "label": "Stumm",
+              "options": [
+                "Mikrofon oder Lautsprecher",
+                "Mikrofon",
+                "Lautsprecher"
+              ]
+            },
+            "idleThresholdSeconds": {
+              "label": "Mindestens so lange stumm (Sekunden)"
+            }
+          }
+        },
+        "exclusiveGroups": {
+          "name": "Exklusive Gruppen",
+          "description": "Servergruppen, die sich gegenseitig ausschließen: Wer mehr als eine hat, behält die zuerst genannte und verliert die anderen. Geprüft nach Zeitplan (auch Offline-Mitglieder) und beim Verbinden.",
+          "fields": {
+            "groupIds": {
+              "label": "Servergruppen (IDs, mit Komma getrennt), höchste Priorität zuerst"
+            },
+            "schedule": {
+              "label": "Alle Mitglieder prüfen",
+              "options": [
+                "Jede Minute",
+                "Alle 5 Minuten",
+                "Jede Stunde"
+              ]
+            },
+            "checkOnJoin": {
+              "label": "Auch beim Verbinden prüfen",
+              "options": [
+                "Ja",
+                "Nein"
+              ]
             }
           }
         }

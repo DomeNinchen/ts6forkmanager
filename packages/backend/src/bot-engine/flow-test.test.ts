@@ -45,6 +45,8 @@ const ACTIONS: Record<string, Record<string, unknown>> = {
   listMembership: { listName: 'ignore', operation: 'add', value: '{{event.clid}}' },
   voiceTts: { text: 'hi' },
   supportEnqueue: { queueId: '1' },
+  exclusiveGroups: { groupIds: '8,9' },
+  serverName: { name: 'Server | {{event.client_nickname}}' },
   animatedChannel: { channelId: '5', text: 'x' },
 };
 
@@ -173,6 +175,9 @@ test('a test run of a flow with every action changes nothing', async () => {
   // The client goes to the queue's waiting channel (10); the queue job does the rest.
   assert.deepEqual(step('supportEnqueue').effects.find((e) => e.kind === 'write'), { kind: 'write', command: 'clientmove', params: { clid: '3', cid: '10' }, names: { 3: 'Max' } });
   assert.ok(step('animatedChannel').effects.some((e) => e.kind === 'note' && e.code === 'animationManagedByEngine'));
+  // Client 30 is in both exclusive groups: the lower one (9) would go, nothing is sent.
+  assert.deepEqual(step('exclusiveGroups').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'servergroupdelclient', params: { sgid: '9', cldbid: '30' }, names: undefined }]);
+  assert.deepEqual(step('serverName').effects.find((e) => e.kind === 'write'), { kind: 'write', command: 'serveredit', params: { virtualserver_name: 'Server | Max' }, names: undefined });
 
   // Variables: read from the database, written only into the report.
   assert.deepEqual(report.variables.find((v) => v.name === 'joins'), { name: 'joins', before: '3', after: '4' });
@@ -191,9 +196,10 @@ test('positive control: the same flow run for real does write, request and comma
   const r = rig();
   const { requests } = await withRecordedHttp(() => r.runner.execute(flowInfo(everyActionFlow()), 't', 'event', EVENT));
   const writes = new Set(r.sent.filter((c) => !isReadOnlyCommand(c.command.toLowerCase())).map((c) => c.command));
-  for (const command of ['clientkick', 'banclient', 'clientmove', 'sendtextmessage', 'clientpoke', 'channelcreate', 'servergroupaddclient', 'servergroupdelclient', 'channeledit', 'channeldelete']) {
+  for (const command of ['clientkick', 'banclient', 'clientmove', 'sendtextmessage', 'clientpoke', 'channelcreate', 'servergroupaddclient', 'servergroupdelclient', 'channeledit', 'channeldelete', 'serveredit']) {
     assert.ok(writes.has(command), `${command} sent`);
   }
+  assert.ok(r.sent.some((c) => c.command === 'servergroupdelclient' && c.params.sgid === '9' && c.params.cldbid === '30'), 'exclusiveGroups removed the lower group');
   assert.ok(r.dbWrites.includes('botVariable.update') && r.dbWrites.includes('botExecution.create') && r.dbWrites.includes('musicBot.update'));
   assert.ok(r.voiceCalls.includes('stopBot') && r.voiceCalls.includes('startBot'));
   assert.equal(requests.length, 2);

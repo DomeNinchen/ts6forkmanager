@@ -22,6 +22,7 @@ export const FLOW_EDITOR_NODE_TYPES: readonly string[] = [
   'action_voicePauseResume', 'action_voiceSkip', 'action_voiceSeek', 'action_voiceTts',
   'action_afkMover', 'action_idleKicker', 'action_pokeGroup', 'action_rankCheck', 'action_tempChannelCleanup',
   'action_supportEnqueue', 'action_animatedChannel', 'action_generateCode', 'action_countOnlineInGroups', 'action_listMembership',
+  'action_exclusiveGroups', 'action_serverName',
 ];
 
 interface IdField { field: string; type: FlowTemplateInputType; multiple?: boolean }
@@ -47,6 +48,7 @@ const ID_FIELDS: Record<string, IdField[]> = {
   action_tempChannelCleanup: [CHANNEL('parentChannelId'), CHANNEL('protectedChannelIds', true)],
   action_animatedChannel: [CHANNEL('channelId')],
   action_countOnlineInGroups: [GROUP('groupIds', true), CHANNEL('excludeChannelIds', true)],
+  action_exclusiveGroups: [GROUP('groupIds', true)],
   action_voicePlay: [BOT], action_voiceStop: [BOT], action_voiceLeaveChannel: [BOT], action_voiceVolume: [BOT],
   action_voicePauseResume: [BOT], action_voiceSkip: [BOT], action_voiceSeek: [BOT], action_voiceTts: [BOT],
   action_voiceJoinChannel: [BOT, CHANNEL('channelId')],
@@ -430,10 +432,11 @@ const CAPABILITY_OF: Record<string, FlowCapabilityKind> = {
   action_move: 'move', action_afkMover: 'move',
   action_poke: 'poke', action_pokeGroup: 'poke',
   action_message: 'message',
-  action_groupAdd: 'groups', action_groupRemove: 'groups', action_rankCheck: 'groups',
+  action_groupAdd: 'groups', action_groupRemove: 'groups', action_rankCheck: 'groups', action_exclusiveGroups: 'groups',
   action_channelCreate: 'channels', action_channelEdit: 'channels', action_channelDelete: 'channels',
   action_tempChannelCleanup: 'channels', action_animatedChannel: 'channels',
-  action_webquery: 'serverquery',
+  // Changes a server setting (its name), like a writing WebQuery command.
+  action_webquery: 'serverquery', action_serverName: 'serverquery',
   action_httpRequest: 'http', action_webhook: 'http',
   trigger_webhook: 'webhookTrigger',
   action_supportEnqueue: 'supportQueue',
@@ -459,7 +462,7 @@ export function flowCapabilities(nodes: FlowTemplateNode[]): FlowCapability[] {
     let detail: string | undefined;
     if (kind === 'http') detail = flowUrlHost(node.config.url);
     if (kind === 'serverquery') {
-      const command = String(node.config.command ?? '').trim().split(/\s/)[0].toLowerCase();
+      const command = node.type === 'action_serverName' ? 'serveredit' : String(node.config.command ?? '').trim().split(/\s/)[0].toLowerCase();
       // A placeholder command is unknown until it runs, so it counts as a change.
       if (command && !command.includes('{{') && isReadOnlyCommand(command)) continue;
       detail = command || '?';

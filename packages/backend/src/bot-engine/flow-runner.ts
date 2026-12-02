@@ -12,6 +12,7 @@ import type {
   WebQueryActionData, WebhookActionData, HttpRequestActionData,
   AfkMoverActionData, IdleKickerActionData, PokeGroupActionData, RankCheckActionData, TempChannelCleanupActionData,
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
+  ExclusiveGroupsActionData, ServerNameActionData,
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData,
 } from '@ts6/common';
 import axios from 'axios';
@@ -36,6 +37,10 @@ import { isAvailableSupporter, isSupporter, parseClientList, parseSettings as pa
 // caught, just a bit later.
 const MAX_NODE_VISITS = 500;
 const MAX_DELAY_MS = 300000; // 5 minutes
+/** Exclusive Groups: removals per run, so a wrong order on a big group cannot strip hundreds at once. */
+export const EXCLUSIVE_GROUPS_MAX_PER_RUN = 100;
+/** TeamSpeak refuses a longer virtualserver_name (1541, measured on 6.0.0-beta14). */
+const SERVER_NAME_MAX = 64;
 /** How late a Delay that a restart left waiting may still go on; later than this it is interrupted. */
 const MAX_RESUME_LATE_MS = MAX_DELAY_MS;
 const MAX_LOOP_ITERATIONS_DEFAULT = 50;
@@ -612,6 +617,8 @@ export class FlowRunner {
         case 'listMembership': await this.executeListMembership(data as ListMembershipActionData, ctx); break;
         case 'voiceTts': await this.executeVoiceTts(data, ctx); break;
         case 'supportEnqueue': await this.executeSupportEnqueue(data as SupportEnqueueActionData, ctx, client); break;
+        case 'exclusiveGroups': await this.executeExclusiveGroups(data as ExclusiveGroupsActionData, ctx, client); break;
+        case 'serverName': await this.executeServerName(data as ServerNameActionData, ctx, client); break;
         case 'animatedChannel':
           // Animation lifecycle managed by BotEngine (not per-execution)
           await this.log(ctx, node, 'info', 'Animation managed by engine');
@@ -944,13 +951,18 @@ export class FlowRunner {
       ? (await ctx.resolveTemplate(data.exemptChannelIds)).split(',').map(s => s.trim()).filter(Boolean)
       : [];
 
-    const clients = await client.executePost(ctx.sid, 'clientlist', { '-times': '', '-groups': '' });
+    const mutedOnly = data.mutedOnly || '';
+    const clients = await client.executePost(ctx.sid, 'clientlist', { '-times': '', '-groups': '', ...(mutedOnly && { '-voice': '' }) });
     if (!Array.isArray(clients)) return;
 
     let movedCount = 0;
     for (const cl of clients) {
       // Skip query clients
       if (String(cl.client_type) === '1') continue;
+      if (mutedOnly) {
+        const mic = String(cl.client_input_muted) === '1', speakers = String(cl.client_output_muted) === '1';
+        if (!(mutedOnly === 'input' ? mic : mutedOnly === 'output' ? speakers : mic || speakers)) continue;
+      }
       // Skip clients already in the AFK channel
       if (String(cl.cid) === String(afkCid)) continue;
       // Skip clients sitting in an exempt channel (e.g. a lobby/waiting room)
@@ -1423,7 +1435,7 @@ export class FlowRunner {
       ? (await ctx.resolveTemplate(data.excludeChannelIds)).split(',').map((s) => s.trim()).filter(Boolean)
       : [];
 
-    const clients = await client.executePost(ctx.sid, 'clientlist', { '-groups': '' });
+    const clients = await client.executePost(ctx.sid, 'clientlist', { '-groups': '', ...(data.skipAway && { '-away': '' }) });
     const list = Array.isArray(clients) ? clients : [];
 
     // An empty groupIds means "every real user, regardless of group" - e.g.
@@ -1433,14 +1445,69 @@ export class FlowRunner {
     // connections too (the bot's own identity, the admin WebUI's connection,
     // SSH) - inflating the number - so it's not used for this.
     let count = 0;
+    const names: string[] = [];
     for (const cl of list) {
       if (String(cl.client_type) === '1') continue; // skip ServerQuery clients
       if (excludeChannelIds.length && excludeChannelIds.includes(String(cl.cid))) continue;
-      if (!groupIds || commaListsIntersect(String(cl.client_servergroups || ''), groupIds)) count++;
+      if (data.skipAway && String(cl.client_away) === '1') continue;
+      if (!groupIds || commaListsIntersect(String(cl.client_servergroups || ''), groupIds)) {
+        count++;
+        names.push(String(cl.client_nickname ?? ''));
+      }
     }
 
     ctx.setTemp(storeAs, count);
+    if (data.storeNamesAs) ctx.setTemp(data.storeNamesAs, names.sort((a, b) => a.localeCompare(b)).join('\n'));
     await this.log(ctx, null, 'info', `Counted ${count} online client(s)${groupIds ? ` in group(s) '${groupIds}'` : ' (all real users)'}${excludeChannelIds.length ? `, excluding channel(s) '${excludeChannelIds.join(',')}'` : ''}, stored as temp.${storeAs}`);
+  }
+
+  private async executeExclusiveGroups(data: ExclusiveGroupsActionData, ctx: ExecutionContext, client: FlowQueryClient): Promise<void> {
+    const order = (await ctx.resolveTemplate(data.groupIds)).split(',').map((s) => s.trim()).filter(Boolean);
+    if (new Set(order).size < 2) throw new Error('Exclusive Groups: at least two different server groups are needed');
+    // cldbid -> the listed groups this client holds, in priority order
+    const held = new Map<string, string[]>();
+    if (data.onlyTriggeringClient) {
+      const cldbid = String(ctx.eventData.client_database_id ?? '');
+      if (!cldbid) return void (await this.log(ctx, null, 'warn', 'Exclusive Groups: the event names no client (client_database_id)'));
+      const groups = String(ctx.eventData.client_servergroups ?? '').split(',').map((s) => s.trim());
+      held.set(cldbid, order.filter((g) => groups.includes(g)));
+    } else {
+      // servergroupclientlist lists offline members too, which clientlist would miss.
+      for (const sgid of order) {
+        const rows = await client.executePost(ctx.sid, 'servergroupclientlist', { sgid });
+        for (const r of Array.isArray(rows) ? rows : []) {
+          const id = String(r.cldbid);
+          if (!held.get(id)?.includes(sgid)) held.set(id, [...(held.get(id) ?? []), sgid]);
+        }
+      }
+    }
+    let removed = 0;
+    let capped = false;
+    outer: for (const [cldbid, groups] of held) {
+      for (const sgid of groups.slice(1)) {
+        if (removed >= EXCLUSIVE_GROUPS_MAX_PER_RUN) { capped = true; break outer; }
+        try {
+          await client.executePost(ctx.sid, 'servergroupdelclient', { sgid, cldbid });
+          removed++;
+          await this.log(ctx, null, 'info', `Exclusive Groups: removed group ${sgid} from client ${cldbid} (keeps ${groups[0]})`);
+        } catch (err: any) {
+          await this.log(ctx, null, 'warn', `Exclusive Groups: could not remove group ${sgid} from client ${cldbid}: ${err.message}`);
+        }
+      }
+    }
+    if (capped) await this.log(ctx, null, 'warn', `Exclusive Groups: stopped after ${EXCLUSIVE_GROUPS_MAX_PER_RUN} removals; the rest follows on the next run`);
+    ctx.setTemp('exclusiveRemoved', removed);
+  }
+
+  private async executeServerName(data: ServerNameActionData, ctx: ExecutionContext, client: FlowQueryClient): Promise<void> {
+    // Code points, not UTF-16 units, so an emoji is not cut in half.
+    const name = [...(await ctx.resolveTemplate(data.name)).trim()].slice(0, SERVER_NAME_MAX).join('');
+    if (!name) return void (await this.log(ctx, null, 'warn', 'Set Server Name: the name is empty, nothing changed'));
+    const current = (await client.execute(ctx.sid, 'serverinfo'))?.[0]?.virtualserver_name;
+    // Unchanged names are not written: no edit event, so a flow on "server edited" cannot loop on itself.
+    if (current === name) return void (await this.log(ctx, null, 'info', `Set Server Name: already "${name}"`));
+    await client.executePost(ctx.sid, 'serveredit', { virtualserver_name: name });
+    await this.log(ctx, null, 'info', `Set Server Name: "${current ?? ''}" -> "${name}"`);
   }
 
   // Backs a persistent, JSON-array-shaped BotVariable (e.g. an "ignore list" clients
