@@ -47,6 +47,8 @@ const ACTIONS: Record<string, Record<string, unknown>> = {
   supportEnqueue: { queueId: '1' },
   exclusiveGroups: { groupIds: '8,9' },
   serverName: { name: 'Server | {{event.client_nickname}}' },
+  inactiveChannels: { parentChannelIds: '40', inactiveDays: 1, includePermanent: true, dryRun: false },
+  inactiveClients: { inactiveDays: 1, exemptGroupIds: '', dryRun: false },
   animatedChannel: { channelId: '5', text: 'x' },
 };
 
@@ -74,7 +76,8 @@ function rig() {
       case 'whoami': return [{ client_id: '1', client_channel_id: '1' }];
       case 'clientlist': return [{ clid: '3', cid: '1', client_type: '0', client_idle_time: '99999999', client_servergroups: '8', client_database_id: '30', client_nickname: 'Max', client_created: '1', client_unique_identifier: 'u3' }];
       case 'servergroupclientlist': return [{ cldbid: '30' }];
-      case 'channellist': return [{ cid: '50', pid: '40', total_clients: '0' }];
+      case 'channellist': return [{ cid: '50', pid: '40', total_clients: '0', channel_name: 'Old Room', channel_flag_permanent: '1', seconds_empty: '9999999' }];
+      case 'clientdblist': return [{ cldbid: '31', client_nickname: 'Gone', client_lastconnected: '1' }, { cldbid: '30', client_nickname: 'Max', client_lastconnected: '1' }];
       case 'clientinfo': return [{ connection_connected_time: '999999999' }];
       case 'channelcreate': return [{ cid: '60' }];
       default: return [];
@@ -178,6 +181,10 @@ test('a test run of a flow with every action changes nothing', async () => {
   // Client 30 is in both exclusive groups: the lower one (9) would go, nothing is sent.
   assert.deepEqual(step('exclusiveGroups').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'servergroupdelclient', params: { sgid: '9', cldbid: '30' }, names: undefined }]);
   assert.deepEqual(step('serverName').effects.find((e) => e.kind === 'write'), { kind: 'write', command: 'serveredit', params: { virtualserver_name: 'Server | Max' }, names: undefined });
+  assert.deepEqual(step('inactiveChannels').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'channeldelete', params: { cid: '50', force: 0 }, names: undefined }]);
+  // Client 30 is online: only the offline one (31) would go.
+  assert.deepEqual(step('inactiveClients').effects.filter((e) => e.kind === 'write'), [{ kind: 'write', command: 'clientdbdelete', params: { cldbid: '31' }, names: undefined }]);
+  assert.ok(report.variables.some((v) => v.name === 'inactiveChannels_inactiveChannels'), 'the last use is kept in the report only');
 
   // Variables: read from the database, written only into the report.
   assert.deepEqual(report.variables.find((v) => v.name === 'joins'), { name: 'joins', before: '3', after: '4' });
@@ -196,7 +203,7 @@ test('positive control: the same flow run for real does write, request and comma
   const r = rig();
   const { requests } = await withRecordedHttp(() => r.runner.execute(flowInfo(everyActionFlow()), 't', 'event', EVENT));
   const writes = new Set(r.sent.filter((c) => !isReadOnlyCommand(c.command.toLowerCase())).map((c) => c.command));
-  for (const command of ['clientkick', 'banclient', 'clientmove', 'sendtextmessage', 'clientpoke', 'channelcreate', 'servergroupaddclient', 'servergroupdelclient', 'channeledit', 'channeldelete', 'serveredit']) {
+  for (const command of ['clientkick', 'banclient', 'clientmove', 'sendtextmessage', 'clientpoke', 'channelcreate', 'servergroupaddclient', 'servergroupdelclient', 'channeledit', 'channeldelete', 'serveredit', 'clientdbdelete']) {
     assert.ok(writes.has(command), `${command} sent`);
   }
   assert.ok(r.sent.some((c) => c.command === 'servergroupdelclient' && c.params.sgid === '9' && c.params.cldbid === '30'), 'exclusiveGroups removed the lower group');

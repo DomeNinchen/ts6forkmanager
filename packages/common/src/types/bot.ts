@@ -116,7 +116,9 @@ export type ActionNodeData =
   | ListMembershipActionData
   | SupportEnqueueActionData
   | ExclusiveGroupsActionData
-  | ServerNameActionData;
+  | ServerNameActionData
+  | InactiveChannelsActionData
+  | InactiveClientsActionData;
 
 export interface KickActionData {
   actionType: 'kick';
@@ -313,6 +315,37 @@ export interface ServerNameActionData {
   label: string;
   /** Name template, placeholders allowed. */
   name: string;
+}
+
+/**
+ * Deletes channels below the given parents that have been empty for `inactiveDays` (at most 50 per
+ * run). The last use per channel is kept in the flow's storage, because TeamSpeak's seconds_empty
+ * restarts at server start. Dry run (the default) only logs which channels it would delete.
+ */
+export interface InactiveChannelsActionData {
+  actionType: 'inactiveChannels';
+  label: string;
+  /** Comma-separated parent channel IDs; only their direct sub-channels are looked at. */
+  parentChannelIds: string;
+  inactiveDays: number;
+  /** Permanent channels too; otherwise only semi-permanent ones. */
+  includePermanent?: boolean;
+  protectedChannelIds?: string;
+  /** false only when explicitly switched off. */
+  dryRun: boolean;
+}
+
+/**
+ * Deletes client database entries not connected for `inactiveDays` (at most 50 per run), never
+ * members of `exemptGroupIds`. Dry run (the default) only logs whom it would delete.
+ */
+export interface InactiveClientsActionData {
+  actionType: 'inactiveClients';
+  label: string;
+  inactiveDays: number;
+  exemptGroupIds?: string;
+  /** false only when explicitly switched off. */
+  dryRun: boolean;
 }
 
 /** Moves the triggering client (event.clid) into a support queue's waiting channel; the queue job then queues them. */

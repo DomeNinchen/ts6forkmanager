@@ -32,10 +32,14 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   action_countOnlineInGroups: { ..., storeNamesAs, skipAway } → both only when set
  *   action_exclusiveGroups: { groupIds, onlyTriggeringClient } → { actionType:'exclusiveGroups', groupIds, onlyTriggeringClient: boolean }
  *   action_serverName: { name } → { actionType:'serverName', name }
+ *   action_inactiveChannels: { parentChannelIds, inactiveDays, includePermanent, protectedChannelIds, dryRun } → dryRun true unless false
+ *   action_inactiveClients: { inactiveDays, exemptGroupIds, dryRun } → dryRun true unless false
  */
 const MUTED_ONLY = ['input', 'output', 'any'];
 /** A switch from the editor (true) or a hand-written/imported file ('true'). */
 const isOn = (v: unknown) => v === true || v === 'true';
+/** Deleting nodes stay in dry run unless switched off explicitly. */
+const isOff = (v: unknown) => v === false || v === 'false';
 
 export function normalizeFlowData(raw: any): FlowDefinition {
   // The numbers too: the "Webhook -> Server Message" template wrote targetMode '3' before frontend 3.166.0,
@@ -211,6 +215,13 @@ export function normalizeFlowData(raw: any): FlowDefinition {
     } else if (nodeType === 'action_serverName') {
       type = 'action';
       data = { actionType: 'serverName', label, name: config.name || '' };
+    } else if (nodeType === 'action_inactiveChannels') {
+      type = 'action';
+      data = { actionType: 'inactiveChannels', label, parentChannelIds: String(config.parentChannelIds ?? ''), inactiveDays: parseFloat(config.inactiveDays) || 0,
+        includePermanent: isOn(config.includePermanent), protectedChannelIds: String(config.protectedChannelIds ?? ''), dryRun: !isOff(config.dryRun) };
+    } else if (nodeType === 'action_inactiveClients') {
+      type = 'action';
+      data = { actionType: 'inactiveClients', label, inactiveDays: parseFloat(config.inactiveDays) || 0, exemptGroupIds: String(config.exemptGroupIds ?? ''), dryRun: !isOff(config.dryRun) };
     } else if (nodeType === 'action_listMembership') {
       type = 'action';
       data = { actionType: 'listMembership', label, listName: config.listName || '', operation: config.operation || 'add', value: config.value || '' };

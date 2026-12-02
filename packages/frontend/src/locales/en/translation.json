@@ -401,6 +401,9 @@
       "approvedBy": "Approved by {{user}} on {{date}}",
       "approved": "Approved",
       "approvalRequired": "This imported flow needs an admin's approval: an admin has to switch it on.",
+      "confirmDeletesTitle": "Switch on a flow that deletes?",
+      "confirmDeletesDescription": "This flow has an Inactive Channels or Inactive Clients node with dry run off: it deletes channels or client database entries for real, up to 50 per run. Deleted entries cannot be restored, except from a backup.",
+      "confirmDeletesConfirm": "Switch on",
       "editFlow": "Edit Flow",
       "newBotFlow": "New Bot Flow",
       "namePlaceholder": "My Automation",
@@ -3903,7 +3906,9 @@
         "action_listMembership": "List Add/Remove",
         "trigger_recording": "Recording Started/Stopped",
         "action_exclusiveGroups": "Exclusive Groups",
-        "action_serverName": "Set Server Name"
+        "action_serverName": "Set Server Name",
+        "action_inactiveChannels": "Inactive Channels",
+        "action_inactiveClients": "Inactive Clients"
       },
       "categories": {
         "triggers": "Triggers",
@@ -3940,6 +3945,7 @@
       "dontShowAgain": "Don't show this when opening a flow",
       "gotIt": "Got it",
       "flowSaved": "Flow saved",
+      "confirmDeletesSave": "Save anyway",
       "approvalRevoked": "Flow saved. This imported flow now does something else, so its approval was withdrawn and it was switched off; an admin has to switch it on again.",
       "templateConfig": "Configure template",
       "needsSshHint": "Needs an SSH login on the server connection",
@@ -4200,6 +4206,24 @@
           "groupIdsLabel": "Server group IDs, highest priority first",
           "groupIdsHint": "A client in more than one of these keeps the first listed and loses the others - offline members too. At most 100 removals per run; every removal is logged.",
           "onlyTriggeringClientLabel": "Only the client of the event (e.g. on connect)"
+        },
+        "actionInactiveChannels": {
+          "parentChannelIdsLabel": "Parent channels (IDs, comma-separated)",
+          "parentChannelIdsHint": "Only their direct sub-channels are looked at. A sub-channel with channels of its own is never deleted.",
+          "inactiveDaysLabel": "Unused for at least (days)",
+          "protectedChannelIdsLabel": "Never delete (channel IDs)",
+          "includePermanentLabel": "Permanent channels too",
+          "hint": "Otherwise only semi-permanent channels. The last use per channel is kept in the flow's storage, because TeamSpeak counts empty time only since the server started. At most 50 per run."
+        },
+        "actionInactiveClients": {
+          "inactiveDaysLabel": "Not connected for at least (days)",
+          "exemptGroupIdsLabel": "Never delete members of (server group IDs)",
+          "hint": "Deletes the client's entry in TeamSpeak's database (groups, permissions, avatar go with it). Online clients and serveradmin are never touched. At most 50 per run."
+        },
+        "inactiveCleanup": {
+          "dryRunLabel": "Dry run (only list)",
+          "dryRunOnHint": "Writes into the execution log what it would delete; nothing is deleted.",
+          "dryRunOffHint": "Deletes for real. Switching on a flow like this, or saving it while it runs, asks once more."
         },
         "actionServerName": {
           "nameLabel": "Server name",
@@ -5752,6 +5776,13 @@
   "data": {
     "botTemplates": {
       "examplePlaceholder": "e.g. {{value}}",
+      "cleanupMode": {
+        "label": "Mode",
+        "options": [
+          "Dry run: only list in the execution log",
+          "Delete"
+        ]
+      },
       "categories": {
         "infoChannels": {
           "label": "Info Channels",
@@ -6424,6 +6455,40 @@
             },
             "idleThresholdSeconds": {
               "label": "Muted for at least (seconds)"
+            }
+          }
+        },
+        "inactiveChannels": {
+          "name": "Inactive Channel Cleaner",
+          "description": "Deletes sub-channels of the parent channels you choose once nobody has used them for a number of days. Starts as a dry run that only lists them in the execution log.",
+          "fields": {
+            "parentChannelIds": {
+              "label": "Parent channels (IDs, comma-separated)"
+            },
+            "inactiveDays": {
+              "label": "Unused for at least (days)"
+            },
+            "protectedChannelIds": {
+              "label": "Never delete (channel IDs)"
+            },
+            "includePermanent": {
+              "label": "Permanent channels too",
+              "options": [
+                "No, only semi-permanent ones",
+                "Yes"
+              ]
+            }
+          }
+        },
+        "inactiveClients": {
+          "name": "Inactive Client Cleaner",
+          "description": "Deletes client database entries of clients who have not connected for a number of days, never members of the groups you name. Starts as a dry run that only lists them in the execution log.",
+          "fields": {
+            "inactiveDays": {
+              "label": "Not connected for at least (days)"
+            },
+            "exemptGroupIds": {
+              "label": "Never delete members of (server group IDs, e.g. your admin and staff groups)"
             }
           }
         },

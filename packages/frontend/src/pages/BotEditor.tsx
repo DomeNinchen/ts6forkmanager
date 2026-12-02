@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { PlaceholderReference, PlaceholderReferenceContent } from '@/components/bots/PlaceholderReference';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/lib/i18n';
 import type { TFunction } from 'i18next';
@@ -104,6 +105,8 @@ function getSmartActionNodes(t: TFunction): NodeTypeDef[] {
     { type: 'action_tempChannelCleanup', label: l('action_tempChannelCleanup'), icon: Trash2, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_exclusiveGroups', label: l('action_exclusiveGroups'), icon: Shield, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_serverName', label: l('action_serverName'), icon: PenLine, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
+    { type: 'action_inactiveChannels', label: l('action_inactiveChannels'), icon: FolderMinus, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
+    { type: 'action_inactiveClients', label: l('action_inactiveClients'), icon: UserX, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_supportEnqueue', label: l('action_supportEnqueue'), icon: Headset, color: 'bg-rose-500/20 text-rose-400 border-rose-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_animatedChannel', label: l('action_animatedChannel'), icon: Sparkles, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: [], outputs: [] } },
   ];
@@ -738,6 +741,7 @@ export default function BotEditor() {
   const [showTest, setShowTest] = useState(false);
   // Below md the node palette is an overlay opened from the toolbar; on wider screens it is always shown.
   const [showPalette, setShowPalette] = useState(false);
+  const [confirmDeletesOpen, setConfirmDeletesOpen] = useState(false);
   const [testReport, setTestReport] = useState<FlowTestReport | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   // What the last test did, for the canvas: step numbers and problems per node, and the connections it went along.
@@ -820,14 +824,15 @@ export default function BotEditor() {
     }
   }, [bot]);
 
-  const handleSave = () => {
+  const handleSave = (confirmDeletes?: boolean) => {
     if (!botId) return;
     updateBot.mutate({
       id: parseInt(botId),
-      data: { name: botName, flowData: { nodes, edges, ...(template ? { template } : {}) } },
+      data: { name: botName, flowData: { nodes, edges, ...(template ? { template } : {}) }, ...(confirmDeletes && { confirmDeletes }) },
     }, {
-      onSuccess: (res: any) => (res?.approvalRevoked ? toast.warning(t('pages.botEditor.approvalRevoked')) : toast.success(t('pages.botEditor.flowSaved'))),
-      onError: () => toast.error(t('pages.botEditor.flowSaveFailed')),
+      onSuccess: (res: any) => { setConfirmDeletesOpen(false); res?.approvalRevoked ? toast.warning(t('pages.botEditor.approvalRevoked')) : toast.success(t('pages.botEditor.flowSaved')); },
+      // A running flow whose dry run was switched off is saved only after one more confirmation.
+      onError: (err: any) => (err?.response?.data?.code === 'CONFIRM_DELETES' ? setConfirmDeletesOpen(true) : toast.error(t('pages.botEditor.flowSaveFailed'))),
     });
   };
 
@@ -1141,7 +1146,7 @@ export default function BotEditor() {
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setShowHelp(true)} title={t('pages.botEditor.placeholderReference')}>
             <HelpCircle className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="sm" className="h-8" onClick={handleSave} disabled={updateBot.isPending}>
+          <Button variant="outline" size="sm" className="h-8" onClick={() => handleSave()} disabled={updateBot.isPending}>
             <Save className="h-4 w-4 mr-1" /> {t('pages.botEditor.save')}
           </Button>
         </div>
@@ -2546,6 +2551,54 @@ export default function BotEditor() {
                     </div>
                   )}
 
+                  {(selectedNodeData.type === 'action_inactiveChannels' || selectedNodeData.type === 'action_inactiveClients') && (() => {
+                    const setCfg = (key: string, value: unknown) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, [key]: value } } : n));
+                    const channels = selectedNodeData.type === 'action_inactiveChannels';
+                    const k = channels ? 'actionInactiveChannels' : 'actionInactiveClients';
+                    const dryRun = selectedNodeData.config.dryRun !== false;
+                    return (
+                      <div className="space-y-2">
+                        {channels && (
+                          <div>
+                            <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionInactiveChannels.parentChannelIdsLabel')}</Label>
+                            <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="19,20" value={selectedNodeData.config.parentChannelIds || ''} onChange={(e) => setCfg('parentChannelIds', e.target.value)} />
+                            <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.actionInactiveChannels.parentChannelIdsHint')}</p>
+                          </div>
+                        )}
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t(`pages.botEditor.config.${k}.inactiveDaysLabel`)}</Label>
+                          <Input type="number" min={1} className="h-7 text-xs mt-1 font-mono-data" placeholder={channels ? '30' : '180'} value={selectedNodeData.config.inactiveDays ?? ''} onChange={(e) => setCfg('inactiveDays', e.target.value)} />
+                        </div>
+                        {channels ? (
+                          <>
+                            <div>
+                              <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionInactiveChannels.protectedChannelIdsLabel')}</Label>
+                              <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="21,22" value={selectedNodeData.config.protectedChannelIds || ''} onChange={(e) => setCfg('protectedChannelIds', e.target.value)} />
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionInactiveChannels.includePermanentLabel')}</Label>
+                              <Switch checked={selectedNodeData.config.includePermanent === true} onCheckedChange={(v) => setCfg('includePermanent', v)} />
+                            </div>
+                            <p className="text-[9px] text-muted-foreground">{t('pages.botEditor.config.actionInactiveChannels.hint')}</p>
+                          </>
+                        ) : (
+                          <>
+                            <div>
+                              <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionInactiveClients.exemptGroupIdsLabel')}</Label>
+                              <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="6,7" value={selectedNodeData.config.exemptGroupIds || ''} onChange={(e) => setCfg('exemptGroupIds', e.target.value)} />
+                            </div>
+                            <p className="text-[9px] text-muted-foreground">{t('pages.botEditor.config.actionInactiveClients.hint')}</p>
+                          </>
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.inactiveCleanup.dryRunLabel')}</Label>
+                          <Switch checked={dryRun} onCheckedChange={(v) => setCfg('dryRun', v)} />
+                        </div>
+                        <p className={`text-[9px] mt-1 ${dryRun ? 'text-muted-foreground' : 'text-destructive'}`}>{t(dryRun ? 'pages.botEditor.config.inactiveCleanup.dryRunOnHint' : 'pages.botEditor.config.inactiveCleanup.dryRunOffHint')}</p>
+                      </div>
+                    );
+                  })()}
+
                   {selectedNodeData.type === 'action_supportEnqueue' && (
                     <div className="space-y-2">
                       <SupportQueuePicker id="cfg-support-enqueue-queue" configId={bot?.serverConfigId} sid={bot?.virtualServerId}
@@ -2686,6 +2739,16 @@ export default function BotEditor() {
         open={showEditorHelp}
         onOpenChange={setShowEditorHelp}
         showDismiss={!helpWasRequested}
+      />
+      <ConfirmDialog
+        open={confirmDeletesOpen}
+        onOpenChange={setConfirmDeletesOpen}
+        title={t('pages.botList.confirmDeletesTitle')}
+        description={t('pages.botList.confirmDeletesDescription')}
+        confirmLabel={t('pages.botEditor.confirmDeletesSave')}
+        loading={updateBot.isPending}
+        onConfirm={() => handleSave(true)}
+        destructive
       />
     </div>
   );
