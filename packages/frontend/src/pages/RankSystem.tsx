@@ -23,6 +23,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { RankingCard } from '@/components/rank-system/RankingCard';
+import { BonusSettings } from '@/components/rank-system/BonusSettings';
 
 type Group = { sgid: number; name: string };
 const hoursText = (h: number) => (Math.round(h * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
@@ -213,6 +214,8 @@ export default function RankSystem() {
               <NumberField id="rank-decay-days" label={t('pages.ranks.decay.days')} value={st.decayDays} min={1} max={RANK_LIMITS.decayDays[1]} onChange={(n) => set({ decayDays: n })} />
             )}
           </section>
+
+          <BonusSettings st={st} set={set} channels={data.channels} />
 
           {problem && dirty && <p role="alert" className="text-destructive">{t('pages.ranks.invalid')}</p>}
           <div className="flex flex-wrap gap-2">

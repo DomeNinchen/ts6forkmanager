@@ -22,7 +22,7 @@ export const FLOW_EDITOR_NODE_TYPES: readonly string[] = [
   'action_voicePauseResume', 'action_voiceSkip', 'action_voiceSeek', 'action_voiceTts',
   'action_afkMover', 'action_idleKicker', 'action_pokeGroup', 'action_rankCheck', 'action_tempChannelCleanup',
   'action_supportEnqueue', 'action_animatedChannel', 'action_generateCode', 'action_countOnlineInGroups', 'action_listMembership',
-  'action_exclusiveGroups', 'action_serverName', 'action_inactiveChannels', 'action_inactiveClients',
+  'action_exclusiveGroups', 'action_serverName', 'action_inactiveChannels', 'action_inactiveClients', 'action_rankBonus',
 ];
 
 interface IdField { field: string; type: FlowTemplateInputType; multiple?: boolean }
@@ -435,6 +435,8 @@ const CAPABILITY_OF: Record<string, FlowCapabilityKind> = {
   action_poke: 'poke', action_pokeGroup: 'poke',
   action_message: 'message',
   action_groupAdd: 'groups', action_groupRemove: 'groups', action_rankCheck: 'groups', action_exclusiveGroups: 'groups',
+  // Rank time decides the rank system's tier groups.
+  action_rankBonus: 'groups',
   action_channelCreate: 'channels', action_channelEdit: 'channels', action_channelDelete: 'channels',
   action_tempChannelCleanup: 'channels', action_animatedChannel: 'channels', action_inactiveChannels: 'channels',
   // Change a server setting (its name) or delete client database entries, like a writing WebQuery command.

@@ -89,6 +89,13 @@ function EffectLine({ effect, t }: { effect: FlowTestEffect; t: TFunction }) {
           <p className="break-all font-mono-data text-[10px] text-muted-foreground">{paramText(effect.params)}</p>
         </div>
       );
+    case 'rankTime':
+      return (
+        <div className="rounded-sm border border-amber-500/30 bg-amber-500/10 px-1.5 py-1">
+          <p className="font-medium text-amber-300">{t('pages.botEditor.test.effect.rankTime', { cldbid: effect.cldbid, hours: (effect.hours > 0 ? '+' : '') + effect.hours.toLocaleString() })}</p>
+          {effect.reason && <p className="break-all text-[10px] text-muted-foreground">{effect.reason}</p>}
+        </div>
+      );
     case 'variable':
       return <p>{t('pages.botEditor.test.effect.variable', { name: effect.name, from: effect.from, to: effect.to })}</p>;
     case 'delay':
@@ -205,7 +212,7 @@ export function TestPanel({ botId, nodes, edges, template, onClose, onPick, onRe
   };
 
   const effects = report?.steps.flatMap((s) => s.effects) ?? [];
-  const writes = effects.filter((e) => e.kind === 'write' || e.kind === 'http' || e.kind === 'voice').length;
+  const writes = effects.filter((e) => e.kind === 'write' || e.kind === 'http' || e.kind === 'voice' || e.kind === 'rankTime').length;
   const empty = report?.steps.reduce((n, s) => n + s.placeholders.filter((p) => p.empty).length, 0) ?? 0;
 
   return (

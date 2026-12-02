@@ -2,6 +2,7 @@ import type { PrismaClient } from '../generated/prisma/client.js';
 import type { ConnectionPool } from '../ts-client/connection-pool.js';
 import type { WebQueryClient } from '../ts-client/webquery-client.js';
 import type { VoiceBotManager } from '../voice/voice-bot-manager.js';
+import type { RankSystemService } from '../utils/rank-system.js';
 import { ExecutionContext } from './context.js';
 import type { WebSocketServer } from 'ws';
 import type {
@@ -12,7 +13,7 @@ import type {
   WebQueryActionData, WebhookActionData, HttpRequestActionData,
   AfkMoverActionData, IdleKickerActionData, PokeGroupActionData, RankCheckActionData, TempChannelCleanupActionData,
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
-  ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData,
+  ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData,
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData,
 } from '@ts6/common';
 import axios from 'axios';
@@ -41,6 +42,8 @@ const MAX_DELAY_MS = 300000; // 5 minutes
 export const EXCLUSIVE_GROUPS_MAX_PER_RUN = 100;
 /** TeamSpeak refuses a longer virtualserver_name (1541, measured on 6.0.0-beta14). */
 const SERVER_NAME_MAX = 64;
+/** Give Rank Time: at most this many hours in one go, either way. */
+const RANK_BONUS_HOURS_MAX = 1000;
 /** Inactive Channels / Inactive Clients delete (or, in dry run, list) at most this many per run. */
 export const INACTIVE_CLEANUP_MAX_PER_RUN = 50;
 const CLIENTDBLIST_PAGE = 200; // TeamSpeak's own maximum per call (measured)
@@ -134,6 +137,7 @@ async function leaveCreatedChannelAfterCut(pool: ConnectionPool, configId: numbe
 
 export class FlowRunner {
   private voiceBotManager: VoiceBotManager | null = null;
+  private rankSystem: RankSystemService | null = null;
   /** Executions busy with a node right now - running and not waiting in a Delay. Shutdown waits for these. */
   private working = 0;
   /** Set at shutdown: no execution starts another node. */
@@ -151,6 +155,10 @@ export class FlowRunner {
 
   setVoiceBotManager(manager: VoiceBotManager): void {
     this.voiceBotManager = manager;
+  }
+
+  setRankSystem(ranks: RankSystemService): void {
+    this.rankSystem = ranks;
   }
 
   async execute(
@@ -627,6 +635,7 @@ export class FlowRunner {
         case 'serverName': await this.executeServerName(data as ServerNameActionData, ctx, client); break;
         case 'inactiveChannels': await this.executeInactiveChannels(data as InactiveChannelsActionData, ctx, client, node.id); break;
         case 'inactiveClients': await this.executeInactiveClients(data as InactiveClientsActionData, ctx, client); break;
+        case 'rankBonus': await this.executeRankBonus(data as RankBonusActionData, ctx, node); break;
         case 'animatedChannel':
           // Animation lifecycle managed by BotEngine (not per-execution)
           await this.log(ctx, node, 'info', 'Animation managed by engine');
@@ -1516,6 +1525,29 @@ export class FlowRunner {
     if (current === name) return void (await this.log(ctx, null, 'info', `Set Server Name: already "${name}"`));
     await client.executePost(ctx.sid, 'serveredit', { virtualserver_name: name });
     await this.log(ctx, null, 'info', `Set Server Name: "${current ?? ''}" -> "${name}"`);
+  }
+
+  /** Give Rank Time (rank system stage 3): hours for one client; a test only describes it. */
+  private async executeRankBonus(data: RankBonusActionData, ctx: ExecutionContext, node: FlowNode): Promise<void> {
+    const raw = (await ctx.resolveTemplate(data.clientDbId ?? '')).trim();
+    const cldbid = /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
+    if (cldbid < 1) throw new Error(`Give Rank Time: "${raw}" is not a client database ID`);
+    const hours = Number((await ctx.resolveTemplate(data.hours ?? '')).trim().replace(',', '.'));
+    if (!Number.isFinite(hours) || hours === 0 || Math.abs(hours) > RANK_BONUS_HOURS_MAX) throw new Error(`Give Rank Time: hours must be a number other than 0, at most ${RANK_BONUS_HOURS_MAX}`);
+    const reason = (await ctx.resolveTemplate(data.reason ?? '')).trim().slice(0, 200);
+    if (ctx.trace) return void ctx.trace.effect({ kind: 'rankTime', cldbid: String(cldbid), hours, reason });
+    if (!this.rankSystem) throw new Error('Give Rank Time: the rank system is not available');
+    const flow = await this.prisma.botFlow.findUnique({ where: { id: ctx.flowId }, select: { name: true } });
+    const by = `Flow "${flow?.name ?? '?'}" (#${ctx.flowId})`;
+    const r = await this.rankSystem.giveBonus(ctx.configId, ctx.sid, cldbid, hours, reason || (node.data as any)?.label || 'bonus', by);
+    const text: Record<typeof r.result, string> = {
+      ok: `Give Rank Time: ${r.hours >= 0 ? '+' : ''}${r.hours.toFixed(2)} h for cldbid ${cldbid}`,
+      capped: `Give Rank Time: cldbid ${cldbid} got ${r.hours.toFixed(2)} of ${hours} h, the daily bonus limit is reached`,
+      off: 'Give Rank Time: the rank system is switched off on this virtual server, nothing given',
+      excluded: `Give Rank Time: cldbid ${cldbid} is in an excluded group, nothing given`,
+      unknown: `Give Rank Time: cldbid ${cldbid} is not in the client database, nothing given`,
+    };
+    await this.log(ctx, node, r.result === 'ok' ? 'info' : 'warn', text[r.result]);
   }
 
   private async executeInactiveChannels(data: InactiveChannelsActionData, ctx: ExecutionContext, client: FlowQueryClient, nodeId: string): Promise<void> {

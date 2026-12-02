@@ -57,11 +57,17 @@ async function view(req: Request): Promise<RankSystemView> {
   ]);
   let facts: ServerGroupFacts | null = null;
   try { facts = await readServerGroupFacts(prisma, pool.getClient(serverConfigId), serverConfigId, sid); } catch { /* the page shows ids then */ }
+  let channels: Array<{ cid: number; name: string }> = [];
+  try {
+    const list = await pool.getClient(serverConfigId).execute(sid, 'channellist');
+    channels = (Array.isArray(list) ? list : list ? [list] : []).map((c: any) => ({ cid: Number(c.cid), name: String(c.channel_name ?? '') })).filter((c) => c.cid > 0);
+  } catch { /* the page shows ids then */ }
   return {
     enabled: row?.enabled ?? false,
     settings: parseRankSettings(row?.settings),
     status: ranks.status(serverConfigId, sid, members),
     oldFlows: flows.list,
+    channels,
     groups: facts ? [...facts.regular].map(([sgid, name]) => ({ sgid, name })).sort((a, b) => a.sgid - b.sgid) : [],
     blockedGroupIds: facts ? [facts.defaultGroup, ...facts.protectedIds].filter((g) => facts!.regular.has(g)) : [],
   };

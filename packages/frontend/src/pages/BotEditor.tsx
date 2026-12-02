@@ -17,7 +17,7 @@ import {
   ArrowLeft, Save, HelpCircle, Zap, MessageSquare, Ban, UserX, ArrowRightLeft,
   Clock, GitBranch, Variable, FileText, Webhook, Terminal, Plus, Trash2,
   Bell, PenLine, FolderPlus, FolderMinus, Users, Globe, Send,
-  Moon, Timer, Megaphone, Award, Shield, Maximize2, AlertTriangle,
+  Moon, Timer, Megaphone, Award, Gift, Shield, Maximize2, AlertTriangle,
   Music, Volume2, LogIn, LogOut, Pause, SkipForward, Navigation, Mic, Sparkles, Repeat, ListChecks,
   BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot,
 } from 'lucide-react';
@@ -102,6 +102,7 @@ function getSmartActionNodes(t: TFunction): NodeTypeDef[] {
     { type: 'action_idleKicker', label: l('action_idleKicker'), icon: Timer, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_pokeGroup', label: l('action_pokeGroup'), icon: Megaphone, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_rankCheck', label: l('action_rankCheck'), icon: Award, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
+    { type: 'action_rankBonus', label: l('action_rankBonus'), icon: Gift, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_tempChannelCleanup', label: l('action_tempChannelCleanup'), icon: Trash2, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_exclusiveGroups', label: l('action_exclusiveGroups'), icon: Shield, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'action_serverName', label: l('action_serverName'), icon: PenLine, color: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
@@ -2550,6 +2551,29 @@ export default function BotEditor() {
                       </div>
                     </div>
                   )}
+
+                  {selectedNodeData.type === 'action_rankBonus' && (() => {
+                    const setCfg = (key: string, value: unknown) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, [key]: value } } : n));
+                    return (
+                      <div className="space-y-2">
+                        <p className="text-[9px] text-muted-foreground">{t('pages.botEditor.config.actionRankBonus.intro')}</p>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionRankBonus.clientLabel')}</Label>
+                          <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="{{event.client_database_id}}" value={selectedNodeData.config.clientDbId ?? ''} onChange={(e) => setCfg('clientDbId', e.target.value)} />
+                          <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.actionRankBonus.clientHint', { placeholder: '{{event.client_database_id}}', interpolation: { escapeValue: false } })}</p>
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionRankBonus.hoursLabel')}</Label>
+                          <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="0.5" value={selectedNodeData.config.hours ?? ''} onChange={(e) => setCfg('hours', e.target.value)} />
+                          <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.actionRankBonus.hoursHint')}</p>
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionRankBonus.reasonLabel')}</Label>
+                          <Input className="h-7 text-xs mt-1" placeholder={t('pages.botEditor.config.actionRankBonus.reasonPlaceholder')} value={selectedNodeData.config.reason ?? ''} onChange={(e) => setCfg('reason', e.target.value)} />
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {(selectedNodeData.type === 'action_inactiveChannels' || selectedNodeData.type === 'action_inactiveClients') && (() => {
                     const setCfg = (key: string, value: unknown) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, [key]: value } } : n));

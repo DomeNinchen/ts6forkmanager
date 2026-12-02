@@ -212,6 +212,7 @@ async function main() {
   app.locals.raidProtection = raid;
   // Rank system (roadmap #38/#39): one client list per tick on every virtual server where it is switched on.
   const rankSystem = new RankSystemService({ prisma, pool: connectionPool });
+  botEngine.setRankSystem(rankSystem);
   app.locals.rankSystem = rankSystem;
 
   // One place that tells everything holding per-connection state (pool, flows,
