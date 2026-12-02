@@ -12,7 +12,7 @@ import type {
   WebQueryActionData, WebhookActionData, HttpRequestActionData,
   AfkMoverActionData, IdleKickerActionData, PokeGroupActionData, RankCheckActionData, TempChannelCleanupActionData,
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
-  ExclusiveGroupsActionData, ServerNameActionData,
+  ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData,
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData,
 } from '@ts6/common';
 import axios from 'axios';
@@ -41,6 +41,12 @@ const MAX_DELAY_MS = 300000; // 5 minutes
 export const EXCLUSIVE_GROUPS_MAX_PER_RUN = 100;
 /** TeamSpeak refuses a longer virtualserver_name (1541, measured on 6.0.0-beta14). */
 const SERVER_NAME_MAX = 64;
+/** Inactive Channels / Inactive Clients delete (or, in dry run, list) at most this many per run. */
+export const INACTIVE_CLEANUP_MAX_PER_RUN = 50;
+const CLIENTDBLIST_PAGE = 200; // TeamSpeak's own maximum per call (measured)
+// seconds_empty at (about) the server's uptime means "empty since the server started", not a real leave.
+const RESTART_SLACK_SECONDS = 60;
+const DAY_SECONDS = 86400;
 /** How late a Delay that a restart left waiting may still go on; later than this it is interrupted. */
 const MAX_RESUME_LATE_MS = MAX_DELAY_MS;
 const MAX_LOOP_ITERATIONS_DEFAULT = 50;
@@ -619,6 +625,8 @@ export class FlowRunner {
         case 'supportEnqueue': await this.executeSupportEnqueue(data as SupportEnqueueActionData, ctx, client); break;
         case 'exclusiveGroups': await this.executeExclusiveGroups(data as ExclusiveGroupsActionData, ctx, client); break;
         case 'serverName': await this.executeServerName(data as ServerNameActionData, ctx, client); break;
+        case 'inactiveChannels': await this.executeInactiveChannels(data as InactiveChannelsActionData, ctx, client, node.id); break;
+        case 'inactiveClients': await this.executeInactiveClients(data as InactiveClientsActionData, ctx, client); break;
         case 'animatedChannel':
           // Animation lifecycle managed by BotEngine (not per-execution)
           await this.log(ctx, node, 'info', 'Animation managed by engine');
@@ -1508,6 +1516,114 @@ export class FlowRunner {
     if (current === name) return void (await this.log(ctx, null, 'info', `Set Server Name: already "${name}"`));
     await client.executePost(ctx.sid, 'serveredit', { virtualserver_name: name });
     await this.log(ctx, null, 'info', `Set Server Name: "${current ?? ''}" -> "${name}"`);
+  }
+
+  private async executeInactiveChannels(data: InactiveChannelsActionData, ctx: ExecutionContext, client: FlowQueryClient, nodeId: string): Promise<void> {
+    const ids = async (v?: string) => new Set((v ? await ctx.resolveTemplate(v) : '').split(',').map((s) => s.trim()).filter(Boolean));
+    const parents = await ids(data.parentChannelIds);
+    const protectedIds = await ids(data.protectedChannelIds);
+    if (!parents.size) throw new Error('Inactive Channels: no parent channel set');
+    if (!(data.inactiveDays >= 1)) throw new Error('Inactive Channels: at least 1 day is needed');
+
+    const uptime = Number((await client.execute(ctx.sid, 'serverinfo'))?.[0]?.virtualserver_uptime) || 0;
+    const channels = await client.execute(ctx.sid, 'channellist', { '-flags': '', '-secondsempty': '' });
+    if (!Array.isArray(channels)) return;
+    const now = Math.floor(Date.now() / 1000);
+
+    // Last use per channel (unix seconds), kept between runs: seconds_empty restarts at server start.
+    const key = `inactiveChannels_${nodeId}`;
+    let stored: Record<string, number> = {};
+    try { stored = JSON.parse((await ctx.getVariable(key)) || '{}') ?? {}; } catch { /* start over */ }
+    const next: Record<string, number> = {};
+    const parentsOfOthers = new Set(channels.map((c: any) => String(c.pid)));
+    const due: Array<{ cid: string; name: string; days: number }> = [];
+    for (const ch of channels) {
+      const cid = String(ch.cid);
+      if (!parents.has(String(ch.pid))) continue;
+      const empty = Number(ch.seconds_empty);
+      if (!Number.isFinite(empty)) continue; // no answer to judge by
+      const candidate = now - Math.max(0, empty);
+      // In use now (-1), or a real leave since the server started: that is the truth. Otherwise the
+      // counter only says "since the server started", so an older stored last use wins.
+      const lastUsed = empty < 0 ? now : empty < uptime - RESTART_SLACK_SECONDS ? candidate : Math.min(stored[cid] ?? candidate, candidate);
+      next[cid] = lastUsed;
+      if (protectedIds.has(cid)) continue;
+      if (parentsOfOthers.has(cid)) continue; // deleting it would take its sub-channels along
+      const permanent = String(ch.channel_flag_permanent) === '1';
+      if (permanent ? !data.includePermanent : String(ch.channel_flag_semi_permanent) !== '1') continue; // temporary ones go by themselves
+      const days = (now - lastUsed) / DAY_SECONDS;
+      if (days >= data.inactiveDays) due.push({ cid, name: String(ch.channel_name ?? ''), days: Math.floor(days) });
+    }
+    await ctx.setVariable(key, JSON.stringify(next));
+
+    let deleted = 0;
+    for (const ch of due.slice(0, INACTIVE_CLEANUP_MAX_PER_RUN)) {
+      const what = `channel ${ch.cid} "${ch.name}", unused for ${ch.days} days`;
+      if (data.dryRun) { await this.log(ctx, null, 'info', `Inactive Channels (dry run): would delete ${what}`); continue; }
+      try {
+        // force 0: TeamSpeak refuses if someone joined since the list was read.
+        await client.executePost(ctx.sid, 'channeldelete', { cid: ch.cid, force: 0 });
+        deleted++;
+        await this.log(ctx, null, 'info', `Inactive Channels: ${ctx.trace ? 'would delete (test run)' : 'deleted'} ${what}`);
+      } catch (err: any) {
+        if (err instanceof FlowTestReadLimit) throw err;
+        await this.log(ctx, null, 'warn', `Inactive Channels: could not delete ${what}: ${err.message}`);
+      }
+    }
+    if (due.length > INACTIVE_CLEANUP_MAX_PER_RUN) await this.log(ctx, null, 'warn', `Inactive Channels: ${due.length} channels are due, only ${INACTIVE_CLEANUP_MAX_PER_RUN} per run; the rest follows on the next run`);
+    if (!due.length) await this.log(ctx, null, 'info', 'Inactive Channels: no channel is due');
+    ctx.setTemp('inactiveChannelsFound', due.length);
+    ctx.setTemp('inactiveChannelsDeleted', deleted);
+  }
+
+  private async executeInactiveClients(data: InactiveClientsActionData, ctx: ExecutionContext, client: FlowQueryClient): Promise<void> {
+    if (!(data.inactiveDays >= 1)) throw new Error('Inactive Clients: at least 1 day is needed');
+    const exempt = (data.exemptGroupIds ? await ctx.resolveTemplate(data.exemptGroupIds) : '').split(',').map((s) => s.trim()).filter(Boolean);
+    // Members of exempt groups are never touched; a failing lookup ends the run rather than guessing.
+    const keep = new Set<string>();
+    for (const sgid of exempt) {
+      const rows = await client.executePost(ctx.sid, 'servergroupclientlist', { sgid });
+      for (const r of Array.isArray(rows) ? rows : []) keep.add(String(r.cldbid));
+    }
+    const online = await client.execute(ctx.sid, 'clientlist');
+    for (const cl of Array.isArray(online) ? online : []) keep.add(String(cl.client_database_id));
+
+    const cutoff = Math.floor(Date.now() / 1000) - data.inactiveDays * DAY_SECONDS;
+    const due: Array<{ cldbid: string; name: string; last: number }> = [];
+    for (let start = 0; due.length <= INACTIVE_CLEANUP_MAX_PER_RUN; start += CLIENTDBLIST_PAGE) {
+      let rows: any;
+      try {
+        rows = await client.execute(ctx.sid, 'clientdblist', { start, duration: CLIENTDBLIST_PAGE });
+      } catch (err: any) {
+        // Past the last entry (WebQuery already answers 1281 with no rows; this is for other clients).
+        if (start > 0 && (err.code === 1281 || /empty result/i.test(err.message))) break;
+        throw err;
+      }
+      if (!Array.isArray(rows) || !rows.length) break;
+      for (const r of rows) {
+        const id = String(r.cldbid), last = Number(r.client_lastconnected) || 0;
+        if (!last || last >= cutoff || keep.has(id) || r.client_unique_identifier === 'serveradmin') continue;
+        due.push({ cldbid: id, name: String(r.client_nickname ?? ''), last });
+      }
+      if (rows.length < CLIENTDBLIST_PAGE) break;
+    }
+
+    let deleted = 0;
+    for (const c of due.slice(0, INACTIVE_CLEANUP_MAX_PER_RUN)) {
+      const what = `client ${c.cldbid} "${c.name}", last connected ${new Date(c.last * 1000).toISOString().slice(0, 10)}`;
+      if (data.dryRun) { await this.log(ctx, null, 'info', `Inactive Clients (dry run): would delete ${what}`); continue; }
+      try {
+        await client.executePost(ctx.sid, 'clientdbdelete', { cldbid: c.cldbid });
+        deleted++;
+        await this.log(ctx, null, 'info', `Inactive Clients: ${ctx.trace ? 'would delete (test run)' : 'deleted'} ${what}`);
+      } catch (err: any) {
+        if (err instanceof FlowTestReadLimit) throw err;
+        await this.log(ctx, null, 'warn', `Inactive Clients: could not delete ${what}: ${err.message}`);
+      }
+    }
+    if (due.length > INACTIVE_CLEANUP_MAX_PER_RUN) await this.log(ctx, null, 'warn', `Inactive Clients: more than ${INACTIVE_CLEANUP_MAX_PER_RUN} clients are due, only ${INACTIVE_CLEANUP_MAX_PER_RUN} per run; the rest follows on the next run`);
+    if (!due.length) await this.log(ctx, null, 'info', 'Inactive Clients: no client is due');
+    ctx.setTemp('inactiveClientsDeleted', deleted);
   }
 
   // Backs a persistent, JSON-array-shaped BotVariable (e.g. an "ignore list" clients

@@ -1,4 +1,4 @@
-import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles, CircleDot, LogIn, BellRing, ShieldAlert, Pin, UserCheck, Server, MicOff, Layers } from 'lucide-react';
+import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles, CircleDot, LogIn, BellRing, ShieldAlert, Pin, UserCheck, Server, MicOff, Layers, FolderX, UserMinus } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 export interface TemplateConfigField {
@@ -1158,6 +1158,69 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
         edges.push(makeEdge(eid(), nJoin, nTwo), makeEdge(eid(), nTwo, nOne, 'true', 'in'));
       }
       return { nodes, edges };
+    },
+  },
+  {
+    id: 'inactive-channels',
+    name: t('data.botTemplates.items.inactiveChannels.name'),
+    description: t('data.botTemplates.items.inactiveChannels.description'),
+    category: 'moderation',
+    icon: FolderX,
+    configFields: [
+      { key: 'parentChannelIds', label: t('data.botTemplates.items.inactiveChannels.fields.parentChannelIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '19,20' }), required: true },
+      { key: 'inactiveDays', label: t('data.botTemplates.items.inactiveChannels.fields.inactiveDays.label'), type: 'number', defaultValue: '30', required: true },
+      { key: 'protectedChannelIds', label: t('data.botTemplates.items.inactiveChannels.fields.protectedChannelIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '21,22' }) },
+      { key: 'includePermanent', label: t('data.botTemplates.items.inactiveChannels.fields.includePermanent.label'), type: 'select', defaultValue: 'no', options: [
+        { label: t('data.botTemplates.items.inactiveChannels.fields.includePermanent.options.0'), value: 'no' },
+        { label: t('data.botTemplates.items.inactiveChannels.fields.includePermanent.options.1'), value: 'yes' },
+      ] },
+      { key: 'mode', label: t('data.botTemplates.cleanupMode.label'), type: 'select', defaultValue: 'dryRun', options: [
+        { label: t('data.botTemplates.cleanupMode.options.0'), value: 'dryRun' },
+        { label: t('data.botTemplates.cleanupMode.options.1'), value: 'delete' },
+      ] },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const n1 = nid(), n2 = nid();
+      // Hourly: the stored last use per channel then misses at most an hour around a server restart.
+      return {
+        nodes: [
+          makeNode(n1, 'trigger_cron', 'Every Hour', { cron: '0 * * * *' }, 60, 80),
+          makeNode(n2, 'action_inactiveChannels', 'Clean Inactive Channels', {
+            parentChannelIds: idList(cfg.parentChannelIds).join(','), inactiveDays: cfg.inactiveDays || '30',
+            protectedChannelIds: idList(cfg.protectedChannelIds).join(','), includePermanent: cfg.includePermanent === 'yes', dryRun: cfg.mode !== 'delete',
+          }, 300, 80),
+        ],
+        edges: [makeEdge(eid(), n1, n2)],
+      };
+    },
+  },
+  {
+    id: 'inactive-clients',
+    name: t('data.botTemplates.items.inactiveClients.name'),
+    description: t('data.botTemplates.items.inactiveClients.description'),
+    category: 'moderation',
+    icon: UserMinus,
+    configFields: [
+      { key: 'inactiveDays', label: t('data.botTemplates.items.inactiveClients.fields.inactiveDays.label'), type: 'number', defaultValue: '180', required: true },
+      { key: 'exemptGroupIds', label: t('data.botTemplates.items.inactiveClients.fields.exemptGroupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '6,7' }), required: true },
+      { key: 'mode', label: t('data.botTemplates.cleanupMode.label'), type: 'select', defaultValue: 'dryRun', options: [
+        { label: t('data.botTemplates.cleanupMode.options.0'), value: 'dryRun' },
+        { label: t('data.botTemplates.cleanupMode.options.1'), value: 'delete' },
+      ] },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const n1 = nid(), n2 = nid();
+      return {
+        nodes: [
+          makeNode(n1, 'trigger_cron', 'Daily 04:00', { cron: '0 4 * * *' }, 60, 80),
+          makeNode(n2, 'action_inactiveClients', 'Clean Inactive Clients', {
+            inactiveDays: cfg.inactiveDays || '180', exemptGroupIds: idList(cfg.exemptGroupIds).join(','), dryRun: cfg.mode !== 'delete',
+          }, 300, 80),
+        ],
+        edges: [makeEdge(eid(), n1, n2)],
+      };
     },
   },
   {

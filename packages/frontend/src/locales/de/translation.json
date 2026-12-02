@@ -377,6 +377,9 @@
       "approvedBy": "Freigegeben von {{user}} am {{date}}",
       "approved": "Freigegeben",
       "approvalRequired": "Dieser importierte Flow braucht die Freigabe eines Admins: Ein Admin muss ihn einschalten.",
+      "confirmDeletesTitle": "Einen löschenden Flow einschalten?",
+      "confirmDeletesDescription": "Dieser Flow hat einen Knoten „Inaktive Channels“ oder „Inaktive Clients“ ohne Probelauf: Er löscht Channels oder Datenbankeinträge von Clients wirklich, bis zu 50 pro Lauf. Gelöschtes lässt sich nur aus einer Sicherung zurückholen.",
+      "confirmDeletesConfirm": "Einschalten",
       "editFlow": "Flow bearbeiten",
       "newBotFlow": "Neuer Bot-Flow",
       "namePlaceholder": "Meine Automatisierung",
@@ -3879,7 +3882,9 @@
         "action_listMembership": "Liste hinzufügen/entfernen",
         "trigger_recording": "Aufnahme gestartet/beendet",
         "action_exclusiveGroups": "Exklusive Gruppen",
-        "action_serverName": "Servername setzen"
+        "action_serverName": "Servername setzen",
+        "action_inactiveChannels": "Inaktive Channels",
+        "action_inactiveClients": "Inaktive Clients"
       },
       "categories": {
         "triggers": "Trigger",
@@ -3916,6 +3921,7 @@
       "dontShowAgain": "Dies beim Öffnen eines Flows nicht mehr anzeigen",
       "gotIt": "Verstanden",
       "flowSaved": "Flow gespeichert",
+      "confirmDeletesSave": "Trotzdem speichern",
       "approvalRevoked": "Flow gespeichert. Dieser importierte Flow tut jetzt etwas anderes, daher wurde seine Freigabe zurückgenommen und er wurde ausgeschaltet; ein Admin muss ihn wieder einschalten.",
       "templateConfig": "Vorlage konfigurieren",
       "needsSshHint": "Braucht einen SSH-Login an der Serververbindung",
@@ -4176,6 +4182,24 @@
           "groupIdsLabel": "Servergruppen-IDs, höchste Priorität zuerst",
           "groupIdsHint": "Wer in mehreren davon ist, behält die zuerst genannte und verliert die anderen - auch Offline-Mitglieder. Höchstens 100 Entfernungen pro Lauf; jede steht im Protokoll.",
           "onlyTriggeringClientLabel": "Nur den Client des Ereignisses (z. B. beim Verbinden)"
+        },
+        "actionInactiveChannels": {
+          "parentChannelIdsLabel": "Oberchannels (IDs, mit Komma getrennt)",
+          "parentChannelIdsHint": "Nur ihre direkten Unterchannels werden geprüft. Ein Unterchannel, der selbst Channels enthält, wird nie gelöscht.",
+          "inactiveDaysLabel": "Unbenutzt seit mindestens (Tage)",
+          "protectedChannelIdsLabel": "Nie löschen (Channel-IDs)",
+          "includePermanentLabel": "Auch permanente Channels",
+          "hint": "Sonst nur semi-permanente Channels. Die letzte Nutzung pro Channel wird im Speicher des Flows gehalten, weil TeamSpeak die leere Zeit nur seit dem Serverstart zählt. Höchstens 50 pro Lauf."
+        },
+        "actionInactiveClients": {
+          "inactiveDaysLabel": "Nicht verbunden seit mindestens (Tage)",
+          "exemptGroupIdsLabel": "Mitglieder dieser Gruppen nie löschen (Servergruppen-IDs)",
+          "hint": "Löscht den Eintrag des Clients in der Datenbank von TeamSpeak (Gruppen, Rechte und Avatar gehen mit). Verbundene Clients und serveradmin werden nie angefasst. Höchstens 50 pro Lauf."
+        },
+        "inactiveCleanup": {
+          "dryRunLabel": "Probelauf (nur auflisten)",
+          "dryRunOnHint": "Schreibt ins Ausführungsprotokoll, was gelöscht würde; gelöscht wird nichts.",
+          "dryRunOffHint": "Löscht wirklich. Beim Einschalten eines solchen Flows oder beim Speichern, während er läuft, wird noch einmal nachgefragt."
         },
         "actionServerName": {
           "nameLabel": "Servername",
@@ -5682,6 +5706,13 @@
   "data": {
     "botTemplates": {
       "examplePlaceholder": "z. B. {{value}}",
+      "cleanupMode": {
+        "label": "Modus",
+        "options": [
+          "Probelauf: nur im Ausführungsprotokoll auflisten",
+          "Löschen"
+        ]
+      },
       "categories": {
         "infoChannels": {
           "label": "Info-Channels",
@@ -6354,6 +6385,40 @@
             },
             "idleThresholdSeconds": {
               "label": "Mindestens so lange stumm (Sekunden)"
+            }
+          }
+        },
+        "inactiveChannels": {
+          "name": "Inaktive Channels aufräumen",
+          "description": "Löscht Unterchannels der gewählten Oberchannels, die seit einer Anzahl Tage niemand benutzt hat. Startet als Probelauf, der sie nur im Ausführungsprotokoll auflistet.",
+          "fields": {
+            "parentChannelIds": {
+              "label": "Oberchannels (IDs, mit Komma getrennt)"
+            },
+            "inactiveDays": {
+              "label": "Unbenutzt seit mindestens (Tage)"
+            },
+            "protectedChannelIds": {
+              "label": "Nie löschen (Channel-IDs)"
+            },
+            "includePermanent": {
+              "label": "Auch permanente Channels",
+              "options": [
+                "Nein, nur semi-permanente",
+                "Ja"
+              ]
+            }
+          }
+        },
+        "inactiveClients": {
+          "name": "Inaktive Clients aufräumen",
+          "description": "Löscht Datenbankeinträge von Clients, die sich seit einer Anzahl Tage nicht verbunden haben, nie Mitglieder der genannten Gruppen. Startet als Probelauf, der sie nur im Ausführungsprotokoll auflistet.",
+          "fields": {
+            "inactiveDays": {
+              "label": "Nicht verbunden seit mindestens (Tage)"
+            },
+            "exemptGroupIds": {
+              "label": "Mitglieder dieser Gruppen nie löschen (Servergruppen-IDs, z. B. Admin- und Team-Gruppen)"
             }
           }
         },

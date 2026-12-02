@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { flowToTemplate, isReadOnlyCommand, parseFlowTemplate, templateToFlowData, type FlowTestReport } from '@ts6/common';
 import { EXCLUSIVE_GROUPS_MAX_PER_RUN, FlowRunner } from './flow-runner.js';
 import { normalizeFlowData } from './normalize-flow.js';
+import { reallyDeletingNodes } from '../routes/bots.routes.js';
 
 // The built-in templates live in the frontend; their flows are run here through the engine's
 // test mode with sample events, so a template that builds a wrong flow fails here.
@@ -149,6 +150,8 @@ test('the new templates survive export to a template file and import again (ever
     'exclusive-groups': { groupIds: '20,21,22', schedule: '*/5 * * * *', checkOnJoin: 'yes' },
     'staff-online': { groupIds: '6,9', channelId: '42', skipAway: 'yes', excludeChannelIds: '12', countInName: 'yes', nameTemplate: 'Staff: {{temp.staffOnline}}', title: 'T', emptyText: 'E' },
     'dynamic-server-name': { nameTemplate: 'S {{temp.onlineCount}}', schedule: '*/5 * * * *', timezone: 'UTC' },
+    'inactive-channels': { parentChannelIds: '40,41', inactiveDays: '30', protectedChannelIds: '55', includePermanent: 'yes', mode: 'delete' },
+    'inactive-clients': { inactiveDays: '180', exemptGroupIds: '6,7', mode: 'dryRun' },
   };
   for (const [id, cfg] of Object.entries(full)) {
     const raw = template(id).flowDataFactory(cfg);
@@ -252,6 +255,98 @@ test('Dynamic Server Name: only the name, only when it differs, cut to 64 charac
   assert.equal([...written].length, 64);
   assert.ok(written.endsWith('🎉🎉'), 'an emoji is not cut in half');
   assert.deepEqual((await named('Old', '   ')).writes, [], 'empty name: nothing changed');
+});
+
+// --- Stage 3: Inactive Channel Cleaner, Inactive Client Cleaner ---
+
+const DAY = 86400;
+const logged = (report: FlowTestReport, text: string) => report.steps.some((s) => s.logs.some((l) => l.message.includes(text)));
+
+test('Inactive Channels: only due sub-channels of the parents; dry run by default; permanent only on request; protected, nested, temporary and busy ones stay', async () => {
+  const ch = (cid: string, pid: string, emptyDays: number, flags: 'semi' | 'perm' | 'temp' = 'semi') => ({
+    cid, pid, channel_name: `C${cid}`, seconds_empty: emptyDays < 0 ? '-1' : String(emptyDays * DAY),
+    channel_flag_permanent: flags === 'perm' ? '1' : '0', channel_flag_semi_permanent: flags === 'semi' ? '1' : '0',
+  });
+  const channels = [
+    ch('50', '40', 40), ch('51', '40', 10), ch('52', '40', 40, 'perm'), ch('53', '40', 40, 'temp'), ch('54', '40', -1),
+    ch('55', '40', 40), ch('56', '40', 40), ch('57', '56', 40), ch('58', '41', 40),
+  ];
+  const asks = { channellist: channels, serverinfo: [{ virtualserver_uptime: String(100 * DAY) }] };
+  const cfg = { parentChannelIds: '40', inactiveDays: '30', protectedChannelIds: '55' };
+  const deletes = (w: any[]) => w.filter((x) => x.command === 'channeldelete').map((x) => x.params.cid).sort();
+
+  const dry = await run('inactive-channels', cfg, 'Every Hour', {}, asks);
+  assert.deepEqual(dry.writes, [], 'dry run: nothing deleted');
+  assert.ok(logged(dry.report, 'would delete channel 50 "C50", unused for 40 days'));
+  const real = await run('inactive-channels', { ...cfg, mode: 'delete' }, 'Every Hour', {}, asks);
+  assert.deepEqual(deletes(real.writes), ['50']);
+  assert.deepEqual(real.writes.find((w) => w.command === 'channeldelete')?.params, { cid: '50', force: 0 }, 'refused by TeamSpeak if someone joined meanwhile');
+  assert.deepEqual(deletes((await run('inactive-channels', { ...cfg, mode: 'delete', includePermanent: 'yes' }, 'Every Hour', {}, asks)).writes), ['50', '52']);
+  // Positive control: run for real, the dry run sends no write and the delete mode does.
+  assert.deepEqual((await runReal('inactive-channels', cfg, 'Every Hour', {}, asks)).filter((c) => !isReadOnlyCommand(c.command)), []);
+  assert.deepEqual(deletes(await runReal('inactive-channels', { ...cfg, mode: 'delete' }, 'Every Hour', {}, asks)), ['50']);
+
+  // After a server restart every empty channel shows "empty since the start": the stored older last use wins.
+  const now = Math.floor(Date.now() / 1000);
+  const restart = { channellist: [ch('60', '40', 2), ch('61', '40', 1), ch('62', '40', 1)], serverinfo: [{ virtualserver_uptime: String(2 * DAY) }] };
+  const stored = { inactiveChannels_tpl_2: JSON.stringify({ 60: now - 45 * DAY, 61: now - 45 * DAY }) };
+  const after = await run('inactive-channels', { ...cfg, mode: 'delete' }, 'Every Hour', {}, restart, stored);
+  // 61 was stored old too, but was really used one day ago (a leave after the start): that counts.
+  assert.deepEqual(deletes(after.writes), ['60']);
+  const kept = JSON.parse(after.report.variables.find((v) => v.name === 'inactiveChannels_tpl_2')!.after);
+  assert.equal(kept[60], now - 45 * DAY);
+  assert.ok(Math.abs(kept[62] - (now - DAY)) < 5);
+  assert.deepEqual((await run('inactive-channels', { ...cfg, mode: 'delete' }, 'Every Hour', {}, restart)).writes, [], 'nothing stored yet: "since the start" is all it knows');
+
+  const many = Array.from({ length: 60 }, (_, i) => ch(String(100 + i), '40', 40));
+  const capped = await run('inactive-channels', { ...cfg, mode: 'delete' }, 'Every Hour', {}, { ...asks, channellist: many });
+  assert.equal(capped.writes.length, 50);
+  assert.ok(logged(capped.report, '60 channels are due, only 50 per run'));
+});
+
+test('Inactive Clients: old offline entries only, never exempt groups, online clients or serveradmin; dry run by default; 50 per run; pages through clientdblist', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const row = (cldbid: string, daysAgo: number, uid = `u${cldbid}`) => ({ cldbid, client_nickname: `N${cldbid}`, client_unique_identifier: uid, client_lastconnected: daysAgo < 0 ? '0' : String(now - daysAgo * DAY) });
+  const db = [row('1', 400, 'serveradmin'), row('2', 400), row('3', 400), row('4', 20), row('5', 400), row('6', -1)];
+  const pages = (rows: any[]) => (p: any) => {
+    if (p.start > 0 && p.start >= rows.length) throw new Error('database empty result set');
+    return rows.slice(p.start, p.start + p.duration);
+  };
+  const asks = { clientdblist: pages(db), servergroupclientlist: (p: any) => (p.sgid === '6' ? [{ cldbid: '2' }] : []), clientlist: [{ clid: '9', client_database_id: '3' }] };
+  const cfg = { inactiveDays: '180', exemptGroupIds: '6' };
+  const deletes = (w: any[]) => w.filter((x) => x.command === 'clientdbdelete').map((x) => x.params.cldbid);
+
+  const dry = await run('inactive-clients', cfg, 'Daily 04:00', {}, asks);
+  assert.deepEqual(dry.writes, []);
+  assert.ok(logged(dry.report, 'would delete client 5 "N5"'));
+  assert.deepEqual(deletes((await run('inactive-clients', { ...cfg, mode: 'delete' }, 'Daily 04:00', {}, asks)).writes), ['5']);
+  assert.deepEqual(deletes(await runReal('inactive-clients', { ...cfg, mode: 'delete' }, 'Daily 04:00', {}, asks)), ['5'], 'real run deletes');
+  assert.deepEqual((await runReal('inactive-clients', cfg, 'Daily 04:00', {}, asks)).filter((c) => !isReadOnlyCommand(c.command)), [], 'real dry run deletes nothing');
+
+  // 200 recent entries on the first page, an old one on the second: the second page is read.
+  const paged = [...Array.from({ length: 200 }, (_, i) => row(String(1000 + i), 1)), row('7', 400)];
+  const second = await run('inactive-clients', { ...cfg, mode: 'delete' }, 'Daily 04:00', {}, { ...asks, clientdblist: pages(paged) });
+  assert.deepEqual(deletes(second.writes), ['7']);
+  // Exactly 200 rows: the next page answers "empty result set", which ends the list instead of failing.
+  const exact = await run('inactive-clients', { ...cfg, mode: 'delete' }, 'Daily 04:00', {}, { ...asks, clientdblist: pages(paged.slice(0, 200)) });
+  assert.deepEqual(exact.writes, []);
+
+  const old = Array.from({ length: 300 }, (_, i) => row(String(2000 + i), 400));
+  const capped = await run('inactive-clients', { ...cfg, mode: 'delete' }, 'Daily 04:00', {}, { ...asks, clientdblist: pages(old) });
+  assert.equal(capped.writes.length, 50);
+  assert.equal(capped.sent.filter((c) => c.command === 'clientdblist').length, 1, 'stops reading once more than 50 are found');
+  assert.ok(logged(capped.report, 'only 50 per run'));
+});
+
+test('a flow that really deletes is recognised (editor and engine format); dry run, the default, is not', () => {
+  const editor = (cfg: Record<string, string>) => template('inactive-clients').flowDataFactory({ inactiveDays: '180', exemptGroupIds: '6', ...cfg });
+  assert.deepEqual(reallyDeletingNodes(editor({})), []);
+  assert.deepEqual(reallyDeletingNodes(editor({ mode: 'delete' })), ['tpl_2']);
+  assert.deepEqual(reallyDeletingNodes(normalizeFlowData(editor({ mode: 'delete' }))), ['tpl_2']);
+  assert.deepEqual(reallyDeletingNodes(normalizeFlowData(editor({}))), []);
+  // A node without the setting (dragged from the palette) is a dry run too.
+  assert.equal((normalizeFlowData({ nodes: [{ id: 'a', type: 'action_inactiveChannels', config: {} }], edges: [] }).nodes[0].data as any).dryRun, true);
+  assert.deepEqual(reallyDeletingNodes({ nodes: [{ id: 'a', type: 'action_inactiveChannels', config: { dryRun: 'false' } }] }), ['a']);
 });
 
 test('Webhook -> Server Message reaches the server chat, also as a flow saved with the old targetMode "3"', async () => {
