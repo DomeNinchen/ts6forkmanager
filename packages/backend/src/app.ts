@@ -19,6 +19,7 @@ import { serverGroupRoutes } from './routes/server-groups.routes.js';
 import { temporaryGroupRoutes } from './routes/temporary-groups.routes.js';
 import { supportQueueRoutes } from './routes/support-queue.routes.js';
 import { raidProtectionRoutes } from './routes/raid-protection.routes.js';
+import { rankSystemRoutes } from './routes/rank-system.routes.js';
 import { portalErrors, portalRoutes } from './routes/portal.routes.js';
 import { portalAdminRoutes } from './routes/portal-admin.routes.js';
 import { channelGroupRoutes } from './routes/channel-groups.routes.js';
@@ -237,6 +238,13 @@ export function createApp(): Express {
     { method: 'GET', path: '/incidents', permission: 'clients.kick' },
     { method: 'GET', path: '/incidents/:id', permission: 'clients.kick' },
     { method: 'POST', path: '/stop', permission: 'clients.kick' },
+  ]);
+  // Rank system (roadmap #38/#39): it gives server groups, so its own escalating permission.
+  serverScoped('vs/:sid/ranks', rankSystemRoutes, [
+    { method: 'GET', path: '/', permission: 'ranks.manage' },
+    { method: 'PUT', path: '/', permission: 'ranks.manage' },
+    { method: 'GET', path: '/flow-import', permission: 'ranks.manage' },
+    { method: 'POST', path: '/flow-import', permission: 'ranks.manage' },
   ]);
   serverScoped('vs/:sid/channel-groups', channelGroupRoutes, [
     { method: 'GET', path: '/', permission: 'groups.members' },

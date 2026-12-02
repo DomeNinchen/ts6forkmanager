@@ -151,7 +151,8 @@
       "advancedSettings": "Advanced Settings",
       "musicRequestHistory": "Music Request History",
       "botFlows": "Bot Flows",
-      "musicBots": "Music Bots"
+      "musicBots": "Music Bots",
+      "rankSystem": "Rank System"
     }
   },
   "layout": {},
@@ -1558,7 +1559,8 @@
       "cleanupNothing": "The manager had no settings stored for this server.",
       "cleanupWidgets": "These embed widgets still point to the deleted server and show an error until you edit or delete them: {{names}}",
       "cleanupHistory": "History (change log, statistics, connection journal, raid incidents, support cases) stays until its retention ends.",
-      "cleanupFailed": "The server is deleted, but cleaning up the manager's data for it failed: {{reason}}"
+      "cleanupFailed": "The server is deleted, but cleaning up the manager's data for it failed: {{reason}}",
+      "cleanupRanks": "Rank system switched off (the counted times stay)"
     },
     "snapshotCompare": {
       "title": "Snapshot comparison",
@@ -2469,7 +2471,8 @@
             "messages_manage": "Offline messages",
             "vserver_edit": "Virtual server settings, server message",
             "music_manage": "Music bots",
-            "bots_manage": "Bot flows"
+            "bots_manage": "Bot flows",
+            "ranks_manage": "Rank system"
           }
         },
         "editUserTitle": "Edit User"
@@ -4893,6 +4896,99 @@
         "openByDefaultHint": "Leave everything unchecked to allow everyone (this command's default). Otherwise only the checked groups (and any admin bypass group above) may use it.",
         "restrictedHint": "This command is unusable by anyone until at least one group is checked here - leaving it unchecked is the same as not enabling it yet. Only the checked groups (and any admin bypass group above) may use it."
       }
+    },
+    "ranks": {
+      "on": "On",
+      "off": "Off",
+      "loadError": "The rank system could not be loaded",
+      "retry": "Try again",
+      "statusTitle": "How it counts",
+      "intro": "The manager reads the client list of this virtual server at a fixed interval and adds the time to every client who is active at that moment. Whoever reaches a tier gets its server group.",
+      "onlyWhileRunning": "Only time while the manager is running counts: while it is stopped or cannot reach the server, nobody collects time.",
+      "lastTick": "last read {{time}}",
+      "lastError": "The client list could not be read ({{time}}): {{note}}. Nothing is counted until it works again.",
+      "groupError": "TeamSpeak refused the group {{group}}: {{note}}. It is not tried again until the settings are saved.",
+      "oldFlows": {
+        "title": "Old rank flows",
+        "intro": "These bot flows count online time with the Rank Check node. Their times can be taken over once; the flows are switched off in the same step, because next to the rank system they would hand out the groups it takes away.",
+        "running": "running",
+        "stopped": "off",
+        "nothingToTake": "counts the age of the identity, nothing to take over",
+        "button": "Take over times and switch flows off...",
+        "clients_one": "{{count}} client with a time",
+        "clients_other": "{{count}} clients with a time"
+      },
+      "import": {
+        "title": "Take over the times of the old rank flows",
+        "description": "Per client the highest time of all these flows is taken. A client keeps the rank system's time if that is higher, so running this twice adds nothing.",
+        "loading": "Reading the flows...",
+        "summary": "{{changes}} of {{total}} clients get a higher time.",
+        "notes": "The old times are connected time: they include idle, muted and away time, and a client connected twice at once was counted twice. They count as active time from now on.",
+        "client": "Client (database ID)",
+        "old": "Flows",
+        "current": "Rank system now",
+        "several": "(in several flows)",
+        "more": "and {{count}} more",
+        "confirm": "Take over",
+        "done": "Times taken over: {{count}} clients, {{flows}} flows switched off",
+        "flowsOff_one": "{{count}} running flow is switched off.",
+        "flowsOff_other": "{{count}} running flows are switched off."
+      },
+      "settingsTitle": "Settings",
+      "enabled": "Rank system switched on",
+      "tiers": {
+        "title": "Tiers",
+        "hint": "From this many hours of (weighted) active time on, a client gets the group. The default group and protected groups cannot be tier groups.",
+        "hours": "Hours",
+        "group": "Server group",
+        "add": "Add tier"
+      },
+      "removeLowerTiers": "Take away the groups of lower tiers",
+      "removeLowerTiersHint": "One tier group at a time. A higher tier group given by hand and running temporary memberships are never taken away.",
+      "active": {
+        "title": "What counts as active",
+        "hint": "Query clients never count.",
+        "idle": "Not counted after a while without activity",
+        "idleHint": "TeamSpeak resets the idle time when a client speaks, writes in a chat or changes its status. Someone who only listens becomes idle too.",
+        "idleMinutes": "Idle limit (minutes)",
+        "muted": "Muted clients (microphone or speakers) do not count",
+        "away": "Clients marked away do not count",
+        "interval": "Read every (seconds)"
+      },
+      "multipliers": {
+        "title": "Multipliers",
+        "hint": "Members of these groups collect time faster (2 = twice as fast) or slower (0.5). The highest factor among a client's groups counts; without one it is 1. Tier groups cannot have a factor.",
+        "factor": "Factor",
+        "add": "Add multiplier"
+      },
+      "exclude": {
+        "title": "Excluded groups",
+        "hint": "Members of these groups never collect time and never get a tier group (for example bots or admins)."
+      },
+      "decay": {
+        "title": "Losing a rank",
+        "switch": "Drop one tier after a long inactivity",
+        "hint": "After this many days without active time the time goes down to the start of the tier below, and the group changes with it. Every further period of the same length drops one more tier.",
+        "days": "Days without active time"
+      },
+      "remove": "Remove",
+      "pickGroup": "Choose a group",
+      "unknownGroup": "Unknown group #{{id}}",
+      "invalid": "Not saved yet: pick a group in every row and check the numbers (hours 0 or more and different per tier, factor 0.1-10, read every 30-3600 seconds; a tier group cannot be excluded or have a factor).",
+      "save": "Save",
+      "cancel": "Discard changes",
+      "saved": "Rank system saved",
+      "errors": {
+        "oldFlowsActive": "An old rank flow is still running on this virtual server. Take its times over (which switches it off) or switch it off before switching the rank system on.",
+        "badTierGroup": "A tier group cannot be used: {{reason}}"
+      },
+      "blockReasons": {
+        "missing": "it is not a regular server group (any more)",
+        "default": "it is the default group",
+        "protected": "it is a protected group"
+      },
+      "members_one": "{{count}} client with counted time",
+      "members_other": "{{count}} clients with counted time"
     }
   },
   "components": {
@@ -5844,7 +5940,7 @@
         },
         "autoRank": {
           "name": "Auto-Rank",
-          "description": "Automatically assigns server groups based on cumulative online time.",
+          "description": "Assigns server groups by online time, counted inside this flow. The Rank System page counts only active time (not idle, muted or away), weights it by server group and can take over this flow's times.",
           "fields": {
             "ranks": {
               "label": "Ranks (JSON)"
