@@ -1,4 +1,4 @@
-import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles, CircleDot } from 'lucide-react';
+import { Clock, Users, Shield, Globe, Zap, MessageSquare, Moon, Timer, Megaphone, Award, FolderPlus, Eye, Webhook, Sparkles, CircleDot, LogIn, BellRing, ShieldAlert, Pin } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 export interface TemplateConfigField {
@@ -37,6 +37,15 @@ const eid = () => `tpl_e${++_eid}`;
 
 function resetIds() { _id = 0; _eid = 0; }
 
+/** Comma list from a config field, trimmed; quotes and backslashes dropped so a value can sit inside a condition's '...'. */
+function idList(value: string | undefined): string[] {
+  return String(value || '').split(',').map((s) => s.trim().replace(/['\\]/g, '')).filter(Boolean);
+}
+/** Condition text: the groups list (comma-separated server group IDs) has at least one of `ids`. */
+function anyGroup(groupsExpr: string, ids: string[]): string {
+  return ids.map((g) => `hasGroup(${groupsExpr},'${g}')`).join(' or ');
+}
+
 // Helper to build a simple linear flow
 function makeNode(id: string, type: string, label: string, config: Record<string, any>, x: number, y: number) {
   return { id, type, label, config, x, y };
@@ -44,6 +53,9 @@ function makeNode(id: string, type: string, label: string, config: Record<string
 function makeEdge(id: string, source: string, target: string, sourcePort = 'out', targetPort = 'in') {
   return { id, source, sourcePort, target, targetPort };
 }
+
+/** Scheduled Announcements: lines beyond this are dropped (one condition + one message node each). */
+const SCHEDULED_ANNOUNCEMENTS_MAX = 10;
 
 const DEFAULT_WELCOME_MESSAGE = 'Welcome {{event.client_nickname}}!\nOnline: {{temp.onlineCount}} | Team online: {{temp.teamOnline}}\nThis is your {{temp.dbInfo.0.client_totalconnections}}. visit.';
 
@@ -790,6 +802,168 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
       };
     },
   },
+  {
+    id: 'auto-move-on-connect',
+    name: t('data.botTemplates.items.autoMoveOnConnect.name'),
+    description: t('data.botTemplates.items.autoMoveOnConnect.description'),
+    category: 'automation',
+    icon: LogIn,
+    configFields: [
+      { key: 'groupIds1', label: t('data.botTemplates.items.autoMoveOnConnect.fields.groupIds.label', { n: 1 }), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '9,10' }), required: true },
+      { key: 'channelId1', label: t('data.botTemplates.items.autoMoveOnConnect.fields.channelId.label', { n: 1 }), type: 'number', placeholder: '20', required: true, indent: 1 },
+      { key: 'groupIds2', label: t('data.botTemplates.items.autoMoveOnConnect.fields.groupIds.label', { n: 2 }), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '11' }) },
+      { key: 'channelId2', label: t('data.botTemplates.items.autoMoveOnConnect.fields.channelId.label', { n: 2 }), type: 'number', placeholder: '21', indent: 1 },
+      { key: 'groupIds3', label: t('data.botTemplates.items.autoMoveOnConnect.fields.groupIds.label', { n: 3 }), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '12' }) },
+      { key: 'channelId3', label: t('data.botTemplates.items.autoMoveOnConnect.fields.channelId.label', { n: 3 }), type: 'number', placeholder: '22', indent: 1 },
+      { key: 'onlyFromChannelId', label: t('data.botTemplates.items.autoMoveOnConnect.fields.onlyFromChannelId.label'), type: 'number', placeholder: t('data.botTemplates.items.autoMoveOnConnect.fields.onlyFromChannelId.placeholder') },
+      { key: 'message', label: t('data.botTemplates.items.autoMoveOnConnect.fields.message.label'), type: 'text', placeholder: 'You have been moved to your channel.' },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      // A rule counts only with both halves; the first matching rule wins (false port -> next rule).
+      const rules = [1, 2, 3]
+        .map((i) => ({ groups: idList(cfg[`groupIds${i}`]), channelId: String(cfg[`channelId${i}`] || '').trim() }))
+        .filter((r) => r.groups.length > 0 && r.channelId);
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      const Y = 200;
+      const nTrigger = nid();
+      nodes.push(makeNode(nTrigger, 'trigger_event', 'Client Enter', { eventName: 'notifycliententerview' }, 40, Y));
+      const nHuman = nid();
+      nodes.push(makeNode(nHuman, 'condition', 'Is Human?', { expression: 'event.client_type == 0' }, 280, Y));
+      edges.push(makeEdge(eid(), nTrigger, nHuman));
+      let last = nHuman;
+      let x = 520;
+      const onlyFrom = String(cfg.onlyFromChannelId || '').trim();
+      if (onlyFrom) {
+        const n = nid();
+        nodes.push(makeNode(n, 'condition', 'Arrived in Channel?', { expression: `event.ctid == ${onlyFrom}` }, x, Y));
+        edges.push(makeEdge(eid(), last, n, 'true', 'in'));
+        last = n;
+        x += 240;
+      }
+      // Staircase: rule i's condition sits one column right of and one row below rule i-1's;
+      // its true branch (the move) goes one row up, its false branch on to the next rule.
+      let port = 'true';
+      rules.forEach((r, i) => {
+        const cx = x + i * 240, cy = Y + i * 120;
+        const nCond = nid();
+        nodes.push(makeNode(nCond, 'condition', `Rule ${i + 1}: In Group?`, { expression: anyGroup('event.client_servergroups', r.groups) }, cx, cy));
+        edges.push(makeEdge(eid(), last, nCond, port, 'in'));
+        const nMove = nid();
+        nodes.push(makeNode(nMove, 'action_move', `Move to Channel ${r.channelId}`, { channelId: r.channelId }, cx + 240, cy - 120));
+        edges.push(makeEdge(eid(), nCond, nMove, 'true', 'in'));
+        if (cfg.message) {
+          const nMsg = nid();
+          nodes.push(makeNode(nMsg, 'action_message', 'Tell Client', { targetMode: 'client', message: cfg.message }, cx + 480, cy - 120));
+          edges.push(makeEdge(eid(), nMove, nMsg));
+        }
+        last = nCond;
+        port = 'false';
+      });
+      return { nodes, edges };
+    },
+  },
+  {
+    id: 'group-notify',
+    name: t('data.botTemplates.items.groupNotify.name'),
+    description: t('data.botTemplates.items.groupNotify.description'),
+    category: 'automation',
+    icon: BellRing,
+    variablesHint: t('data.botTemplates.items.groupNotify.variablesHint', { returnObjects: true }) as string[],
+    configFields: [
+      { key: 'watchGroupIds', label: t('data.botTemplates.items.groupNotify.fields.watchGroupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '9,10' }), required: true },
+      { key: 'notifyGroupIds', label: t('data.botTemplates.items.groupNotify.fields.notifyGroupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '6' }), required: true },
+      { key: 'message', label: t('data.botTemplates.items.groupNotify.fields.message.label'), type: 'text', defaultValue: '{{event.client_nickname}} is now online.' },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const watch = idList(cfg.watchGroupIds);
+      const notify = idList(cfg.notifyGroupIds);
+      const message = cfg.message || '{{event.client_nickname}} is now online.';
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      const nTrigger = nid(), nHuman = nid(), nWatched = nid(), nLog = nid();
+      nodes.push(makeNode(nTrigger, 'trigger_event', 'Client Enter', { eventName: 'notifycliententerview' }, 60, 80));
+      nodes.push(makeNode(nHuman, 'condition', 'Is Human?', { expression: 'event.client_type == 0' }, 300, 80));
+      nodes.push(makeNode(nWatched, 'condition', 'In Watched Group?', { expression: watch.length ? anyGroup('event.client_servergroups', watch) : '0' }, 540, 80));
+      nodes.push(makeNode(nLog, 'log', 'Log Connect', { level: 'info', message: `Group notify: ${message}` }, 780, 80));
+      edges.push(makeEdge(eid(), nTrigger, nHuman), makeEdge(eid(), nHuman, nWatched, 'true', 'in'), makeEdge(eid(), nWatched, nLog, 'true', 'in'));
+      // Pokes last and in their own row: a poke that fails (TeamSpeak refuses the default group) ends the run.
+      let prev = nWatched;
+      let port: string | undefined = 'true';
+      notify.forEach((g, i) => {
+        const n = nid();
+        nodes.push(makeNode(n, 'action_pokeGroup', `Poke Group ${g}`, { groupId: g, message }, 780 + i * 240, 220));
+        edges.push(makeEdge(eid(), prev, n, port, 'in'));
+        prev = n;
+        port = undefined;
+      });
+      return { nodes, edges };
+    },
+  },
+  {
+    id: 'scheduled-announcements',
+    name: t('data.botTemplates.items.scheduledAnnouncements.name'),
+    description: t('data.botTemplates.items.scheduledAnnouncements.description'),
+    category: 'automation',
+    icon: Megaphone,
+    configFields: [
+      { key: 'messages', label: t('data.botTemplates.items.scheduledAnnouncements.fields.messages.label'), type: 'textarea', placeholder: 'Visit our website: example.com\nPlease read the rules in the info channel.', required: true },
+      { key: 'schedule', label: t('data.botTemplates.items.scheduledAnnouncements.fields.schedule.label'), type: 'select', defaultValue: '0 * * * *', options: [
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.schedule.options.0'), value: '*/15 * * * *' },
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.schedule.options.1'), value: '*/30 * * * *' },
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.schedule.options.2'), value: '0 * * * *' },
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.schedule.options.3'), value: '0 */2 * * *' },
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.schedule.options.4'), value: '0 */6 * * *' },
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.schedule.options.5'), value: '0 20 * * *' },
+      ] },
+      { key: 'timezone', label: t('data.botTemplates.items.clockChannel.fields.timezone.label'), type: 'select', defaultValue: 'Europe/Berlin', options: TIMEZONE_OPTIONS },
+      { key: 'mode', label: t('data.botTemplates.items.scheduledAnnouncements.fields.mode.label'), type: 'select', defaultValue: 'rotate', options: [
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.mode.options.0'), value: 'rotate' },
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.mode.options.1'), value: 'all' },
+      ] },
+      { key: 'target', label: t('data.botTemplates.items.scheduledAnnouncements.fields.target.label'), type: 'select', defaultValue: 'server', options: [
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.target.options.0'), value: 'server' },
+        { label: t('data.botTemplates.items.scheduledAnnouncements.fields.target.options.1'), value: 'channel' },
+      ] },
+      { key: 'channelId', label: t('data.botTemplates.items.scheduledAnnouncements.fields.channelId.label'), type: 'number', placeholder: '42', required: true, indent: 1, conditions: [{ field: 'target', value: 'channel' }] },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const lines = String(cfg.messages || '').split('\n').map((l) => l.trim()).filter(Boolean).slice(0, SCHEDULED_ANNOUNCEMENTS_MAX);
+      if (lines.length === 0) lines.push('Welcome to our server!');
+      const toChannel = cfg.target === 'channel';
+      const msgConfig = (message: string) => toChannel
+        ? { targetMode: 'channel', target: String(cfg.channelId || ''), message }
+        : { targetMode: 'server', message };
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      const nTrigger = nid();
+      nodes.push(makeNode(nTrigger, 'trigger_cron', 'Announcement Timer', { cron: cfg.schedule || '0 * * * *', timezone: cfg.timezone || 'Europe/Berlin' }, 60, 80));
+      const rotate = cfg.mode !== 'all' && lines.length > 1;
+      if (!rotate) {
+        // All messages in order: the runner follows a node's edges one after another.
+        lines.forEach((line, i) => {
+          const n = nid();
+          nodes.push(makeNode(n, 'action_message', `Announcement ${i + 1}`, msgConfig(line), 300, 80 + i * 120));
+          edges.push(makeEdge(eid(), nTrigger, n));
+        });
+        return { nodes, edges };
+      }
+      // Rotation: a counter goes up by one per run; message i is sent when counter % count == i % count.
+      const nCount = nid();
+      nodes.push(makeNode(nCount, 'variable', 'Next Announcement', { operation: 'increment', name: 'announcementIndex', value: '1' }, 300, 80));
+      edges.push(makeEdge(eid(), nTrigger, nCount));
+      lines.forEach((line, i) => {
+        const nCond = nid(), nMsg = nid();
+        nodes.push(makeNode(nCond, 'condition', `Turn ${i + 1}?`, { expression: `var.announcementIndex % ${lines.length} == ${(i + 1) % lines.length}` }, 540, 80 + i * 120));
+        nodes.push(makeNode(nMsg, 'action_message', `Announcement ${i + 1}`, msgConfig(line), 780, 80 + i * 120));
+        edges.push(makeEdge(eid(), nCount, nCond), makeEdge(eid(), nCond, nMsg, 'true', 'in'));
+      });
+      return { nodes, edges };
+    },
+  },
 
   // ===== MODERATION =====
   {
@@ -963,6 +1137,121 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
       return { nodes, edges };
     },
   },
+  {
+    id: 'sticky-channel',
+    name: t('data.botTemplates.items.stickyChannel.name'),
+    description: t('data.botTemplates.items.stickyChannel.description'),
+    category: 'moderation',
+    icon: Pin,
+    configFields: [
+      { key: 'groupIds', label: t('data.botTemplates.items.stickyChannel.fields.groupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '15' }), required: true },
+      { key: 'channelId', label: t('data.botTemplates.items.stickyChannel.fields.channelId.label'), type: 'number', placeholder: '30', required: true },
+      { key: 'message', label: t('data.botTemplates.items.stickyChannel.fields.message.label'), type: 'text', defaultValue: 'You have to stay in this channel.' },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const groups = idList(cfg.groupIds);
+      const cid = String(cfg.channelId || '').trim().replace(/\D/g, '') || '0';
+      const inGroup = (expr: string) => (groups.length ? anyGroup(expr, groups) : '0');
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      const addMessage = (after: string, x: number, y: number) => {
+        if (!cfg.message) return;
+        const n = nid();
+        nodes.push(makeNode(n, 'action_message', 'Tell Client', { targetMode: 'client', message: cfg.message }, x, y));
+        edges.push(makeEdge(eid(), after, n));
+      };
+      // Row 1, someone left the channel: the move event carries no groups, clientinfo has them.
+      // The flow's own move back lands in the channel, so the first condition stops there (no loop).
+      const nMoved = nid(), nLeft = nid(), nInfo = nid(), nSticky = nid(), nBack = nid();
+      nodes.push(makeNode(nMoved, 'trigger_event', 'Client Moved', { eventName: 'notifyclientmoved' }, 60, 80));
+      nodes.push(makeNode(nLeft, 'condition', 'Outside the Channel?', { expression: `event.ctid != ${cid}` }, 300, 80));
+      nodes.push(makeNode(nInfo, 'action_webquery', 'Get Client Groups', { command: 'clientinfo', params: { clid: '{{event.clid}}' }, storeAs: 'stickyClient' }, 540, 80));
+      nodes.push(makeNode(nSticky, 'condition', 'In Sticky Group?', { expression: inGroup('temp.stickyClient[0].client_servergroups') }, 780, 80));
+      nodes.push(makeNode(nBack, 'action_move', 'Move Back', { channelId: cid }, 1020, 80));
+      edges.push(makeEdge(eid(), nMoved, nLeft), makeEdge(eid(), nLeft, nInfo, 'true', 'in'), makeEdge(eid(), nInfo, nSticky), makeEdge(eid(), nSticky, nBack, 'true', 'in'));
+      addMessage(nBack, 1260, 80);
+      // Row 2, someone connects outside the channel: the join event has the groups already.
+      const nEnter = nid(), nEnterCheck = nid(), nEnterMove = nid();
+      nodes.push(makeNode(nEnter, 'trigger_event', 'Client Enter', { eventName: 'notifycliententerview' }, 60, 260));
+      nodes.push(makeNode(nEnterCheck, 'condition', 'Sticky, Joined Elsewhere?', { expression: `event.client_type == 0 and event.ctid != ${cid} and (${inGroup('event.client_servergroups')})` }, 300, 260));
+      nodes.push(makeNode(nEnterMove, 'action_move', 'Move In', { channelId: cid }, 540, 260));
+      edges.push(makeEdge(eid(), nEnter, nEnterCheck), makeEdge(eid(), nEnterCheck, nEnterMove, 'true', 'in'));
+      addMessage(nEnterMove, 780, 260);
+      return { nodes, edges };
+    },
+  },
+  {
+    id: 'bad-channel-name',
+    name: t('data.botTemplates.items.badChannelName.name'),
+    description: t('data.botTemplates.items.badChannelName.description'),
+    category: 'moderation',
+    icon: ShieldAlert,
+    variablesHint: t('data.botTemplates.items.badChannelName.variablesHint', { returnObjects: true }) as string[],
+    configFields: [
+      { key: 'badWords', label: t('data.botTemplates.items.badChannelName.fields.badWords.label'), type: 'text', placeholder: 'admin,support,nazi', required: true },
+      { key: 'action', label: t('data.botTemplates.items.badChannelName.fields.action.label'), type: 'select', defaultValue: 'report', options: [
+        { label: t('data.botTemplates.items.badChannelName.fields.action.options.0'), value: 'report' },
+        { label: t('data.botTemplates.items.badChannelName.fields.action.options.1'), value: 'rename' },
+        { label: t('data.botTemplates.items.badChannelName.fields.action.options.2'), value: 'delete' },
+      ] },
+      { key: 'renameTo', label: t('data.botTemplates.items.badChannelName.fields.renameTo.label'), type: 'text', defaultValue: 'Channel {{event.cid}}', required: true, indent: 1, conditions: [{ field: 'action', value: 'rename' }] },
+      { key: 'warnMessage', label: t('data.botTemplates.items.badChannelName.fields.warnMessage.label'), type: 'text', defaultValue: 'This channel name is not allowed on this server.' },
+      { key: 'notifyGroupIds', label: t('data.botTemplates.items.badChannelName.fields.notifyGroupIds.label'), type: 'text', placeholder: t('data.botTemplates.examplePlaceholder', { value: '6' }) },
+      { key: 'notifyMessage', label: t('data.botTemplates.items.badChannelName.fields.notifyMessage.label'), type: 'text', defaultValue: 'Forbidden channel name "{{event.channel_name}}" (channel {{event.cid}}) by {{event.invokername}}.', indent: 1 },
+    ],
+    flowDataFactory: (cfg) => {
+      resetIds();
+      const words = String(cfg.badWords || '').split(',').map((w) => w.trim().toLowerCase().replace(/['\\]/g, '')).filter(Boolean);
+      // An edit event carries channel_name only when the name changed - "event.channel_name and" skips the others.
+      const expr = words.length
+        ? `event.channel_name and (${words.map((w) => `contains(lower(event.channel_name),'${w}')`).join(' or ')})`
+        : '0';
+      const nodes: any[] = [];
+      const edges: any[] = [];
+      const nCreated = nid(), nEdited = nid(), nBad = nid(), nLog = nid();
+      nodes.push(makeNode(nCreated, 'trigger_event', 'Channel Created', { eventName: 'notifychannelcreated' }, 60, 80));
+      nodes.push(makeNode(nEdited, 'trigger_event', 'Channel Edited', { eventName: 'notifychanneledited' }, 60, 240));
+      nodes.push(makeNode(nBad, 'condition', 'Forbidden Name?', { expression: expr }, 300, 160));
+      edges.push(makeEdge(eid(), nCreated, nBad), makeEdge(eid(), nEdited, nBad));
+      // Edge order = run order, and a failing step ends the run: the log first, then the action,
+      // then the pokes (TeamSpeak refuses a poke to the default group), the warning last - a
+      // channel named by a query login cannot get a private message ("invalid client type").
+      let y = 40;
+      const row = () => { const cur = y; y += 120; return cur; };
+      nodes.push(makeNode(nLog, 'log', 'Log Name', { level: 'warn', message: `Forbidden channel name "{{event.channel_name}}" (cid {{event.cid}}) by {{event.invokername}} ({{event.invokeruid}}), action: ${cfg.action || 'report'}` }, 540, row()));
+      edges.push(makeEdge(eid(), nBad, nLog, 'true', 'in'));
+      if (cfg.action === 'rename' || cfg.action === 'delete') {
+        const n = nid();
+        nodes.push(cfg.action === 'rename'
+          ? makeNode(n, 'action_channelEdit', 'Rename Channel', { channelId: '{{event.cid}}', channel_name: cfg.renameTo || 'Channel {{event.cid}}' }, 540, row())
+          : makeNode(n, 'action_channelDelete', 'Delete Channel', { channelId: '{{event.cid}}', force: true }, 540, row()));
+        edges.push(makeEdge(eid(), nBad, n, 'true', 'in'));
+      }
+      const notify = idList(cfg.notifyGroupIds);
+      if (notify.length) {
+        const pokeY = row();
+        let prev = nBad;
+        let port: string | undefined = 'true';
+        notify.forEach((g, i) => {
+          const n = nid();
+          nodes.push(makeNode(n, 'action_pokeGroup', `Poke Group ${g}`, { groupId: g, message: cfg.notifyMessage || 'Forbidden channel name "{{event.channel_name}}" (channel {{event.cid}}).' }, 540 + i * 240, pokeY));
+          edges.push(makeEdge(eid(), prev, n, port, 'in'));
+          prev = n;
+          port = undefined;
+        });
+      }
+      if (cfg.warnMessage) {
+        const n = nid(), nNoWarn = nid();
+        const warnY = row();
+        nodes.push(makeNode(n, 'action_message', 'Warn Creator', { targetMode: 'client', target: '{{event.invokerid}}', message: cfg.warnMessage }, 540, warnY));
+        // Error branch: the run still ends "completed" when the name came from a query login (e.g. this manager).
+        nodes.push(makeNode(nNoWarn, 'log', 'Warning Not Delivered', { level: 'info', message: 'Warning not delivered to {{event.invokername}} (a query login cannot get private messages)' }, 780, warnY + 120));
+        edges.push(makeEdge(eid(), nBad, n, 'true', 'in'), makeEdge(eid(), n, nNoWarn, 'error', 'in'));
+      }
+      return { nodes, edges };
+    },
+  },
 
   // ===== INTEGRATION =====
   {
@@ -981,7 +1270,7 @@ export function getBotTemplates(t: TFunction): BotTemplate[] { return [
       return {
         nodes: [
           makeNode(n1, 'trigger_webhook', 'Incoming Webhook', { path: cfg.path || 'server-notify', method: 'POST', secret: cfg.secret || '' }, 60, 80),
-          makeNode(n2, 'action_message', 'Broadcast Message', { targetMode: '3', message: '[Webhook] {{event.webhook_body}}' }, 340, 80),
+          makeNode(n2, 'action_message', 'Broadcast Message', { targetMode: 'server', message: '[Webhook] {{event.webhook_body}}' }, 340, 80),
         ],
         edges: [makeEdge(eid(), n1, n2)],
       };

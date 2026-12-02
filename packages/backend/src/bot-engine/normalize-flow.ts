@@ -30,7 +30,9 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   loop:            { arrayVariable, itemVariable, maxIterations } → { nodeType:'loop', arrayVariable, itemVariable, maxIterations }
  */
 export function normalizeFlowData(raw: any): FlowDefinition {
-  const targetModeMap: Record<string, number> = { client: 1, channel: 2, server: 3 };
+  // The numbers too: the "Webhook -> Server Message" template wrote targetMode '3' before frontend 3.165.0,
+  // which used to fall back to 1 (a private message without a target, "parameter not found").
+  const targetModeMap: Record<string, number> = { client: 1, channel: 2, server: 3, 1: 1, 2: 2, 3: 3 };
 
   const nodes: FlowNode[] = (raw.nodes || []).map((n: any) => {
     const nodeType: string = n.type || '';

@@ -6034,6 +6034,131 @@
               "label": "Dürfen aufnehmen: Channels (IDs, mit Komma getrennt)"
             }
           }
+        },
+        "autoMoveOnConnect": {
+          "name": "Beim Verbinden verschieben",
+          "description": "Verschiebt Clients beim Verbinden je nach Servergruppe in einen Channel. Bis zu drei Regeln, die erste passende gewinnt.",
+          "fields": {
+            "groupIds": {
+              "label": "Regel {{n}}: Servergruppen (IDs, mit Komma getrennt)"
+            },
+            "channelId": {
+              "label": "Regel {{n}}: in diesen Channel verschieben (ID)"
+            },
+            "onlyFromChannelId": {
+              "label": "Nur, wenn sie in diesem Channel ankommen (ID)",
+              "placeholder": "leer = immer, z. B. der Standard-Channel"
+            },
+            "message": {
+              "label": "Nachricht an den verschobenen Client (leer = keine)"
+            }
+          }
+        },
+        "groupNotify": {
+          "name": "Gruppen-Benachrichtigung",
+          "description": "Stupst dein Team an, wenn ein Mitglied bestimmter Servergruppen sich verbindet, z. B. VIPs oder neue Bewerber. Schreibt jede Verbindung ins Ausführungsprotokoll.",
+          "variablesHint": [
+            "{{event.client_nickname}} — wer sich verbunden hat",
+            "{{event.client_servergroups}} — seine Servergruppen",
+            "{{event.client_unique_identifier}} — seine eindeutige ID"
+          ],
+          "fields": {
+            "watchGroupIds": {
+              "label": "Diese Servergruppen beobachten (IDs, mit Komma getrennt)"
+            },
+            "notifyGroupIds": {
+              "label": "Diese Servergruppen anstupsen (IDs, mit Komma getrennt)"
+            },
+            "message": {
+              "label": "Text zum Anstupsen (max. 100 Zeichen)"
+            }
+          }
+        },
+        "scheduledAnnouncements": {
+          "name": "Zeitgesteuerte Ansagen",
+          "description": "Schickt Nachrichten nach Zeitplan in den Server-Chat oder einen Channel, entweder abwechselnd nacheinander oder alle auf einmal.",
+          "fields": {
+            "messages": {
+              "label": "Nachrichten (eine pro Zeile, max. 10)"
+            },
+            "schedule": {
+              "label": "Wann",
+              "options": [
+                "Alle 15 Minuten",
+                "Alle 30 Minuten",
+                "Jede Stunde",
+                "Alle 2 Stunden",
+                "Alle 6 Stunden",
+                "Täglich um 20:00"
+              ]
+            },
+            "mode": {
+              "label": "Pro Lauf",
+              "options": [
+                "Nächste Nachricht (abwechselnd)",
+                "Alle Nachrichten"
+              ]
+            },
+            "target": {
+              "label": "Senden an",
+              "options": [
+                "Server-Chat",
+                "Chat eines Channels"
+              ]
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            }
+          }
+        },
+        "stickyChannel": {
+          "name": "Channel-Bindung",
+          "description": "Hält Mitglieder bestimmter Servergruppen in einem Channel: Wer ihn verlässt oder sich woanders verbindet, wird zurückverschoben.",
+          "fields": {
+            "groupIds": {
+              "label": "Diese Servergruppen dort halten (IDs, mit Komma getrennt)"
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            },
+            "message": {
+              "label": "Nachricht nach dem Zurückverschieben (leer = keine)"
+            }
+          }
+        },
+        "badChannelName": {
+          "name": "Unzulässige Channelnamen",
+          "description": "Prüft Channelnamen, wenn ein Channel angelegt oder umbenannt wird. Meldet verbotene Wörter ins Protokoll und an dein Team; umbenennen oder löschen ist optional.",
+          "variablesHint": [
+            "{{event.channel_name}} — der neue Channelname",
+            "{{event.cid}} — die Channel-ID",
+            "{{event.invokername}} — wer ihn angelegt oder umbenannt hat"
+          ],
+          "fields": {
+            "badWords": {
+              "label": "Verbotene Wörter (mit Komma getrennt, irgendwo im Namen)"
+            },
+            "action": {
+              "label": "Dann",
+              "options": [
+                "Nur melden",
+                "Channel umbenennen",
+                "Channel löschen (Clients darin kommen in den Standard-Channel)"
+              ]
+            },
+            "renameTo": {
+              "label": "Neuer Name (max. 40 Zeichen, muss eindeutig sein)"
+            },
+            "warnMessage": {
+              "label": "Nachricht an den, der ihn benannt hat (leer = keine)"
+            },
+            "notifyGroupIds": {
+              "label": "Diese Servergruppen anstupsen (IDs, mit Komma getrennt)"
+            },
+            "notifyMessage": {
+              "label": "Nachricht an das Team"
+            }
+          }
         }
       }
     }
