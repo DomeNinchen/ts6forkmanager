@@ -6130,6 +6130,131 @@
               "label": "Allowed to record: channels (IDs, comma-separated)"
             }
           }
+        },
+        "autoMoveOnConnect": {
+          "name": "Auto Move on Connect",
+          "description": "Moves clients into a channel when they connect, depending on their server group. Up to three rules, the first matching rule wins.",
+          "fields": {
+            "groupIds": {
+              "label": "Rule {{n}}: server groups (IDs, comma-separated)"
+            },
+            "channelId": {
+              "label": "Rule {{n}}: move into channel (ID)"
+            },
+            "onlyFromChannelId": {
+              "label": "Only when they arrive in this channel (ID)",
+              "placeholder": "empty = always, e.g. the default channel"
+            },
+            "message": {
+              "label": "Message to the moved client (empty = none)"
+            }
+          }
+        },
+        "groupNotify": {
+          "name": "Group Notify",
+          "description": "Pokes your team when a member of certain server groups connects, e.g. VIPs or new applicants. Writes every connect to the execution log.",
+          "variablesHint": [
+            "{{event.client_nickname}} — who connected",
+            "{{event.client_servergroups}} — their server groups",
+            "{{event.client_unique_identifier}} — their unique ID"
+          ],
+          "fields": {
+            "watchGroupIds": {
+              "label": "Watch these server groups (IDs, comma-separated)"
+            },
+            "notifyGroupIds": {
+              "label": "Poke these server groups (IDs, comma-separated)"
+            },
+            "message": {
+              "label": "Poke text (max. 100 characters)"
+            }
+          }
+        },
+        "scheduledAnnouncements": {
+          "name": "Scheduled Announcements",
+          "description": "Sends messages to the server chat or a channel on a schedule, either one after another in rotation or all at once.",
+          "fields": {
+            "messages": {
+              "label": "Messages (one per line, max. 10)"
+            },
+            "schedule": {
+              "label": "When",
+              "options": [
+                "Every 15 minutes",
+                "Every 30 minutes",
+                "Every hour",
+                "Every 2 hours",
+                "Every 6 hours",
+                "Daily at 20:00"
+              ]
+            },
+            "mode": {
+              "label": "Per run",
+              "options": [
+                "Next message (rotation)",
+                "All messages"
+              ]
+            },
+            "target": {
+              "label": "Send to",
+              "options": [
+                "Server chat",
+                "A channel's chat"
+              ]
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            }
+          }
+        },
+        "stickyChannel": {
+          "name": "Sticky Channel",
+          "description": "Keeps members of certain server groups in one channel: whoever leaves it or connects elsewhere is moved back.",
+          "fields": {
+            "groupIds": {
+              "label": "Server groups to keep there (IDs, comma-separated)"
+            },
+            "channelId": {
+              "label": "Channel (ID)"
+            },
+            "message": {
+              "label": "Message after moving back (empty = none)"
+            }
+          }
+        },
+        "badChannelName": {
+          "name": "Bad Channel Name",
+          "description": "Checks channel names when a channel is created or renamed. Reports forbidden words to the log and your team; renaming or deleting the channel is optional.",
+          "variablesHint": [
+            "{{event.channel_name}} — the new channel name",
+            "{{event.cid}} — the channel ID",
+            "{{event.invokername}} — who created or renamed it"
+          ],
+          "fields": {
+            "badWords": {
+              "label": "Forbidden words (comma-separated, any part of the name)"
+            },
+            "action": {
+              "label": "Then",
+              "options": [
+                "Only report",
+                "Rename the channel",
+                "Delete the channel (clients in it go to the default channel)"
+              ]
+            },
+            "renameTo": {
+              "label": "New name (max. 40 characters, must be unique)"
+            },
+            "warnMessage": {
+              "label": "Message to whoever named it (empty = none)"
+            },
+            "notifyGroupIds": {
+              "label": "Poke these server groups (IDs, comma-separated)"
+            },
+            "notifyMessage": {
+              "label": "Message to the team"
+            }
+          }
         }
       }
     }
