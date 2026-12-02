@@ -245,6 +245,9 @@ export function createApp(): Express {
     { method: 'PUT', path: '/', permission: 'ranks.manage' },
     { method: 'GET', path: '/flow-import', permission: 'ranks.manage' },
     { method: 'POST', path: '/flow-import', permission: 'ranks.manage' },
+    { method: 'GET', path: '/members', permission: 'ranks.manage' },
+    { method: 'GET', path: '/members/:cldbid/history', permission: 'ranks.manage' },
+    { method: 'POST', path: '/members/:cldbid/adjust', permission: 'ranks.manage' },
   ]);
   serverScoped('vs/:sid/channel-groups', channelGroupRoutes, [
     { method: 'GET', path: '/', permission: 'groups.members' },

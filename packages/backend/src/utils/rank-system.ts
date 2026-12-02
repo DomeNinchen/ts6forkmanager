@@ -3,7 +3,7 @@ import { RANK_DEFAULTS, TEMP_GROUP_OPEN_STATES, rankSettingsProblem, rankTierInd
 import type { ConnectionPool } from '../ts-client/connection-pool.js';
 import type { WebQueryClient } from '../ts-client/webquery-client.js';
 import { ConnectionUnavailableError, TSApiError } from '../middleware/error-handler.js';
-import { creditSeconds, decayDue, decayStep, factorFor, mergeSeen, tierChanges } from './rank-logic.js';
+import { correctionChanges, creditSeconds, decayDue, decayStep, factorFor, mergeSeen, tierChanges } from './rank-logic.js';
 
 // The rank system (roadmap #38/#39): per enabled virtual server one client list per tick, active time
 // credited by group factor, tier groups given (and lower ones taken) right away; an hourly pass drops
@@ -195,6 +195,36 @@ export class RankSystemService {
         console.log(`[RankSystem] ${configId}/${sid}: ${c.nickname} (cldbid ${c.cldbid}): lower tier group ${sgid} taken away`);
       }
     }
+  }
+
+  /**
+   * After a manual correction: the client's tier groups as its new time says, online or offline - also
+   * DOWN (an admin decided it; a tick only ever removes lower tiers). Nothing happens while the rank
+   * system is off, for a client in an excluded group, or when the database entry now belongs to another
+   * identity. Returns what was changed.
+   */
+  async syncMember(configId: number, sid: number, cldbid: number): Promise<{ added: number[]; removed: number[] } | null> {
+    const st = this.vs.get(keyOf(configId, sid));
+    if (!st || !st.settings.tiers.length) return null;
+    const m = await this.deps.prisma.rankMember.findUnique({ where: { serverConfigId_sid_cldbid: { serverConfigId: configId, sid, cldbid } } });
+    if (!m || m.excluded) return null;
+    const client = this.deps.pool.getBotClient(configId);
+    let info: any;
+    try {
+      [info] = rows(await client.execute(sid, 'clientdbinfo', { cldbid }));
+    } catch (err) {
+      if (err instanceof TSApiError && err.code === 512) return null; // no longer in TeamSpeak's client database: no groups to change
+      throw err;
+    }
+    if (m.uid && info?.client_unique_identifier !== m.uid) return null;
+    const groups = rows(await client.execute(sid, 'servergroupsbyclientid', { cldbid })).map((g: any) => Number(g.sgid));
+    if (groups.some((g) => st.settings.excludeGroupIds.includes(g))) return null;
+    const keep = (await this.temporaryGroups(configId, sid, [cldbid])).get(cldbid) ?? new Set<number>();
+    const ch = correctionChanges(groups, st.settings.tiers, rankTierIndex(m.seconds, st.settings.tiers), keep, new Set(st.groupErrors.keys()));
+    for (const sgid of ch.add) await this.groupCall(st, client, 'servergroupaddclient', sgid, cldbid);
+    for (const sgid of ch.remove) await this.groupCall(st, client, 'servergroupdelclient', sgid, cldbid);
+    if (ch.add.length || ch.remove.length) console.log(`[RankSystem] ${configId}/${sid}: correction for cldbid ${cldbid}: added [${ch.add}] removed [${ch.remove}]`);
+    return { added: ch.add, removed: ch.remove };
   }
 
   /** Running temporary memberships (R13) per database id: the rank system never takes those away. */
