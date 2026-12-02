@@ -151,7 +151,8 @@
       "advancedSettings": "Erweiterte Einstellungen",
       "musicRequestHistory": "Musikanfragen-Verlauf",
       "botFlows": "Bot-Flows",
-      "musicBots": "Musik-Bots"
+      "musicBots": "Musik-Bots",
+      "rankSystem": "Rangsystem"
     }
   },
   "layout": {},
@@ -1558,7 +1559,8 @@
       "cleanupNothing": "Der Manager hatte für diesen Server keine Einstellungen gespeichert.",
       "cleanupWidgets": "Diese Einbettungs-Widgets zeigen noch auf den gelöschten Server und zeigen einen Fehler, bis du sie bearbeitest oder löschst: {{names}}",
       "cleanupHistory": "Der Verlauf (Änderungsprotokoll, Statistik, Verbindungsjournal, Raid-Vorfälle, Support-Fälle) bleibt, bis seine Aufbewahrungszeit endet.",
-      "cleanupFailed": "Der Server ist gelöscht, aber das Aufräumen der Manager-Daten dazu ist fehlgeschlagen: {{reason}}"
+      "cleanupFailed": "Der Server ist gelöscht, aber das Aufräumen der Manager-Daten dazu ist fehlgeschlagen: {{reason}}",
+      "cleanupRanks": "Rangsystem ausgeschaltet (die gezählten Zeiten bleiben)"
     },
     "snapshotCompare": {
       "title": "Snapshot-Vergleich",
@@ -2469,7 +2471,8 @@
             "messages_manage": "Offline-Nachrichten",
             "vserver_edit": "Einstellungen des virtuellen Servers, Servernachricht",
             "music_manage": "Musik-Bots",
-            "bots_manage": "Bot-Flows"
+            "bots_manage": "Bot-Flows",
+            "ranks_manage": "Rangsystem"
           }
         },
         "editUserTitle": "Benutzer bearbeiten"
@@ -4893,6 +4896,99 @@
         "openByDefaultHint": "Lasse alles unangehakt, um jedem die Nutzung zu erlauben (Standard dieses Befehls). Andernfalls dürfen ihn nur die angehakten Gruppen (und jede Admin-Umgehungsgruppe oben) nutzen.",
         "restrictedHint": "Dieser Befehl ist für niemanden benutzbar, bis hier mindestens eine Gruppe angehakt ist - unangehakt zu lassen entspricht noch keiner Aktivierung. Nur die angehakten Gruppen (und jede Admin-Umgehungsgruppe oben) dürfen ihn nutzen."
       }
+    },
+    "ranks": {
+      "on": "An",
+      "off": "Aus",
+      "loadError": "Das Rangsystem konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "statusTitle": "So wird gezählt",
+      "intro": "Der Manager liest die Clientliste dieses virtuellen Servers in festen Abständen und schreibt jedem Client, der in dem Moment aktiv ist, die Zeit gut. Wer eine Stufe erreicht, bekommt ihre Servergruppe.",
+      "onlyWhileRunning": "Es zählt nur Zeit, in der der Manager läuft: Solange er gestoppt ist oder den Server nicht erreicht, sammelt niemand Zeit.",
+      "lastTick": "zuletzt gelesen {{time}}",
+      "lastError": "Die Clientliste konnte nicht gelesen werden ({{time}}): {{note}}. Bis es wieder klappt, wird nichts gezählt.",
+      "groupError": "TeamSpeak hat die Gruppe {{group}} abgelehnt: {{note}}. Sie wird erst nach dem nächsten Speichern wieder versucht.",
+      "oldFlows": {
+        "title": "Alte Rang-Flows",
+        "intro": "Diese Bot-Flows zählen Onlinezeit mit dem Knoten Rang-Check. Ihre Zeiten lassen sich einmal übernehmen; die Flows werden im selben Schritt ausgeschaltet, weil sie neben dem Rangsystem die Gruppen vergeben würden, die es wieder entfernt.",
+        "running": "läuft",
+        "stopped": "aus",
+        "nothingToTake": "zählt das Alter der Identität, nichts zu übernehmen",
+        "button": "Zeiten übernehmen und Flows ausschalten...",
+        "clients_one": "{{count}} Client mit Zeit",
+        "clients_other": "{{count}} Clients mit Zeit"
+      },
+      "import": {
+        "title": "Zeiten der alten Rang-Flows übernehmen",
+        "description": "Pro Client wird die höchste Zeit aus allen diesen Flows genommen. Ist die Zeit im Rangsystem höher, bleibt sie; zweimal übernehmen zählt also nichts doppelt.",
+        "loading": "Flows werden gelesen...",
+        "summary": "{{changes}} von {{total}} Clients bekommen eine höhere Zeit.",
+        "notes": "Die alten Zeiten sind Verbindungszeit: Sie enthalten untätige, stumme und abwesende Zeit, und ein doppelt verbundener Client wurde doppelt gezählt. Ab jetzt gelten sie als aktive Zeit.",
+        "client": "Client (Datenbank-ID)",
+        "old": "Flows",
+        "current": "Rangsystem jetzt",
+        "several": "(in mehreren Flows)",
+        "more": "und {{count}} weitere",
+        "confirm": "Übernehmen",
+        "done": "Zeiten übernommen: {{count}} Clients, {{flows}} Flows ausgeschaltet",
+        "flowsOff_one": "{{count}} laufender Flow wird ausgeschaltet.",
+        "flowsOff_other": "{{count}} laufende Flows werden ausgeschaltet."
+      },
+      "settingsTitle": "Einstellungen",
+      "enabled": "Rangsystem eingeschaltet",
+      "tiers": {
+        "title": "Rangstufen",
+        "hint": "Ab so vielen Stunden (gewichteter) aktiver Zeit bekommt ein Client die Gruppe. Die Standardgruppe und geschützte Gruppen können keine Ranggruppen sein.",
+        "hours": "Stunden",
+        "group": "Servergruppe",
+        "add": "Stufe hinzufügen"
+      },
+      "removeLowerTiers": "Gruppen niedrigerer Stufen entfernen",
+      "removeLowerTiersHint": "Immer nur eine Ranggruppe. Eine von Hand vergebene höhere Ranggruppe und laufende temporäre Mitgliedschaften werden nie entfernt.",
+      "active": {
+        "title": "Was als aktiv zählt",
+        "hint": "Query-Clients zählen nie.",
+        "idle": "Nach einer Weile ohne Aktivität nicht mehr zählen",
+        "idleHint": "TeamSpeak setzt die Leerlaufzeit zurück, wenn ein Client spricht, im Chat schreibt oder seinen Status ändert. Wer nur zuhört, wird ebenfalls untätig.",
+        "idleMinutes": "Leerlaufgrenze (Minuten)",
+        "muted": "Stummgeschaltete Clients (Mikrofon oder Lautsprecher) zählen nicht",
+        "away": "Als abwesend markierte Clients zählen nicht",
+        "interval": "Lesen alle (Sekunden)"
+      },
+      "multipliers": {
+        "title": "Multiplikatoren",
+        "hint": "Mitglieder dieser Gruppen sammeln Zeit schneller (2 = doppelt so schnell) oder langsamer (0,5). Es zählt der höchste Faktor unter den Gruppen eines Clients, ohne Faktor gilt 1. Ranggruppen können keinen Faktor haben.",
+        "factor": "Faktor",
+        "add": "Multiplikator hinzufügen"
+      },
+      "exclude": {
+        "title": "Ausgenommene Gruppen",
+        "hint": "Mitglieder dieser Gruppen sammeln nie Zeit und bekommen nie eine Ranggruppe (zum Beispiel Bots oder Admins)."
+      },
+      "decay": {
+        "title": "Rangverlust",
+        "switch": "Nach längerer Inaktivität eine Stufe tiefer",
+        "hint": "Nach so vielen Tagen ohne aktive Zeit sinkt die Zeit auf den Anfang der Stufe darunter, und die Gruppe wechselt mit. Jeder weitere gleich lange Zeitraum kostet eine weitere Stufe.",
+        "days": "Tage ohne aktive Zeit"
+      },
+      "remove": "Entfernen",
+      "pickGroup": "Gruppe wählen",
+      "unknownGroup": "Unbekannte Gruppe #{{id}}",
+      "invalid": "Noch nicht speicherbar: In jeder Zeile eine Gruppe wählen und die Zahlen prüfen (Stunden ab 0 und je Stufe verschieden, Faktor 0,1-10, Lesen alle 30-3600 Sekunden; eine Ranggruppe kann weder ausgenommen sein noch einen Faktor haben).",
+      "save": "Speichern",
+      "cancel": "Änderungen verwerfen",
+      "saved": "Rangsystem gespeichert",
+      "errors": {
+        "oldFlowsActive": "Auf diesem virtuellen Server läuft noch ein alter Rang-Flow. Übernimm seine Zeiten (das schaltet ihn aus) oder schalte ihn aus, bevor du das Rangsystem einschaltest.",
+        "badTierGroup": "Eine Ranggruppe ist nicht möglich: {{reason}}"
+      },
+      "blockReasons": {
+        "missing": "sie ist keine normale Servergruppe (mehr)",
+        "default": "sie ist die Standardgruppe",
+        "protected": "sie ist eine geschützte Gruppe"
+      },
+      "members_one": "{{count}} Client mit gezählter Zeit",
+      "members_other": "{{count}} Clients mit gezählter Zeit"
     }
   },
   "components": {
@@ -5844,7 +5940,7 @@
         },
         "autoRank": {
           "name": "Auto-Rang",
-          "description": "Weist automatisch Servergruppen basierend auf kumulierter Online-Zeit zu.",
+          "description": "Vergibt Servergruppen nach Onlinezeit, gezählt in diesem Flow. Die Seite Rangsystem zählt nur aktive Zeit (nicht untätig, stumm oder abwesend), gewichtet sie nach Servergruppe und kann die Zeiten dieses Flows übernehmen.",
           "fields": {
             "ranks": {
               "label": "Ränge (JSON)"
