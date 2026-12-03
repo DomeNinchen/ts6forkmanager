@@ -6543,6 +6543,49 @@
             }
           }
         },
+        "antiFlood": {
+          "name": "Anti-Flood",
+          "description": "Greift bei Clients ein, die in kurzer Zeit zu oft den Channel wechseln oder zu viel in den Server-Chat schreiben: verwarnen, kicken oder sperren. Chat in anderen Channels und private Nachrichten sieht der Manager nicht; sie sind nicht abgedeckt.",
+          "fields": {
+            "watch": {
+              "label": "Beobachten",
+              "options": [
+                "Channel-Hopping und Server-Chat",
+                "Nur Channel-Hopping",
+                "Nur Server-Chat"
+              ]
+            },
+            "hopLimit": {
+              "label": "Erlaubte Channelwechsel"
+            },
+            "hopWindow": {
+              "label": "… innerhalb (Sekunden)"
+            },
+            "chatLimit": {
+              "label": "Erlaubte Server-Chat-Nachrichten"
+            },
+            "chatWindow": {
+              "label": "… innerhalb (Sekunden)"
+            },
+            "action": {
+              "label": "Dann",
+              "options": [
+                "Verwarnen (anstupsen)",
+                "Vom Server kicken",
+                "Eine Weile sperren"
+              ]
+            },
+            "banMinutes": {
+              "label": "Sperren für (Minuten)"
+            },
+            "message": {
+              "label": "Nachricht (Anstups-Text, Kick- oder Bann-Grund; ein Anstupser zeigt höchstens 100 Zeichen)"
+            },
+            "exemptGroupIds": {
+              "label": "Nie eingreifen bei Mitgliedern von (Servergruppen-IDs)"
+            }
+          }
+        },
         "inactiveChannels": {
           "name": "Inaktive Channels aufräumen",
           "description": "Löscht Unterchannels der gewählten Oberchannels, die seit einer Anzahl Tage niemand benutzt hat. Startet als Probelauf, der sie nur im Ausführungsprotokoll auflistet.",

@@ -4,9 +4,11 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.146.0 · frontend 3.172.0 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.146.0 · frontend 3.173.0 · sidecar 2.6.2**
 
 ### New Features
+
+- **Anti-Flood template** — A new bot-flow template acts on clients who switch channels too often or write too much in the server chat within a short time (each with its own limit and time window, for example 5 switches in 20 seconds): it warns them with a poke, kicks them or bans them for a set number of minutes, and writes who it was to the execution log. Only channel switches a client makes themselves count, never moves by someone else; members of the server groups you name and query clients are never acted on. Chat in other channels and private messages cannot be seen by the manager, so they are not covered. Built on the new **Rate Limit** node. *frontend 3.173.0* [#495](https://github.com/DomeNinchen/ts6forkmanager/pull/495)
 
 - **Rate Limit node for bot flows** — A new flow-control node lets at most a set number of runs through within a time window (up to 1000 per window, windows up to a day), counted per key, for example per client with `{{event.invokeruid}}`, or once for everyone. Runs within the limit take the green output, runs beyond it the red one, so a flow can warn or act on someone who triggers it too often. Counts are kept in memory and start afresh when the backend restarts; a test run uses the current counts without adding to them. *backend 2.146.0, frontend 3.172.0* [#494](https://github.com/DomeNinchen/ts6forkmanager/pull/494)
 
