@@ -20,9 +20,9 @@ export interface FlowEdge {
   label?: string;
 }
 
-export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop';
+export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit';
 
-export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData;
+export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData;
 
 // --- Trigger Types ---
 export type TriggerNodeData =
@@ -407,6 +407,20 @@ export interface ConditionNodeData {
   nodeType: 'condition';
   label: string;
   expression: string;
+}
+
+// --- Rate Limit ---
+/**
+ * Lets at most `limit` runs per `windowSeconds` through, counted per `key` (a template, e.g.
+ * {{event.invokeruid}}; empty = one counter for the node). Output 'true' = within the limit,
+ * 'false' = over it. Counted in memory, so a backend restart starts the counts afresh.
+ */
+export interface RateLimitNodeData {
+  nodeType: 'rateLimit';
+  label: string;
+  key: string;
+  limit: number;
+  windowSeconds: number;
 }
 
 // --- Delay ---
