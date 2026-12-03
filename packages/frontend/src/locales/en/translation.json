@@ -6543,6 +6543,49 @@
             }
           }
         },
+        "antiFlood": {
+          "name": "Anti-Flood",
+          "description": "Acts on clients who switch channels too often or write too much in the server chat within a short time: warns, kicks or bans them. Chat in other channels and private messages cannot be seen by the manager and are not covered.",
+          "fields": {
+            "watch": {
+              "label": "Watch",
+              "options": [
+                "Channel hopping and server chat",
+                "Channel hopping only",
+                "Server chat only"
+              ]
+            },
+            "hopLimit": {
+              "label": "Channel switches allowed"
+            },
+            "hopWindow": {
+              "label": "… within (seconds)"
+            },
+            "chatLimit": {
+              "label": "Server chat messages allowed"
+            },
+            "chatWindow": {
+              "label": "… within (seconds)"
+            },
+            "action": {
+              "label": "Then",
+              "options": [
+                "Warn (poke)",
+                "Kick from the server",
+                "Ban for a while"
+              ]
+            },
+            "banMinutes": {
+              "label": "Ban for (minutes)"
+            },
+            "message": {
+              "label": "Message (poke text, kick or ban reason; a poke shows at most 100 characters)"
+            },
+            "exemptGroupIds": {
+              "label": "Never act on members of (server group IDs)"
+            }
+          }
+        },
         "inactiveChannels": {
           "name": "Inactive Channel Cleaner",
           "description": "Deletes sub-channels of the parent channels you choose once nobody has used them for a number of days. Starts as a dry run that only lists them in the execution log.",
