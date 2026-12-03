@@ -3898,6 +3898,7 @@
         "action_supportEnqueue": "In Warteschlange einreihen",
         "action_animatedChannel": "Animierter Channel",
         "condition": "Bedingung",
+        "rateLimit": "Rate-Limit",
         "loop": "Schleife",
         "delay": "Verzögerung",
         "variable": "Variable setzen",
@@ -4170,6 +4171,13 @@
         "condition": {
           "expressionLabel": "Ausdruck",
           "expressionHint": "Wahr → grüner Ausgang, Falsch → roter Ausgang"
+        },
+        "rateLimit": {
+          "keyLabel": "Zählen pro (optional)",
+          "keyHint": "Ein Platzhalter, der unterscheidet, für wen die Grenze gilt, z. B. {{event.invokeruid}} für den Absender einer Chatnachricht oder {{event.clid}}. Leer: eine Zählung für alle.",
+          "limitLabel": "Höchstens",
+          "windowLabel": "Innerhalb (Sekunden)",
+          "hint": "true: innerhalb der Grenze (der Lauf wird gezählt); false: über der Grenze (nicht gezählt). Bis zu 1000 pro Zeitfenster, Zeitfenster bis 86400 Sekunden. Gezählt wird im Speicher: Ein Neustart des Backends fängt neu an. Ein Testlauf nutzt die aktuellen Zählungen, zählt aber nichts dazu."
         },
         "loop": {
           "arrayVariableLabel": "Array-Variable",

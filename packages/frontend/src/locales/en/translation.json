@@ -3898,6 +3898,7 @@
         "action_supportEnqueue": "Queue for Support",
         "action_animatedChannel": "Animated Channel",
         "condition": "Condition",
+        "rateLimit": "Rate Limit",
         "loop": "Loop",
         "delay": "Delay",
         "variable": "Set Variable",
@@ -4170,6 +4171,13 @@
         "condition": {
           "expressionLabel": "Expression",
           "expressionHint": "True → green output, False → red output"
+        },
+        "rateLimit": {
+          "keyLabel": "Count per (optional)",
+          "keyHint": "A placeholder that tells apart whom the limit applies to, e.g. {{event.invokeruid}} for the sender of a chat message or {{event.clid}}. Empty: one count for everyone.",
+          "limitLabel": "At most",
+          "windowLabel": "Within (seconds)",
+          "hint": "true: within the limit (the run is counted); false: over the limit (not counted). Up to 1000 per window, windows up to 86400 seconds. Counted in memory: a backend restart starts the counts afresh. A test run uses the current counts but adds nothing."
         },
         "loop": {
           "arrayVariableLabel": "Array Variable",

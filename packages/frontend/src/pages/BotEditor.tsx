@@ -19,7 +19,7 @@ import {
   Bell, PenLine, FolderPlus, FolderMinus, Users, Globe, Send,
   Moon, Timer, Megaphone, Award, Gift, Shield, Maximize2, AlertTriangle,
   Music, Volume2, LogIn, LogOut, Pause, SkipForward, Navigation, Mic, Sparkles, Repeat, ListChecks,
-  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot,
+  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot, Gauge,
 } from 'lucide-react';
 import { ExecutionsPanel } from '@/components/bots/ExecutionsPanel';
 import { TestPanel, stepProblem } from '@/components/bots/TestPanel';
@@ -142,6 +142,7 @@ function getLogicNodes(t: TFunction): NodeTypeDef[] {
   const l = (type: string) => t(`pages.botEditor.nodeLabels.${type}`);
   return [
     { type: 'condition', label: l('condition'), icon: GitBranch, color: 'bg-purple-500/20 text-purple-400 border-purple-500/30', handles: { inputs: ['in'], outputs: ['true', 'false'] } },
+    { type: 'rateLimit', label: l('rateLimit'), icon: Gauge, color: 'bg-purple-500/20 text-purple-400 border-purple-500/30', handles: { inputs: ['in'], outputs: ['true', 'false'] } },
     { type: 'loop', label: l('loop'), icon: Repeat, color: 'bg-fuchsia-500/20 text-fuchsia-400 border-fuchsia-500/30', handles: { inputs: ['in'], outputs: ['body', 'after'] } },
     { type: 'delay', label: l('delay'), icon: Clock, color: 'bg-zinc-500/20 text-zinc-400 border-zinc-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'variable', label: l('variable'), icon: Variable, color: 'bg-teal-500/20 text-teal-400 border-teal-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
@@ -2347,6 +2348,31 @@ export default function BotEditor() {
                       <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.condition.expressionHint')}</p>
                     </div>
                   )}
+
+                  {selectedNodeData.type === 'rateLimit' && (() => {
+                    const setCfg = (key: string, value: unknown) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, [key]: value } } : n));
+                    const cfg = selectedNodeData.config;
+                    return (
+                      <div className="space-y-2">
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.rateLimit.keyLabel')}</Label>
+                          <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="{{event.invokeruid}}" value={cfg.key || ''} onChange={(e) => setCfg('key', e.target.value)} />
+                          <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.rateLimit.keyHint')}</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.rateLimit.limitLabel')}</Label>
+                            <Input type="number" min={1} max={1000} className="h-7 text-xs mt-1 font-mono-data" placeholder="1" value={cfg.limit ?? ''} onChange={(e) => setCfg('limit', e.target.value)} />
+                          </div>
+                          <div>
+                            <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.rateLimit.windowLabel')}</Label>
+                            <Input type="number" min={1} max={86400} className="h-7 text-xs mt-1 font-mono-data" placeholder="60" value={cfg.windowSeconds ?? ''} onChange={(e) => setCfg('windowSeconds', e.target.value)} />
+                          </div>
+                        </div>
+                        <p className="text-[9px] text-muted-foreground">{t('pages.botEditor.config.rateLimit.hint')}</p>
+                      </div>
+                    );
+                  })()}
 
                   {selectedNodeData.type === 'loop' && (
                     <div className="space-y-2">

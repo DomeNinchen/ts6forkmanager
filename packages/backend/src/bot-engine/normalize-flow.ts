@@ -27,6 +27,7 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   delay:           { delay } → { nodeType:'delay', delayMs: delay }
  *   variable:        { operation, name, value, storeAs } → { nodeType:'variable', operation, variableName: name, value, storeAs } (also accepts legacy varName/varValue keys; storeAs only used when operation is 'get', to name the temp.* slot the read value lands in)
  *   log:             { level, message } → { nodeType:'log', level, message }
+ *   rateLimit:       { key, limit, windowSeconds } → { nodeType:'rateLimit', key, limit (default 1), windowSeconds (default 60) }
  *   loop:            { arrayVariable, itemVariable, maxIterations } → { nodeType:'loop', arrayVariable, itemVariable, maxIterations }
  *   action_afkMover: { ..., mutedOnly } → mutedOnly only when 'input' | 'output' | 'any'
  *   action_countOnlineInGroups: { ..., storeNamesAs, skipAway } → both only when set
@@ -238,6 +239,9 @@ export function normalizeFlowData(raw: any): FlowDefinition {
     } else if (nodeType === 'log') {
       type = 'log';
       data = { nodeType: 'log', label, level: config.level || 'info', message: config.message || '' };
+    } else if (nodeType === 'rateLimit') {
+      type = 'rateLimit';
+      data = { nodeType: 'rateLimit', label, key: String(config.key ?? ''), limit: parseInt(config.limit) || 1, windowSeconds: parseInt(config.windowSeconds) || 60 };
     } else if (nodeType === 'loop') {
       type = 'loop';
       const maxIterations = config.maxIterations ? parseInt(config.maxIterations, 10) : undefined;

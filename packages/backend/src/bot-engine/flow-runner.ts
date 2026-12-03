@@ -14,7 +14,7 @@ import type {
   AfkMoverActionData, IdleKickerActionData, PokeGroupActionData, RankCheckActionData, TempChannelCleanupActionData,
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
   ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData, ChannelPoolActionData,
-  ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData,
+  ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData,
 } from '@ts6/common';
 import axios from 'axios';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
@@ -27,6 +27,7 @@ import {
   isReadOnlyCommand, MASKED_VALUE, FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
+import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
 import { maskSecrets } from '../utils/mask-secrets.js';
 import { acquireChannelCreateLock, clientMoveTolerating770 } from '../utils/channel-create-lock.js';
 import { isAvailableSupporter, isSupporter, parseClientList, parseSettings as parseSupportSettings } from '../utils/support-queue.js';
@@ -146,6 +147,8 @@ export class FlowRunner {
   private working = 0;
   /** Set at shutdown: no execution starts another node. */
   private stopping = false;
+  /** Rate Limit nodes' counters, per flow, node and key. */
+  private readonly rateLimiter = new RateLimiter();
   /** Longest total runtime of one execution, checked before every node and when a Delay ends; 0 = no limit. */
   maxRuntimeMs = 0;
 
@@ -464,6 +467,23 @@ export class FlowRunner {
         const result = forced ?? evaluated;
         if (step && forced !== undefined) step.forced = true;
 
+        const handle = result ? 'true' : 'false';
+        if (step) step.branch = handle;
+        await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, handle), flowDef, tail, visitNode);
+        break;
+      }
+
+      case 'rateLimit': {
+        const rl = node.data as RateLimitNodeData;
+        const limit = Math.min(Math.max(1, Math.floor(rl.limit) || 1), RATE_LIMIT_MAX);
+        const windowSeconds = Math.min(Math.max(1, Math.floor(rl.windowSeconds) || 60), RATE_LIMIT_MAX_WINDOW_SECONDS);
+        const key = (await ctx.resolveTemplate(rl.key || '')).trim();
+        // A test answers from the real counters but adds nothing to them.
+        const { allowed, count } = this.rateLimiter.check(`${ctx.flowId}:${node.id}:${key}`, limit, windowSeconds * 1000, Date.now(), !ctx.trace);
+        const forced = ctx.trace?.forceBranches.get(node.id);
+        const result = forced ?? allowed;
+        if (step && forced !== undefined) step.forced = true;
+        await this.log(ctx, node, 'info', `Rate limit${key ? ` for "${key}"` : ''}: ${count} of ${limit} in ${windowSeconds} s → ${allowed ? 'within the limit' : 'over the limit'}`);
         const handle = result ? 'true' : 'false';
         if (step) step.branch = handle;
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, handle), flowDef, tail, visitNode);
