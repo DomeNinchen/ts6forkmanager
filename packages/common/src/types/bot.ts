@@ -122,6 +122,27 @@ export type ActionNodeData =
   | RankBonusActionData
   | ChannelPoolActionData;
 
+/** Most attempts the "Retry" setting of an action allows (1 = no retry). */
+export const RETRY_MAX_ATTEMPTS = 5;
+
+/**
+ * Editor node types whose action can be retried: one step against one target. Bulk, smart and
+ * voice actions are left out - a retry would redo the part they had already done.
+ */
+export const RETRY_EDITOR_TYPES: readonly string[] = [
+  'action_message', 'action_poke', 'action_kick', 'action_ban', 'action_move',
+  'action_channelCreate', 'action_channelEdit', 'action_channelDelete', 'action_groupAdd', 'action_groupRemove',
+  'action_webquery', 'action_webhook', 'action_httpRequest',
+];
+
+/**
+ * On an action node of a RETRY_EDITOR_TYPES type: attempts in all, 2-RETRY_MAX_ATTEMPTS (absent = 1,
+ * no retry). Only transient failures are tried again; the last one takes the error output.
+ */
+export interface RetrySetting {
+  retryAttempts?: number;
+}
+
 /**
  * Gives (or, negative, takes away) rank-system time to one client (roadmap #38/#39 stage 3). Only while
  * the rank system runs on the virtual server; positive amounts count against its daily bonus cap. The

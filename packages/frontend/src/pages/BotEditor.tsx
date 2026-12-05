@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import { useBot, useUpdateBot } from '@/hooks/use-bots';
 import { useServers, serverCapabilities } from '@/hooks/use-servers';
 import { SupportQueuePicker } from '@/components/bots/SupportQueuePicker';
-import { RECORDING_TRIGGER_FIELDS, SUPPORT_TRIGGER_FIELDS, SWITCH_MAX_CASES } from '@ts6/common';
+import { RECORDING_TRIGGER_FIELDS, RETRY_EDITOR_TYPES, RETRY_MAX_ATTEMPTS, SUPPORT_TRIGGER_FIELDS, SWITCH_MAX_CASES } from '@ts6/common';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -2361,6 +2361,24 @@ export default function BotEditor() {
                         onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, expression: e.target.value } } : n))}
                       />
                       <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.condition.expressionHint')}</p>
+                    </div>
+                  )}
+
+                  {RETRY_EDITOR_TYPES.includes(selectedNodeData.type) && (
+                    <div>
+                      <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.retry.label')}</Label>
+                      <Select
+                        value={String(selectedNodeData.config.retryAttempts || 1)}
+                        onValueChange={(v) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, retryAttempts: v === '1' ? undefined : Number(v) } } : n))}
+                      >
+                        <SelectTrigger className="h-7 text-xs mt-1"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: RETRY_MAX_ATTEMPTS }, (_, i) => i + 1).map((n) => (
+                            <SelectItem key={n} value={String(n)}>{n === 1 ? t('pages.botEditor.config.retry.off') : t('pages.botEditor.config.retry.attempts', { count: n })}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.retry.hint')}</p>
                     </div>
                   )}
 

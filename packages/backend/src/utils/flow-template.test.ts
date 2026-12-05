@@ -276,3 +276,16 @@ test('switch node exports and imports with its cases and case edges; a case with
   assert.deepEqual(flowData.nodes[1].config, { cases: ['hasGroup(7)', "event.client_nickname == 'x'"] });
   assert.deepEqual(flowData.edges.map((e: any) => e.sourcePort), ['out', 'case_2', 'else']);
 });
+
+test('an action\'s Retry setting survives export and import', () => {
+  const flow = {
+    nodes: [
+      { id: 'n1', type: 'trigger_webhook', label: 'Hook', config: { path: 'h' }, x: 0, y: 0 },
+      { id: 'n2', type: 'action_kick', label: 'Kick', config: { reason: 'x', retryAttempts: 3 }, x: 200, y: 0 },
+    ],
+    edges: [{ id: 'e1', source: 'n1', sourcePort: 'out', target: 'n2', targetPort: 'in' }],
+  };
+  const check = parseFlowTemplate(JSON.stringify(flowToTemplate(flow, { name: 'Retry' }).template));
+  assert.ok(check.ok, check.ok ? '' : check.errors.join('\n'));
+  assert.equal(templateToFlowData(check.template, {}).flowData.nodes[1].config.retryAttempts, 3);
+});
