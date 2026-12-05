@@ -310,11 +310,11 @@
           "protected": "Eine geschützte Gruppe: nie wählbar."
         },
         "tooPowerful": "Der Verbindung, die die Gruppen vergibt, fehlt die Power für diese Gruppe (i_group_member_add_power / i_group_member_remove_power); TeamSpeak würde sie ablehnen.",
-        "rights_one": "Achtung: Diese Gruppe vergibt ein Recht ({{list}}).",
-        "rights_other": "Achtung: Diese Gruppe vergibt {{count}} Rechte ({{list}}).",
         "max": "Höchstens pro Nutzer",
         "maxHint": "Wie viele dieser Gruppen ein Nutzer gleichzeitig haben darf. 0 = keine Grenze.",
-        "maxInvalid": "Eine ganze Zahl von 0 bis {{max}}."
+        "maxInvalid": "Eine ganze Zahl von 0 bis {{max}}.",
+        "rights_one": "Achtung: Diese Gruppe vergibt ein Recht ({{list}}).",
+        "rights_other": "Achtung: Diese Gruppe vergibt {{count}} Rechte ({{list}})."
       },
       "rank": {
         "leaderboard": "Top 10 anzeigen",
@@ -5089,8 +5089,6 @@
         "default": "sie ist die Standardgruppe",
         "protected": "sie ist eine geschützte Gruppe"
       },
-      "members_one": "{{count}} Client mit gezählter Zeit",
-      "members_other": "{{count}} Clients mit gezählter Zeit",
       "ranking": {
         "title": "Rangliste",
         "search": "Nickname, Datenbank-ID oder eindeutige ID suchen",
@@ -5154,7 +5152,9 @@
         "unknownChannel": "Unbekannter Channel #{{id}}",
         "addChannel": "Channel-Faktor hinzufügen",
         "flowNote": "Für jeden anderen Bonus - Teilnahme an einem Event, ein Webhook von deiner Website, eine Strafe - nimm den Bot-Flow-Knoten Rangzeit vergeben."
-      }
+      },
+      "members_one": "{{count}} Client mit gezählter Zeit",
+      "members_other": "{{count}} Clients mit gezählter Zeit"
     }
   },
   "components": {
