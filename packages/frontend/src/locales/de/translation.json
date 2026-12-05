@@ -3779,7 +3779,9 @@
         "branch": {
           "true": "wahr",
           "false": "falsch",
-          "error": "Fehlerzweig"
+          "error": "Fehlerzweig",
+          "case": "Fall {{n}}",
+          "else": "sonst"
         },
         "conditionError": "Ausdruck fehlgeschlagen (zählt als falsch): {{error}}",
         "actionError": "Fehlgeschlagen: {{error}}",
@@ -3827,6 +3829,8 @@
         "forced": "erzwungen",
         "forceTrue": "Als wahr testen",
         "forceFalse": "Als falsch testen",
+        "forceCase": "Als Fall {{n}} testen",
+        "forceElse": "Als sonst testen",
         "forceClear": "Ausdruck entscheiden lassen",
         "forcedReset": "Alle zurücksetzen",
         "animations": "Animierte Kanäle",
@@ -3898,6 +3902,7 @@
         "action_supportEnqueue": "In Warteschlange einreihen",
         "action_animatedChannel": "Animierter Channel",
         "condition": "Bedingung",
+        "switch": "Switch (Fälle)",
         "rateLimit": "Rate-Limit",
         "loop": "Schleife",
         "delay": "Verzögerung",
@@ -4171,6 +4176,12 @@
         "condition": {
           "expressionLabel": "Ausdruck",
           "expressionHint": "Wahr → grüner Ausgang, Falsch → roter Ausgang"
+        },
+        "switch": {
+          "caseLabel": "Fall {{n}} (Ausdruck)",
+          "addCase": "Fall hinzufügen",
+          "removeCase": "Fall {{n}} entfernen",
+          "hint": "Prüft die Fälle von oben nach unten und geht am Ausgang des ersten wahren weiter (case_1, case_2, ...); ist keiner wahr, an else. Ausdrücke wie im Bedingungs-Knoten; einer, der fehlschlägt, zählt als falsch. 2 bis 10 Fälle."
         },
         "rateLimit": {
           "keyLabel": "Zählen pro (optional)",

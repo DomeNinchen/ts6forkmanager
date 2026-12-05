@@ -14,7 +14,7 @@ import type {
   AfkMoverActionData, IdleKickerActionData, PokeGroupActionData, RankCheckActionData, TempChannelCleanupActionData,
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
   ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData, ChannelPoolActionData,
-  ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData,
+  ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData, SwitchNodeData,
 } from '@ts6/common';
 import axios from 'axios';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
@@ -341,7 +341,7 @@ export class FlowRunner {
    */
   async test(
     flow: FlowInfo, triggerNodeId: string, triggerType: string, eventData: Record<string, string>,
-    timezone?: string, forceBranches: ReadonlyMap<string, boolean> = new Map(),
+    timezone?: string, forceBranches: ReadonlyMap<string, boolean | string> = new Map(),
   ): Promise<FlowTestReport> {
     const trace = new FlowTestTrace(forceBranches);
     const ctx = new ExecutionContext(this.prisma, flow.id, 0, flow.serverConfigId, flow.virtualServerId, triggerType, eventData, timezone, trace);
@@ -463,12 +463,30 @@ export class FlowRunner {
         const evaluated = await ctx.evaluateCondition(condData.expression);
         await this.log(ctx, node, 'info', `Condition '${condData.expression}' → ${evaluated}`);
         // A test can force a branch (still evaluated above, so an expression error is shown either way).
-        const forced = ctx.trace?.forceBranches.get(node.id);
+        const f = ctx.trace?.forceBranches.get(node.id);
+        const forced = typeof f === 'boolean' ? f : undefined;
         const result = forced ?? evaluated;
         if (step && forced !== undefined) step.forced = true;
 
         const handle = result ? 'true' : 'false';
         if (step) step.branch = handle;
+        await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, handle), flowDef, tail, visitNode);
+        break;
+      }
+
+      case 'switch': {
+        const cases = (node.data as SwitchNodeData).cases ?? [];
+        // Same evaluation as a Condition (no template splicing); a broken expression counts as false.
+        let evaluated = 'else';
+        for (let i = 0; i < cases.length; i++) {
+          if (await ctx.evaluateCondition(cases[i])) { evaluated = `case_${i + 1}`; break; }
+        }
+        await this.log(ctx, node, 'info', `Switch → ${evaluated === 'else' ? 'no case true, else' : evaluated.replace('_', ' ')}`);
+        const forced = ctx.trace?.forceBranches.get(node.id);
+        // A test can force an output the node has (still evaluated above, so expression errors show either way).
+        const usable = typeof forced === 'string' && (forced === 'else' || Number(forced.slice(5)) <= cases.length) ? forced : undefined;
+        const handle = usable ?? evaluated;
+        if (step) { step.branch = handle; if (usable) step.forced = true; }
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, handle), flowDef, tail, visitNode);
         break;
       }
@@ -480,7 +498,8 @@ export class FlowRunner {
         const key = (await ctx.resolveTemplate(rl.key || '')).trim();
         // A test answers from the real counters but adds nothing to them.
         const { allowed, count } = this.rateLimiter.check(`${ctx.flowId}:${node.id}:${key}`, limit, windowSeconds * 1000, Date.now(), !ctx.trace);
-        const forced = ctx.trace?.forceBranches.get(node.id);
+        const f = ctx.trace?.forceBranches.get(node.id);
+        const forced = typeof f === 'boolean' ? f : undefined;
         const result = forced ?? allowed;
         if (step && forced !== undefined) step.forced = true;
         await this.log(ctx, node, 'info', `Rate limit${key ? ` for "${key}"` : ''}: ${count} of ${limit} in ${windowSeconds} s → ${allowed ? 'within the limit' : 'over the limit'}`);

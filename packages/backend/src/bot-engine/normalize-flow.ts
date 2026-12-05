@@ -1,4 +1,4 @@
-import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
+import { SWITCH_MAX_CASES, type FlowDefinition, type FlowNode, type FlowEdge } from '@ts6/common';
 
 /**
  * Normalize flow data from the frontend editor format to the engine format.
@@ -28,6 +28,7 @@ import type { FlowDefinition, FlowNode, FlowEdge } from '@ts6/common';
  *   variable:        { operation, name, value, storeAs } → { nodeType:'variable', operation, variableName: name, value, storeAs } (also accepts legacy varName/varValue keys; storeAs only used when operation is 'get', to name the temp.* slot the read value lands in)
  *   log:             { level, message } → { nodeType:'log', level, message }
  *   rateLimit:       { key, limit, windowSeconds } → { nodeType:'rateLimit', key, limit (default 1), windowSeconds (default 60) }
+ *   switch:          { cases: string[] } → { nodeType:'switch', cases (at most SWITCH_MAX_CASES) }; edges leave on 'case_1'..'case_N' | 'else'
  *   loop:            { arrayVariable, itemVariable, maxIterations } → { nodeType:'loop', arrayVariable, itemVariable, maxIterations }
  *   action_afkMover: { ..., mutedOnly } → mutedOnly only when 'input' | 'output' | 'any'
  *   action_countOnlineInGroups: { ..., storeNamesAs, skipAway } → both only when set
@@ -242,6 +243,9 @@ export function normalizeFlowData(raw: any): FlowDefinition {
     } else if (nodeType === 'rateLimit') {
       type = 'rateLimit';
       data = { nodeType: 'rateLimit', label, key: String(config.key ?? ''), limit: parseInt(config.limit) || 1, windowSeconds: parseInt(config.windowSeconds) || 60 };
+    } else if (nodeType === 'switch') {
+      type = 'switch';
+      data = { nodeType: 'switch', label, cases: (Array.isArray(config.cases) ? config.cases : []).slice(0, SWITCH_MAX_CASES).map((c: unknown) => String(c ?? '')) };
     } else if (nodeType === 'loop') {
       type = 'loop';
       const maxIterations = config.maxIterations ? parseInt(config.maxIterations, 10) : undefined;
