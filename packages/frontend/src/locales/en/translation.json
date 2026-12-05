@@ -3779,7 +3779,9 @@
         "branch": {
           "true": "true",
           "false": "false",
-          "error": "error branch"
+          "error": "error branch",
+          "case": "case {{n}}",
+          "else": "else"
         },
         "conditionError": "Expression failed (counts as false): {{error}}",
         "actionError": "Failed: {{error}}",
@@ -3827,6 +3829,8 @@
         "forced": "forced",
         "forceTrue": "Test as true",
         "forceFalse": "Test as false",
+        "forceCase": "Test as case {{n}}",
+        "forceElse": "Test as else",
         "forceClear": "Let the expression decide",
         "forcedReset": "Reset all",
         "animations": "Animated channels",
@@ -3898,6 +3902,7 @@
         "action_supportEnqueue": "Queue for Support",
         "action_animatedChannel": "Animated Channel",
         "condition": "Condition",
+        "switch": "Switch",
         "rateLimit": "Rate Limit",
         "loop": "Loop",
         "delay": "Delay",
@@ -4171,6 +4176,12 @@
         "condition": {
           "expressionLabel": "Expression",
           "expressionHint": "True → green output, False → red output"
+        },
+        "switch": {
+          "caseLabel": "Case {{n}} (expression)",
+          "addCase": "Add case",
+          "removeCase": "Remove case {{n}}",
+          "hint": "Checks the cases from top to bottom and continues on the output of the first true one (case_1, case_2, ...); if none is true, on else. Expressions as in the Condition node; one that fails counts as false. 2 to 10 cases."
         },
         "rateLimit": {
           "keyLabel": "Count per (optional)",

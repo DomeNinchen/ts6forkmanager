@@ -16,13 +16,13 @@ export interface FlowEdge {
   id: string;
   source: string;
   target: string;
-  sourceHandle?: string; // 'true' | 'false' for condition nodes
+  sourceHandle?: string; // 'true' | 'false' for condition nodes, 'case_N' | 'else' for switch nodes
   label?: string;
 }
 
-export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit';
+export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit' | 'switch';
 
-export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData;
+export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData | SwitchNodeData;
 
 // --- Trigger Types ---
 export type TriggerNodeData =
@@ -421,6 +421,20 @@ export interface RateLimitNodeData {
   key: string;
   limit: number;
   windowSeconds: number;
+}
+
+// --- Switch ---
+/** Most cases a Switch node can have (plus its 'else' output). */
+export const SWITCH_MAX_CASES = 10;
+
+/**
+ * Checks `cases` in order (expressions in the Condition node's format) and continues on the
+ * output of the first true one, 'case_1' .. 'case_N'; with none true, on 'else'.
+ */
+export interface SwitchNodeData {
+  nodeType: 'switch';
+  label: string;
+  cases: string[];
 }
 
 // --- Delay ---

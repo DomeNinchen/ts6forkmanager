@@ -35,7 +35,7 @@ export interface FlowTestStep {
   nodeId: string;
   nodeType: string;
   label: string;
-  /** Handle this node continued on: 'true'/'false' (condition), 'error' (failed action with an error branch). */
+  /** Handle this node continued on: 'true'/'false' (condition), 'case_N'/'else' (switch), 'error' (failed action with an error branch). */
   branch?: string;
   /** Loop iteration (0-based) of the innermost loop this step ran in. */
   iteration?: number;
