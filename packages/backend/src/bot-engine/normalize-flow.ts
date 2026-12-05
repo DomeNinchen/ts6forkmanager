@@ -1,4 +1,4 @@
-import { SWITCH_MAX_CASES, type FlowDefinition, type FlowNode, type FlowEdge } from '@ts6/common';
+import { RETRY_EDITOR_TYPES, RETRY_MAX_ATTEMPTS, SWITCH_MAX_CASES, type FlowDefinition, type FlowNode, type FlowEdge } from '@ts6/common';
 
 /**
  * Normalize flow data from the frontend editor format to the engine format.
@@ -38,6 +38,7 @@ import { SWITCH_MAX_CASES, type FlowDefinition, type FlowNode, type FlowEdge } f
  *   action_inactiveChannels: { parentChannelIds, inactiveDays, includePermanent, protectedChannelIds, dryRun } → dryRun true unless false
  *   action_inactiveClients: { inactiveDays, exemptGroupIds, dryRun } → dryRun true unless false
  *   action_channelPool: { parentChannelId, nameTemplate, minFree, maxChannels, channelKind, maxClients, removeExtra } → removeExtra true unless false
+ *   RETRY_EDITOR_TYPES (single-step actions): { retryAttempts } → retryAttempts only when 2..RETRY_MAX_ATTEMPTS (capped); see RetrySetting
  */
 const MUTED_ONLY = ['input', 'output', 'any'];
 /** A switch from the editor (true) or a hand-written/imported file ('true'). */
@@ -255,6 +256,10 @@ export function normalizeFlowData(raw: any): FlowDefinition {
       type = nodeType;
       data = { label, ...config };
     }
+
+    // Retry (RetrySetting): only on single-step actions, 2..RETRY_MAX_ATTEMPTS; 1 or anything else means none.
+    const attempts = Math.min(parseInt(config.retryAttempts) || 1, RETRY_MAX_ATTEMPTS);
+    if (RETRY_EDITOR_TYPES.includes(nodeType) && attempts > 1) data.retryAttempts = attempts;
 
     return { id: n.id, type, position, data } as FlowNode;
   });

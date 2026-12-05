@@ -24,10 +24,11 @@ import { botFlowAudience, sendToAudience } from '../utils/ws-audience.js';
 import { commaListsIntersect } from '../utils/group-match.js';
 import crypto from 'crypto';
 import {
-  isReadOnlyCommand, MASKED_VALUE, FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
+  isReadOnlyCommand, MASKED_VALUE, RETRY_MAX_ATTEMPTS, FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
 import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
+import { isTransientError, retryWaitMs } from './retry.js';
 import { maskSecrets } from '../utils/mask-secrets.js';
 import { acquireChannelCreateLock, clientMoveTolerating770 } from '../utils/channel-create-lock.js';
 import { isAvailableSupporter, isSupporter, parseClientList, parseSettings as parseSupportSettings } from '../utils/support-queue.js';
@@ -511,7 +512,7 @@ export class FlowRunner {
 
       case 'action': {
         try {
-          await this.executeAction(node, ctx, client);
+          await this.executeWithRetry(node, ctx, client);
         } catch (err: any) {
           // Only take the graceful path if an 'error' edge is actually
           // wired - an action node with none keeps the original, simpler
@@ -519,7 +520,8 @@ export class FlowRunner {
           // so every flow built before this existed keeps working exactly
           // as it did.
           const errorEdges = this.getOutgoingEdges(node.id, flowDef, 'error');
-          if (errorEdges.length === 0 || err instanceof FlowTestReadLimit) throw err;
+          // An execution ended meanwhile (switched off, time limit) is not an action failure.
+          if (errorEdges.length === 0 || err instanceof FlowTestReadLimit || err instanceof ExecutionEnded) throw err;
           if (step) step.branch = 'error';
 
           ctx.setTemp('lastError', err.message);
@@ -624,6 +626,35 @@ export class FlowRunner {
 
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, 'after'), flowDef, tail, visitNode);
         break;
+      }
+    }
+  }
+
+  /**
+   * Runs an action; with a Retry setting (RetrySetting) a transient failure is tried again after
+   * 2 s, 4 s, 8 s ... until the attempts are used up, then the last error is thrown. temp.attempts
+   * holds how many were made. Not resumable: a restart during the wait interrupts the execution.
+   */
+  private async executeWithRetry(node: FlowNode, ctx: ExecutionContext, client: FlowQueryClient): Promise<void> {
+    const attempts = Math.min(Math.max(1, Math.floor(Number((node.data as any).retryAttempts)) || 1), RETRY_MAX_ATTEMPTS);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await this.executeAction(node, ctx, client);
+        if (attempts > 1) ctx.setTemp('attempts', attempt);
+        return;
+      } catch (err: any) {
+        if (attempts > 1) ctx.setTemp('attempts', attempt);
+        if (attempt >= attempts || !isTransientError(err)) throw err;
+        // A test neither waits nor tries again; it says a real run would.
+        if (ctx.trace) { ctx.trace.effect({ kind: 'note', code: 'retryNotRun' }); throw err; }
+        const wait = retryWaitMs(attempt + 1, err);
+        await this.log(ctx, node, 'warn', `Attempt ${attempt} of ${attempts} failed with a passing error, trying again in ${wait / 1000} s: ${err.message}`);
+        this.working--;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        this.working++;
+        if (this.stopping) throw new Error('The backend is shutting down');
+        await this.checkRuntime(ctx);
+        if (!this.getFlow(ctx.flowId)) await this.endEarly(ctx, 'cancelled', FLOW_OFF_WHILE_WAITING);
       }
     }
   }

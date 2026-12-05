@@ -3799,7 +3799,8 @@
         "note": {
           "animationManagedByEngine": "Animated Channel runs on its own timer once the flow is on; the test does not start it.",
           "rankCheckCapped": "The test checked only the first 20 clients.",
-          "responseUnknown": "The answer is unknown (not sent); its placeholder stays empty."
+          "responseUnknown": "The answer is unknown (not sent); its placeholder stays empty.",
+          "retryNotRun": "This error is one a real run would try again (Retry setting); the test does not wait or retry."
         },
         "commands": {
           "clientkick": "kick",
@@ -4176,6 +4177,12 @@
         "condition": {
           "expressionLabel": "Expression",
           "expressionHint": "True → green output, False → red output"
+        },
+        "retry": {
+          "label": "Retry on passing errors",
+          "off": "Off (one attempt)",
+          "attempts": "Up to {{count}} attempts",
+          "hint": "Tries the action again only after an error that may pass by itself: no connection, a timeout, a busy server (HTTP 408/429/502/503/504), TeamSpeak's command flood limit. Waits 2 s, 4 s, 8 s, 16 s between attempts. Missing rights, a client or channel that is not there, a ban (3329) or a wrong parameter fail at once. After the last attempt the action fails as usual (on its error output if connected, otherwise the run ends); temp.attempts holds how many were made. A request that timed out may still have arrived. The wait does not survive a backend restart."
         },
         "switch": {
           "caseLabel": "Case {{n}} (expression)",

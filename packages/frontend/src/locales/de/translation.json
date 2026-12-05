@@ -3799,7 +3799,8 @@
         "note": {
           "animationManagedByEngine": "Animierter Kanal läuft mit eigenem Timer, sobald der Flow an ist; der Test startet ihn nicht.",
           "rankCheckCapped": "Der Test hat nur die ersten 20 Clients geprüft.",
-          "responseUnknown": "Die Antwort ist unbekannt (nicht gesendet); ihr Platzhalter bleibt leer."
+          "responseUnknown": "Die Antwort ist unbekannt (nicht gesendet); ihr Platzhalter bleibt leer.",
+          "retryNotRun": "Diesen Fehler würde ein echter Lauf erneut versuchen (Einstellung Wiederholen); der Test wartet nicht und wiederholt nicht."
         },
         "commands": {
           "clientkick": "kicken",
@@ -4176,6 +4177,12 @@
         "condition": {
           "expressionLabel": "Ausdruck",
           "expressionHint": "Wahr → grüner Ausgang, Falsch → roter Ausgang"
+        },
+        "retry": {
+          "label": "Bei vorübergehenden Fehlern wiederholen",
+          "off": "Aus (ein Versuch)",
+          "attempts": "Bis zu {{count}} Versuche",
+          "hint": "Versucht die Aktion nur nach einem Fehler erneut, der von selbst vergehen kann: keine Verbindung, Zeitüberschreitung, ein ausgelasteter Server (HTTP 408/429/502/503/504), TeamSpeaks Befehls-Flood-Grenze. Wartet 2 s, 4 s, 8 s, 16 s zwischen den Versuchen. Fehlende Rechte, ein Client oder Channel, den es nicht gibt, ein Bann (3329) oder ein falscher Parameter scheitern sofort. Nach dem letzten Versuch scheitert die Aktion wie sonst auch (am Fehlerausgang, falls verbunden, sonst endet der Lauf); temp.attempts enthält die Zahl der Versuche. Eine Anfrage mit Zeitüberschreitung kann trotzdem angekommen sein. Die Wartezeit übersteht keinen Neustart des Backends."
         },
         "switch": {
           "caseLabel": "Fall {{n}} (Ausdruck)",
