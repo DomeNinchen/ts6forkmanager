@@ -310,11 +310,11 @@
           "protected": "A protected group: never selectable."
         },
         "tooPowerful": "The connection that gives the groups lacks the power for this group (i_group_member_add_power / i_group_member_remove_power), so TeamSpeak would refuse it.",
-        "rights_one": "Warning: this group grants a permission ({{list}}).",
-        "rights_other": "Warning: this group grants {{count}} permissions ({{list}}).",
         "max": "At most per user",
         "maxHint": "How many of these groups one user may hold at once. 0 = no limit.",
-        "maxInvalid": "A whole number from 0 to {{max}}."
+        "maxInvalid": "A whole number from 0 to {{max}}.",
+        "rights_one": "Warning: this group grants a permission ({{list}}).",
+        "rights_other": "Warning: this group grants {{count}} permissions ({{list}})."
       },
       "rank": {
         "leaderboard": "Show the top 10",
@@ -5089,8 +5089,6 @@
         "default": "it is the default group",
         "protected": "it is a protected group"
       },
-      "members_one": "{{count}} client with counted time",
-      "members_other": "{{count}} clients with counted time",
       "ranking": {
         "title": "Ranking",
         "search": "Search nickname, database ID or unique ID",
@@ -5154,7 +5152,9 @@
         "unknownChannel": "Unknown channel #{{id}}",
         "addChannel": "Add channel factor",
         "flowNote": "For any other bonus - joining an event, a webhook from your website, a penalty - use the bot-flow node Give Rank Time."
-      }
+      },
+      "members_one": "{{count}} client with counted time",
+      "members_other": "{{count}} clients with counted time"
     }
   },
   "components": {
