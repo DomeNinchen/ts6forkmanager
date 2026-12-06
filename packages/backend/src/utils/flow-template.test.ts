@@ -56,6 +56,29 @@ test('export removes every secret and lists where', () => {
   assert.deepEqual(fields, ['n1:secret', 'n3:channel_password', 'n5:body', 'n5:headers.Authorization','n5:url', 'n8:params.client_login_password']);
 });
 
+test('export empties tokens in webhook and bot addresses and API-key style parameters', () => {
+  const PATH_TOKEN = 'pathTok-Zx81_q';
+  const node = (id: string, config: Record<string, unknown>) => ({ id, type: 'action_httpRequest', label: id, config, x: 0, y: 0 });
+  const flow = { nodes: [
+    node('d', { url: `https://discord.com/api/webhooks/1234567890/${PATH_TOKEN}?wait=true` }),
+    node('s', { url: `https://hooks.slack.com/services/T0001/B0002/${PATH_TOKEN}` }),
+    node('t', { url: `https://api.telegram.org/bot123456:${PATH_TOKEN}/sendMessage?chat_id=5` }),
+    node('k', { url: `https://maps.example/geo?key=${PATH_TOKEN}&access_key=${PATH_TOKEN}&q=x`, body: JSON.stringify({ auth: PATH_TOKEN, key: PATH_TOKEN, text: 'hi' }) }),
+    node('r', { url: 'https://example.com/api/v1/users/42', body: 'page=1' }),
+  ], edges: [] };
+  assert.ok(JSON.stringify(flow).includes(PATH_TOKEN), 'positive control');
+  const { template } = flowToTemplate(flow, { name: 'Hooks' });
+  assert.ok(!JSON.stringify(template).includes(PATH_TOKEN), 'a path or parameter token leaked');
+  const url = (id: string) => template.flow.nodes.find((n) => n.id === id)!.config.url;
+  assert.equal(url('d'), 'https://discord.com/api/webhooks/1234567890/?wait=true');
+  assert.equal(url('s'), 'https://hooks.slack.com/services/T0001/B0002/');
+  assert.equal(url('t'), 'https://api.telegram.org/bot/sendMessage?chat_id=5');
+  assert.equal(url('k'), 'https://maps.example/geo?key=&access_key=&q=x');
+  assert.equal(url('r'), 'https://example.com/api/v1/users/42', 'an ordinary address stays');
+  assert.equal(JSON.parse(template.flow.nodes.find((n) => n.id === 'k')!.config.body as string).text, 'hi');
+  assert.deepEqual(template.secrets.map((s) => `${s.node}:${s.field}`).sort(), ['d:url', 'k:body', 'k:url', 's:url', 't:url']);
+});
+
 test('export turns server ids into inputs, one per object, and warns about the rest', () => {
   const { template, warnings } = flowToTemplate(sampleFlow(), { name: 'Support Desk' });
   assert.equal(template.id, 'support-desk');
