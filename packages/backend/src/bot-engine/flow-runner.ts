@@ -14,7 +14,7 @@ import type {
   AfkMoverActionData, IdleKickerActionData, PokeGroupActionData, RankCheckActionData, TempChannelCleanupActionData,
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
   ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData, ChannelPoolActionData,
-  ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData, SwitchNodeData,
+  ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData, SwitchNodeData, DebounceNodeData,
 } from '@ts6/common';
 import axios from 'axios';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
@@ -24,10 +24,11 @@ import { botFlowAudience, sendToAudience } from '../utils/ws-audience.js';
 import { commaListsIntersect } from '../utils/group-match.js';
 import crypto from 'crypto';
 import {
-  isReadOnlyCommand, MASKED_VALUE, RETRY_MAX_ATTEMPTS, FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
+  isReadOnlyCommand, MASKED_VALUE, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
 import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
+import { Debouncer, DEBOUNCE_MAX_KEYS } from './debouncer.js';
 import { isTransientError, retryWaitMs } from './retry.js';
 import { maskSecrets } from '../utils/mask-secrets.js';
 import { acquireChannelCreateLock, clientMoveTolerating770 } from '../utils/channel-create-lock.js';
@@ -150,6 +151,8 @@ export class FlowRunner {
   private stopping = false;
   /** Rate Limit nodes' counters, per flow, node and key. */
   private readonly rateLimiter = new RateLimiter();
+  /** Debounce nodes' waiting runs, per flow, node and key. */
+  private readonly debouncer = new Debouncer();
   /** Longest total runtime of one execution, checked before every node and when a Delay ends; 0 = no limit. */
   maxRuntimeMs = 0;
 
@@ -415,13 +418,13 @@ export class FlowRunner {
     await this.endEarly(ctx, 'failed', error);
   }
 
-  private async endEarly(ctx: ExecutionContext, status: 'cancelled' | 'interrupted' | 'failed', error: string): Promise<never> {
+  private async endEarly(ctx: ExecutionContext, status: 'cancelled' | 'interrupted' | 'failed' | 'completed', error: string): Promise<never> {
     // A deleted flow took the row with it; then nothing is left to update.
     await this.prisma.botExecution.updateMany({
       where: { id: ctx.executionId, status: { in: ['running', 'waiting'] } },
       data: { status, error, endedAt: new Date(), state: null },
     });
-    await this.log(ctx, null, 'warn', error);
+    await this.log(ctx, null, status === 'completed' ? 'info' : 'warn', error);
     throw new ExecutionEnded(error);
   }
 
@@ -507,6 +510,32 @@ export class FlowRunner {
         const handle = result ? 'true' : 'false';
         if (step) step.branch = handle;
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, handle), flowDef, tail, visitNode);
+        break;
+      }
+
+      case 'debounce': {
+        const d = node.data as DebounceNodeData;
+        const waitSeconds = Math.min(Math.max(1, Math.floor(d.waitSeconds) || 10), DEBOUNCE_MAX_SECONDS);
+        const key = (await ctx.resolveTemplate(d.key || '')).trim();
+        if (ctx.trace) {
+          // A test does not wait; it goes on as the only run of its burst.
+          ctx.trace.effect({ kind: 'note', code: 'debounceNotWaited' });
+          ctx.setTemp('debounceCount', 1);
+          await this.visitEdges(this.getOutgoingEdges(node.id, flowDef), flowDef, tail, visitNode);
+          break;
+        }
+        await this.log(ctx, node, 'info', `Debounce${key ? ` for "${key}"` : ''}: waiting for ${waitSeconds} s of quiet`);
+        this.working--;
+        const r = await this.debouncer.wait(`${ctx.flowId}:${node.id}:${key}`, waitSeconds * 1000);
+        this.working++;
+        if (r.outcome === 'merged') await this.endEarly(ctx, 'completed', 'Merged: a later run with the same Debounce key arrived while this one waited, and goes on instead');
+        if (this.stopping) throw new Error('The backend is shutting down');
+        await this.checkRuntime(ctx);
+        if (!this.getFlow(ctx.flowId)) await this.endEarly(ctx, 'cancelled', FLOW_OFF_WHILE_WAITING);
+        if (r.outcome === 'full') await this.log(ctx, node, 'warn', `Debounce: ${DEBOUNCE_MAX_KEYS} keys are already waiting, this run goes on without waiting`);
+        else await this.log(ctx, node, 'info', `Debounce: ${waitSeconds} s quiet, going on as the last of ${r.count} run(s)`);
+        ctx.setTemp('debounceCount', r.count);
+        await this.visitEdges(this.getOutgoingEdges(node.id, flowDef), flowDef, tail, visitNode);
         break;
       }
 
