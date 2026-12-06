@@ -402,7 +402,9 @@
         "saveFailed": "Could not save the global variable",
         "deleteConfirm": "The value is gone. A flow that writes it again creates it anew.",
         "deleteUsed": "Still used by: {{flows}}. They read an empty value until one of them writes it again.",
-        "dynamicHint": "These flows build a global variable name at run time, so \"Used by\" cannot list them: {{flows}}"
+        "dynamicHint": "These flows build a global variable name at run time, so \"Used by\" cannot list them: {{flows}}",
+        "typeHint": "Every write is checked against it: Number, Yes/No (true/false, yes/no, 1/0), List (JSON list like [\"a\",\"b\"]) or JSON. Changing it checks the current value.",
+        "invalidValue": "This value does not fit the type {{type}}."
       },
       "selectServerFirst": "Please select a server first",
       "querySecretHint": "Webhook calls with the secret in the address instead of the X-Webhook-Secret header, last on {{date}}. Details in the editor at the webhook trigger.",
@@ -4250,7 +4252,9 @@
           "scopeLabel": "Scope",
           "scopeFlow": "This flow",
           "scopeGlobal": "Global (all flows of this virtual server)",
-          "scopeGlobalHint": "Shared by every flow on this virtual server; read it with {{example}}. Created on first write; see and change it under Bot Flows → Global Variables."
+          "scopeGlobalHint": "Shared by every flow on this virtual server; read it with {{example}}. Created on first write; see and change it under Bot Flows → Global Variables.",
+          "typeHint": "A value that does not fit the type stops the run, or takes the error output when it is connected. Text accepts anything, as before.",
+          "typeHintGlobal": "A global variable keeps the type it has (set on the Global variables card); this type applies only when this write creates it."
         },
         "actionGenerateCode": {
           "lengthLabel": "Length",
@@ -5211,6 +5215,14 @@
     }
   },
   "components": {
+    "variableTypes": {
+      "label": "Type",
+      "text": "Text",
+      "number": "Number",
+      "boolean": "Yes/No",
+      "list": "List",
+      "json": "JSON"
+    },
     "live": {
       "openSettings": "Settings → Streaming",
       "thumbnailAlt": "Preview of the live stream",

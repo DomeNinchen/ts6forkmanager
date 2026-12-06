@@ -402,7 +402,9 @@
         "saveFailed": "Globale Variable konnte nicht gespeichert werden",
         "deleteConfirm": "Der Wert ist weg. Schreibt ein Flow sie wieder, wird sie neu angelegt.",
         "deleteUsed": "Noch genutzt von: {{flows}}. Sie lesen einen leeren Wert, bis einer davon sie wieder schreibt.",
-        "dynamicHint": "Diese Flows setzen den Namen einer globalen Variable erst beim Lauf zusammen, „Genutzt von“ kann sie nicht zuordnen: {{flows}}"
+        "dynamicHint": "Diese Flows setzen den Namen einer globalen Variable erst beim Lauf zusammen, „Genutzt von“ kann sie nicht zuordnen: {{flows}}",
+        "typeHint": "Jedes Schreiben wird dagegen geprüft: Zahl, Ja/Nein (true/false, ja/nein, 1/0), Liste (JSON-Liste wie [\"a\",\"b\"]) oder JSON. Eine Änderung prüft den aktuellen Wert.",
+        "invalidValue": "Dieser Wert passt nicht zum Typ {{type}}."
       },
       "selectServerFirst": "Bitte zuerst einen Server auswählen",
       "querySecretHint": "Webhook-Aufrufe mit dem Secret in der Adresse statt im Header X-Webhook-Secret, zuletzt {{date}}. Details im Editor am Webhook-Auslöser.",
@@ -4250,7 +4252,9 @@
           "scopeLabel": "Bereich",
           "scopeFlow": "Dieser Flow",
           "scopeGlobal": "Global (alle Flows dieses virtuellen Servers)",
-          "scopeGlobalHint": "Gilt für alle Flows dieses virtuellen Servers; lesen mit {{example}}. Wird beim ersten Schreiben angelegt; ansehen und ändern unter Bot-Flows → Globale Variablen."
+          "scopeGlobalHint": "Gilt für alle Flows dieses virtuellen Servers; lesen mit {{example}}. Wird beim ersten Schreiben angelegt; ansehen und ändern unter Bot-Flows → Globale Variablen.",
+          "typeHint": "Ein Wert, der nicht zum Typ passt, beendet den Lauf, oder es geht am Fehlerausgang weiter, wenn er verbunden ist. Text nimmt wie bisher alles an.",
+          "typeHintGlobal": "Eine globale Variable behält ihren Typ (eingestellt auf der Karte Globale Variablen); dieser Typ gilt nur, wenn dieses Schreiben sie anlegt."
         },
         "actionGenerateCode": {
           "lengthLabel": "Länge",
@@ -5211,6 +5215,14 @@
     }
   },
   "components": {
+    "variableTypes": {
+      "label": "Typ",
+      "text": "Text",
+      "number": "Zahl",
+      "boolean": "Ja/Nein",
+      "list": "Liste",
+      "json": "JSON"
+    },
     "live": {
       "openSettings": "Einstellungen → Streaming",
       "thumbnailAlt": "Vorschau des Live-Streams",

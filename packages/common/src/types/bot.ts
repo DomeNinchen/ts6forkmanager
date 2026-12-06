@@ -1,3 +1,4 @@
+import type { VariableType } from '../utils/variable-types.js';
 // Bot Flow Types
 
 export interface FlowDefinition {
@@ -493,6 +494,11 @@ export interface VariableNodeData {
   variableName: string;
   /** 'global': a variable every flow of this virtual server shares ({{global.name}}). Default 'flow'. */
   scope?: VariableScope;
+  /**
+   * What a write must look like (default text). A flow variable takes this type; a global one keeps
+   * the type it has and takes this only when the write creates it.
+   */
+  varType?: VariableType;
   /** Not used when operation is 'get'. */
   value?: string;
   /** Only used when operation is 'get' - which temp.* slot to store the read value in. */
@@ -573,6 +579,7 @@ export interface GlobalVariableList {
     id: number;
     name: string;
     value: string;
+    type: VariableType;
     description: string | null;
     updatedAt: string;
     /** Flows of this virtual server that name it ({{global.name}}, or a Variable/List node set to global). */

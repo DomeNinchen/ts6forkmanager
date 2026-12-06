@@ -77,7 +77,7 @@ export interface FlowTestReport {
   eventData: Record<string, string>;
   steps: FlowTestStep[];
   /** Flow variables the run would change, with their stored value before. */
-  variables: { name: string; before: string; after: string }[];
+  variables: { name: string; before: string; after: string; type?: string }[];
   /** temp.* values at the end; `simulated`: set from a write or request the test did not carry out. */
   temp: { name: string; value: string; simulated: boolean }[];
   reads: number;
