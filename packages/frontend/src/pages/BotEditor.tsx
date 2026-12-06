@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import { useBot, useUpdateBot } from '@/hooks/use-bots';
 import { useServers, serverCapabilities } from '@/hooks/use-servers';
 import { SupportQueuePicker } from '@/components/bots/SupportQueuePicker';
-import { DEBOUNCE_MAX_SECONDS, RECORDING_TRIGGER_FIELDS, RETRY_EDITOR_TYPES, RETRY_MAX_ATTEMPTS, SUPPORT_TRIGGER_FIELDS, SWITCH_MAX_CASES } from '@ts6/common';
+import { DEBOUNCE_MAX_SECONDS, RECORDING_TRIGGER_FIELDS, VARIABLE_TYPES, RETRY_EDITOR_TYPES, RETRY_MAX_ATTEMPTS, SUPPORT_TRIGGER_FIELDS, SWITCH_MAX_CASES } from '@ts6/common';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -204,7 +204,8 @@ function getNodeMeta(type: string, t: TFunction, config?: Record<string, any>): 
   // (not on ~30 individual definitions above) so it applies uniformly;
   // excludes action_animatedChannel, whose lifecycle isn't per-execution
   // (empty outputs already).
-  if (type.startsWith('action_') && meta.handles.outputs.length > 0 && !meta.handles.outputs.includes('error')) {
+  // A Variable node's write can fail its type check (#50): same optional error output.
+  if ((type.startsWith('action_') || type === 'variable') && meta.handles.outputs.length > 0 && !meta.handles.outputs.includes('error')) {
     return { ...meta, handles: { ...meta.handles, outputs: [...meta.handles.outputs, 'error'] } };
   }
   return meta;
@@ -2557,10 +2558,24 @@ export default function BotEditor() {
                           <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="variableValue" value={selectedNodeData.config.storeAs || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, storeAs: e.target.value } } : n))} />
                         </div>
                       ) : (
+                        <>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('components.variableTypes.label')}</Label>
+                          <Select value={VARIABLE_TYPES.includes(selectedNodeData.config.varType) ? selectedNodeData.config.varType : 'text'} onValueChange={(v) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, varType: v } } : n))}>
+                            <SelectTrigger className="h-7 text-xs mt-1"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              {VARIABLE_TYPES.map((vt) => <SelectItem key={vt} value={vt}>{t(`components.variableTypes.${vt}`)}</SelectItem>)}
+                            </SelectContent>
+                          </Select>
+                          <p className="text-[9px] text-muted-foreground/60 mt-0.5">
+                            {t(selectedNodeData.config.scope === 'global' ? 'pages.botEditor.config.variable.typeHintGlobal' : 'pages.botEditor.config.variable.typeHint')}
+                          </p>
+                        </div>
                         <div>
                           <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.variable.valueExpressionLabel')}</Label>
                           <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="event.clid" value={selectedNodeData.config.value || selectedNodeData.config.varValue || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, value: e.target.value } } : n))} />
                         </div>
+                        </>
                       )}
                     </div>
                   )}

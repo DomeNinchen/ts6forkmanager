@@ -3,7 +3,7 @@ import type { ConnectionPool } from '../ts-client/connection-pool.js';
 import type { WebQueryClient } from '../ts-client/webquery-client.js';
 import type { VoiceBotManager } from '../voice/voice-bot-manager.js';
 import type { RankSystemService } from '../utils/rank-system.js';
-import { ExecutionContext } from './context.js';
+import { ExecutionContext, VariableTypeError, storedList } from './context.js';
 import type { WebSocketServer } from 'ws';
 import type {
   FlowDefinition, FlowNode, FlowEdge, NodeData,
@@ -24,7 +24,7 @@ import { botFlowAudience, sendToAudience } from '../utils/ws-audience.js';
 import { commaListsIntersect } from '../utils/group-match.js';
 import crypto from 'crypto';
 import {
-  isReadOnlyCommand, MASKED_VALUE, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
+  asVariableType, isReadOnlyCommand, MASKED_VALUE, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
 import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
@@ -599,10 +599,22 @@ export class FlowRunner {
           await this.log(ctx, node, 'info', `Variable '${shown}' read into temp.${storeAs} = '${current}'`);
         } else {
           const value = await ctx.resolveTemplate(varData.value || '');
-          switch (varData.operation) {
-            case 'set': await ctx.setVariable(name, value, scope); break;
-            case 'increment': await ctx.incrementVariable(name, value, scope); break;
-            case 'append': await ctx.appendVariable(name, value, scope); break;
+          const nodeType = varData.varType ? asVariableType(varData.varType) : undefined;
+          try {
+            switch (varData.operation) {
+              case 'set': await ctx.setVariable(name, value, scope, nodeType); break;
+              case 'increment': await ctx.incrementVariable(name, value, scope, nodeType); break;
+              case 'append': await ctx.appendVariable(name, value, scope, nodeType); break;
+            }
+          } catch (err: any) {
+            // A value that does not fit the type (#50): the error output when wired, like an action's; else the run fails with it.
+            const errorEdges = this.getOutgoingEdges(node.id, flowDef, 'error');
+            if (!(err instanceof VariableTypeError) || errorEdges.length === 0) throw err;
+            if (step) step.branch = 'error';
+            ctx.setTemp('lastError', err.message);
+            await this.log(ctx, node, 'warn', `${err.message}; following the error branch`);
+            await this.visitEdges(errorEdges, flowDef, tail, visitNode);
+            break;
           }
           await this.log(ctx, node, 'info', `Variable '${shown}' ${varData.operation} = '${value}'`);
         }
@@ -1860,13 +1872,19 @@ export class FlowRunner {
     const value = await ctx.resolveTemplate(data.value);
 
     const scope = data.scope === 'global' ? 'global' : 'flow';
-    await ctx.updateVariable(data.listName, (raw) => {
+    await ctx.updateVariable(data.listName, (raw, type) => {
       let items: string[];
-      try {
-        const parsed = raw ? JSON.parse(raw) : [];
-        items = Array.isArray(parsed) ? parsed.map(String) : [];
-      } catch {
-        items = [];
+      if (type === 'list') {
+        items = storedList(data.listName, raw);
+      } else if (type !== 'text') {
+        throw new VariableTypeError(`Variable '${data.listName}' is ${type}: List Membership needs a list`);
+      } else {
+        try {
+          const parsed = raw ? JSON.parse(raw) : [];
+          items = Array.isArray(parsed) ? parsed.map(String) : [];
+        } catch {
+          items = [];
+        }
       }
       if (data.operation === 'add') {
         if (!items.includes(value)) items.push(value);

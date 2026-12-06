@@ -430,6 +430,8 @@ model BotVariable {
   name   String
   value  String  @default("")
   scope  String  @default("flow")
+  /// text | number | boolean | list | json - checked on every write by a Variable node (see @ts6/common variable-types).
+  type   String  @default("text")
 
   @@unique([flowId, name, scope])
 }
@@ -443,6 +445,8 @@ model GlobalVariable {
   virtualServerId Int
   name            String
   value           String         @default("")
+  /// text | number | boolean | list | json - checked on every write (see @ts6/common variable-types).
+  type            String         @default("text")
   description     String?
   updatedAt       DateTime       @updatedAt
 
