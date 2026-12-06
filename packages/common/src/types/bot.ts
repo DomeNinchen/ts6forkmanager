@@ -419,6 +419,8 @@ export interface ListMembershipActionData {
   operation: 'add' | 'remove';
   /** Name of a persistent flow variable holding a JSON array - created automatically on first use. */
   listName: string;
+  /** 'global': the list is a variable every flow of this virtual server shares. Default 'flow'. */
+  scope?: VariableScope;
   /** Value to add/remove - goes through template resolution (e.g. {{event.client_unique_identifier}}). */
   value: string;
 }
@@ -482,11 +484,15 @@ export interface DelayNodeData {
 }
 
 // --- Variable ---
+export type VariableScope = 'flow' | 'global';
+
 export interface VariableNodeData {
   nodeType: 'variable';
   label: string;
   operation: 'set' | 'increment' | 'append' | 'get';
   variableName: string;
+  /** 'global': a variable every flow of this virtual server shares ({{global.name}}). Default 'flow'. */
+  scope?: VariableScope;
   /** Not used when operation is 'get'. */
   value?: string;
   /** Only used when operation is 'get' - which temp.* slot to store the read value in. */
@@ -559,4 +565,19 @@ export interface BotLogEntry {
   message: string;
   data: Record<string, any> | null;
   timestamp: string;
+}
+
+/** GET /api/servers/:configId/vs/:sid/global-variables: the virtual server's global flow variables. */
+export interface GlobalVariableList {
+  variables: Array<{
+    id: number;
+    name: string;
+    value: string;
+    description: string | null;
+    updatedAt: string;
+    /** Flows of this virtual server that name it ({{global.name}}, or a Variable/List node set to global). */
+    usedBy: Array<{ id: number; name: string }>;
+  }>;
+  /** Flows with a global variable whose name is built at run time: the "used by" lists cannot see those. */
+  dynamicNameFlows: Array<{ id: number; name: string }>;
 }

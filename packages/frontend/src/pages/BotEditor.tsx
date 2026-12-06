@@ -118,6 +118,23 @@ function getSmartActionNodes(t: TFunction): NodeTypeDef[] {
  * An example call for a webhook trigger, with the secret left as a placeholder. Signed: a shell
  * sketch that signs "<timestamp>.<body>" with HMAC-SHA256 the way the backend checks it.
  */
+/** Variable / List Membership node: a variable of this flow, or one every flow of the virtual server shares. */
+function VariableScopeField({ config, onChange }: { config: Record<string, any>; onChange: (scope: 'flow' | 'global') => void }) {
+  const { t } = useTranslation();
+  return (
+    <div>
+      <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.variable.scopeLabel')}</Label>
+      <Select value={config.scope === 'global' ? 'global' : 'flow'} onValueChange={(v) => onChange(v === 'global' ? 'global' : 'flow')}>
+        <SelectTrigger className="h-7 text-xs mt-1"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="flow">{t('pages.botEditor.config.variable.scopeFlow')}</SelectItem>
+          <SelectItem value="global">{t('pages.botEditor.config.variable.scopeGlobal')}</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}
+
 function webhookExample(method: string, url: string, signed: boolean): string {
   const post = method === 'POST';
   if (!signed) {
@@ -2524,9 +2541,15 @@ export default function BotEditor() {
                           </SelectContent>
                         </Select>
                       </div>
+                      <VariableScopeField config={selectedNodeData.config} onChange={(scope) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, scope } } : n))} />
                       <div>
                         <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.variable.variableNameLabel')}</Label>
                         <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="myVar" value={selectedNodeData.config.name || selectedNodeData.config.varName || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, name: e.target.value } } : n))} />
+                        {selectedNodeData.config.scope === 'global' && (
+                          <p className="text-[9px] text-muted-foreground/60 mt-0.5">
+                            {t('pages.botEditor.config.variable.scopeGlobalHint', { example: `{{global.${selectedNodeData.config.name || 'myVar'}}}`, interpolation: { escapeValue: false } })}
+                          </p>
+                        )}
                       </div>
                       {selectedNodeData.config.operation === 'get' ? (
                         <div>
@@ -2797,11 +2820,14 @@ export default function BotEditor() {
 
                   {selectedNodeData.type === 'action_listMembership' && (
                     <div className="space-y-2">
+                      <VariableScopeField config={selectedNodeData.config} onChange={(scope) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, scope } } : n))} />
                       <div>
                         <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.actionListMembership.listNameLabel')}</Label>
                         <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="ignoredClients" value={selectedNodeData.config.listName || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, listName: e.target.value } } : n))} />
                         <p className="text-[9px] text-muted-foreground/60 mt-0.5">
-                          {t('pages.botEditor.config.actionListMembership.listNameHintPrefix')}{(selectedNodeData.config.listName || 'ignoredClients')}{t('pages.botEditor.config.actionListMembership.listNameHintSuffix')}
+                          {selectedNodeData.config.scope === 'global'
+                            ? t('pages.botEditor.config.actionListMembership.listNameHintGlobal', { name: selectedNodeData.config.listName || 'ignoredClients', interpolation: { escapeValue: false } })
+                            : <>{t('pages.botEditor.config.actionListMembership.listNameHintPrefix')}{(selectedNodeData.config.listName || 'ignoredClients')}{t('pages.botEditor.config.actionListMembership.listNameHintSuffix')}</>}
                         </p>
                       </div>
                       <div>

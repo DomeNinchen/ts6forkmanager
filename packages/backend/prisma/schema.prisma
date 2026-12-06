@@ -370,7 +370,8 @@ model TsServerConfig {
   rankMembers     RankMember[]
   rankAdjustments RankAdjustment[]
   botFlows      BotFlow[]
-  botLogs       BotExecutionLog[]
+  globalVariables GlobalVariable[]
+  botLogs      BotExecutionLog[]
   musicBots     MusicBot[]
   songs         Song[]
   radioStations RadioStation[]
@@ -431,6 +432,21 @@ model BotVariable {
   scope  String  @default("flow")
 
   @@unique([flowId, name, scope])
+}
+
+/// A variable every flow of one virtual server shares ({{global.name}}). Created by the first
+/// flow that writes it or on the Global Variables page; deleted with the server connection.
+model GlobalVariable {
+  id              Int            @id @default(autoincrement())
+  serverConfigId  Int
+  serverConfig    TsServerConfig @relation(fields: [serverConfigId], references: [id], onDelete: Cascade)
+  virtualServerId Int
+  name            String
+  value           String         @default("")
+  description     String?
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([serverConfigId, virtualServerId, name])
 }
 
 model BotExecution {
