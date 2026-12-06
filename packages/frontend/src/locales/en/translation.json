@@ -382,6 +382,28 @@
       "createAdminAccount": "Create Admin Account"
     },
     "botList": {
+      "globalVariables": {
+        "title": "Global variables (virtual server {{sid}})",
+        "description": "Shared by every flow of this virtual server: read them with {{example}}, write them with a Variable node set to \"Global\". A flow creates one on its first write. No passwords or tokens in here: every bot operator can see them.",
+        "add": "New variable",
+        "empty": "No global variables yet.",
+        "name": "Name",
+        "value": "Value",
+        "usedBy": "Used by",
+        "changed": "Changed",
+        "note": "Note (optional)",
+        "unused": "no flow",
+        "edit": "Edit {{name}}",
+        "delete": "Delete {{name}}",
+        "nameRule": "Letters, digits, _ and - (at most 100). Cannot be changed later.",
+        "noSecrets": "Plain text, visible to everyone who may edit bot flows. No passwords or tokens.",
+        "saved": "Global variable saved",
+        "deleted": "Global variable deleted",
+        "saveFailed": "Could not save the global variable",
+        "deleteConfirm": "The value is gone. A flow that writes it again creates it anew.",
+        "deleteUsed": "Still used by: {{flows}}. They read an empty value until one of them writes it again.",
+        "dynamicHint": "These flows build a global variable name at run time, so \"Used by\" cannot list them: {{flows}}"
+      },
       "selectServerFirst": "Please select a server first",
       "querySecretHint": "Webhook calls with the secret in the address instead of the X-Webhook-Secret header, last on {{date}}. Details in the editor at the webhook trigger.",
       "created": "Bot created",
@@ -4224,7 +4246,11 @@
           "appendOption": "Append",
           "getOption": "Get (read into temp.*)",
           "variableNameLabel": "Variable Name",
-          "valueExpressionLabel": "Value (Expression)"
+          "valueExpressionLabel": "Value (Expression)",
+          "scopeLabel": "Scope",
+          "scopeFlow": "This flow",
+          "scopeGlobal": "Global (all flows of this virtual server)",
+          "scopeGlobalHint": "Shared by every flow on this virtual server; read it with {{example}}. Created on first write; see and change it under Bot Flows → Global Variables."
         },
         "actionGenerateCode": {
           "lengthLabel": "Length",
@@ -4282,6 +4308,7 @@
           "listNameLabel": "List Name",
           "listNameHintPrefix": "Persists across restarts. Check membership elsewhere with: contains(var.",
           "listNameHintSuffix": ", ...)",
+          "listNameHintGlobal": "Shared by every flow on this virtual server. Check membership elsewhere with: contains(global.{{name}}, ...)",
           "addOption": "Add",
           "removeOption": "Remove"
         },
@@ -5665,6 +5692,10 @@
         "name": {
           "desc": "Read variable by name",
           "example": "Counter: {{var.visit_count}}"
+        },
+        "global": {
+          "desc": "Read a global variable: shared by every flow of this virtual server (Variable node with scope \"Global\")",
+          "example": "Join counter that several flows share: global.joins_today"
         },
         "h1": "Actions for Variables",
         "actionSet": "<0>Set</0> — Set a variable to a fixed value or template",

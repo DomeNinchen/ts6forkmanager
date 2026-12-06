@@ -2,6 +2,22 @@ import { Parser } from 'expr-eval-fork';
 import type { PrismaClient } from '../generated/prisma/client.js';
 import { commaListHasExact } from '../utils/group-match.js';
 import type { FlowTestTrace } from './flow-test-trace.js';
+import type { VariableScope } from '@ts6/common';
+
+// shortcut: one backend process runs every flow, so an in-process queue per variable is enough;
+// a second process writing the same database would need a database-side lock.
+const variableLocks = new Map<string, Promise<unknown>>();
+
+/** Runs `fn` after every earlier call for the same key has finished (read-change-write without a lost update). */
+export function withVariableLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const run = (variableLocks.get(key) ?? Promise.resolve()).then(fn, fn);
+  const tail = run.catch(() => undefined);
+  variableLocks.set(key, tail);
+  void tail.then(() => { if (variableLocks.get(key) === tail) variableLocks.delete(key); });
+  return run;
+}
+
+export const globalVariableLockKey = (configId: number, sid: number, name: string) => `global:${configId}:${sid}:${name}`;
 
 function resolveDotPath(obj: any, path: string): any {
   const parts = path.split('.');
@@ -167,6 +183,8 @@ export class ExecutionContext {
       } else if (path.startsWith('var.')) {
         const name = path.substring(4);
         value = await this.getVariable(name);
+      } else if (path.startsWith('global.')) {
+        value = await this.getVariable(path.substring(7), 'global');
       } else if (path.startsWith('temp.')) {
         const dotPath = path.substring(5);
         // Support nested access: temp.server.virtualserver_clientsonline
@@ -212,7 +230,7 @@ export class ExecutionContext {
 
   async evaluateCondition(expression: string): Promise<boolean> {
     try {
-      const scope = await this.buildExpressionScope();
+      const scope = await this.buildExpressionScope(/\bglobal\./.test(expression));
       const result = this.exprParser.evaluate(expression, scope);
       return !!result;
     } catch (err: any) {
@@ -222,43 +240,61 @@ export class ExecutionContext {
     }
   }
 
-  async getVariable(name: string): Promise<string> {
-    const written = this.trace?.vars.get(name);
+  async getVariable(name: string, scope: VariableScope = 'flow'): Promise<string> {
+    // A test keeps its writes in the trace; a global one under "global.<name>", as the report shows it.
+    const written = this.trace?.vars.get(scope === 'global' ? `global.${name}` : name);
     if (written !== undefined) return written;
-    const record = await this.prisma.botVariable.findFirst({
-      where: { flowId: this.flowId, name, scope: 'flow' },
-    });
+    const record = scope === 'global'
+      ? await this.prisma.globalVariable.findFirst({ where: { serverConfigId: this.configId, virtualServerId: this.sid, name } })
+      : await this.prisma.botVariable.findFirst({ where: { flowId: this.flowId, name, scope: 'flow' } });
     return record?.value ?? '';
   }
 
-  async setVariable(name: string, value: string): Promise<void> {
-    if (this.trace) return this.trace.setVariable(name, await this.getVariable(name), value);
-    const existing = await this.prisma.botVariable.findFirst({
-      where: { flowId: this.flowId, name, scope: 'flow' },
-    });
+  async setVariable(name: string, value: string, scope: VariableScope = 'flow'): Promise<void> {
+    await this.updateVariable(name, () => value, scope);
+  }
 
-    if (existing) {
-      await this.prisma.botVariable.update({
-        where: { id: existing.id },
-        data: { value },
-      });
-    } else {
-      await this.prisma.botVariable.create({
-        data: { flowId: this.flowId, name, value, scope: 'flow' },
-      });
+  /**
+   * Read, change and write one variable with no other write to it in between (see withVariableLock),
+   * so two runs counting up at once both count. Returns the new value.
+   */
+  async updateVariable(name: string, change: (current: string) => string, scope: VariableScope = 'flow'): Promise<string> {
+    if (this.trace) {
+      const current = await this.getVariable(name, scope);
+      const next = change(current);
+      this.trace.setVariable(scope === 'global' ? `global.${name}` : name, current, next);
+      return next;
     }
+    const key = scope === 'global' ? globalVariableLockKey(this.configId, this.sid, name) : `flow:${this.flowId}:${name}`;
+    return withVariableLock(key, async () => {
+      const next = change(await this.getVariable(name, scope));
+      if (scope === 'global') {
+        await this.prisma.globalVariable.upsert({
+          where: { serverConfigId_virtualServerId_name: { serverConfigId: this.configId, virtualServerId: this.sid, name } },
+          create: { serverConfigId: this.configId, virtualServerId: this.sid, name, value: next },
+          update: { value: next },
+        });
+        return next;
+      }
+      const existing = await this.prisma.botVariable.findFirst({
+        where: { flowId: this.flowId, name, scope: 'flow' },
+      });
+      if (existing) {
+        await this.prisma.botVariable.update({ where: { id: existing.id }, data: { value: next } });
+      } else {
+        await this.prisma.botVariable.create({ data: { flowId: this.flowId, name, value: next, scope: 'flow' } });
+      }
+      return next;
+    });
   }
 
-  async incrementVariable(name: string, amount: string): Promise<void> {
-    const current = await this.getVariable(name);
-    const currentNum = parseFloat(current) || 0;
+  async incrementVariable(name: string, amount: string, scope: VariableScope = 'flow'): Promise<string> {
     const increment = parseFloat(amount) || 0;
-    await this.setVariable(name, String(currentNum + increment));
+    return this.updateVariable(name, (current) => String((parseFloat(current) || 0) + increment), scope);
   }
 
-  async appendVariable(name: string, value: string): Promise<void> {
-    const current = await this.getVariable(name);
-    await this.setVariable(name, current + value);
+  async appendVariable(name: string, value: string, scope: VariableScope = 'flow'): Promise<string> {
+    return this.updateVariable(name, (current) => current + value, scope);
   }
 
   setTemp(name: string, value: any): void {
@@ -286,7 +322,7 @@ export class ExecutionContext {
     this.nodeVisits = state.nodeVisits ?? 0;
   }
 
-  private async buildExpressionScope(): Promise<Record<string, any>> {
+  private async buildExpressionScope(withGlobals: boolean): Promise<Record<string, any>> {
     // Build event namespace
     const event: Record<string, any> = {};
     for (const [key, val] of Object.entries(this.eventData)) {
@@ -299,10 +335,18 @@ export class ExecutionContext {
     const varRecords = await this.prisma.botVariable.findMany({
       where: { flowId: this.flowId, scope: 'flow' },
     });
+    // Read only when the expression names one: most conditions do not, and it saves a query each.
+    const globalRecords = withGlobals
+      ? await this.prisma.globalVariable.findMany({ where: { serverConfigId: this.configId, virtualServerId: this.sid } })
+      : [];
     const vars: Record<string, any> = {};
-    for (const { name, value } of [...varRecords, ...[...(this.trace?.vars ?? [])].map(([name, value]) => ({ name, value }))]) {
-      const num = Number(value);
-      vars[name] = isNaN(num) ? value : num;
+    const global: Record<string, any> = {};
+    const asValue = (value: string) => { const num = Number(value); return isNaN(num) ? value : num; };
+    for (const { name, value } of varRecords) vars[name] = asValue(value);
+    for (const { name, value } of globalRecords) global[name] = asValue(value);
+    for (const [name, value] of this.trace?.vars ?? []) {
+      if (name.startsWith('global.')) global[name.substring(7)] = asValue(value);
+      else vars[name] = asValue(value);
     }
 
     // Build temp namespace
@@ -319,6 +363,6 @@ export class ExecutionContext {
       time[k] = isNaN(num) ? v : num;
     }
 
-    return { event, var: vars, temp, time };
+    return { event, var: vars, global, temp, time };
   }
 }

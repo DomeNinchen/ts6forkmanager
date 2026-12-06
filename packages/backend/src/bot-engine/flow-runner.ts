@@ -589,20 +589,22 @@ export class FlowRunner {
       case 'variable': {
         const varData = node.data as VariableNodeData;
         const name = await ctx.resolveTemplate(varData.variableName);
+        const scope = varData.scope === 'global' ? 'global' : 'flow';
+        const shown = scope === 'global' ? `global.${name}` : name;
 
         if (varData.operation === 'get') {
-          const current = await ctx.getVariable(name);
+          const current = await ctx.getVariable(name, scope);
           const storeAs = varData.storeAs || 'variableValue';
           ctx.setTemp(storeAs, current);
-          await this.log(ctx, node, 'info', `Variable '${name}' read into temp.${storeAs} = '${current}'`);
+          await this.log(ctx, node, 'info', `Variable '${shown}' read into temp.${storeAs} = '${current}'`);
         } else {
           const value = await ctx.resolveTemplate(varData.value || '');
           switch (varData.operation) {
-            case 'set': await ctx.setVariable(name, value); break;
-            case 'increment': await ctx.incrementVariable(name, value); break;
-            case 'append': await ctx.appendVariable(name, value); break;
+            case 'set': await ctx.setVariable(name, value, scope); break;
+            case 'increment': await ctx.incrementVariable(name, value, scope); break;
+            case 'append': await ctx.appendVariable(name, value, scope); break;
           }
-          await this.log(ctx, node, 'info', `Variable '${name}' ${varData.operation} = '${value}'`);
+          await this.log(ctx, node, 'info', `Variable '${shown}' ${varData.operation} = '${value}'`);
         }
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef), flowDef, tail, visitNode);
         break;
@@ -1857,23 +1859,24 @@ export class FlowRunner {
     if (!data.listName) throw new Error('List Membership: a list name is required');
     const value = await ctx.resolveTemplate(data.value);
 
-    const raw = await ctx.getVariable(data.listName);
-    let items: string[];
-    try {
-      const parsed = raw ? JSON.parse(raw) : [];
-      items = Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch {
-      items = [];
-    }
-
-    if (data.operation === 'add') {
-      if (!items.includes(value)) items.push(value);
-    } else {
-      items = items.filter((v) => v !== value);
-    }
-
-    await ctx.setVariable(data.listName, JSON.stringify(items));
-    await this.log(ctx, null, 'info', `${data.operation === 'add' ? 'Added to' : 'Removed from'} list '${data.listName}': ${value}`);
+    const scope = data.scope === 'global' ? 'global' : 'flow';
+    await ctx.updateVariable(data.listName, (raw) => {
+      let items: string[];
+      try {
+        const parsed = raw ? JSON.parse(raw) : [];
+        items = Array.isArray(parsed) ? parsed.map(String) : [];
+      } catch {
+        items = [];
+      }
+      if (data.operation === 'add') {
+        if (!items.includes(value)) items.push(value);
+      } else {
+        items = items.filter((v) => v !== value);
+      }
+      return JSON.stringify(items);
+    }, scope);
+    const list = scope === 'global' ? `global.${data.listName}` : data.listName;
+    await this.log(ctx, null, 'info', `${data.operation === 'add' ? 'Added to' : 'Removed from'} list '${list}': ${value}`);
   }
 
 }

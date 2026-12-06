@@ -382,6 +382,28 @@
       "createAdminAccount": "Admin-Konto erstellen"
     },
     "botList": {
+      "globalVariables": {
+        "title": "Globale Variablen (virtueller Server {{sid}})",
+        "description": "Gelten für alle Flows dieses virtuellen Servers: lesen mit {{example}}, schreiben mit einem Variable-Knoten auf „Global“. Ein Flow legt sie beim ersten Schreiben an. Keine Passwörter oder Tokens hier: alle Bot-Operatoren sehen sie.",
+        "add": "Neue Variable",
+        "empty": "Noch keine globalen Variablen.",
+        "name": "Name",
+        "value": "Wert",
+        "usedBy": "Genutzt von",
+        "changed": "Geändert",
+        "note": "Notiz (optional)",
+        "unused": "kein Flow",
+        "edit": "{{name}} bearbeiten",
+        "delete": "{{name}} löschen",
+        "nameRule": "Buchstaben, Ziffern, _ und - (höchstens 100). Später nicht änderbar.",
+        "noSecrets": "Klartext, sichtbar für alle, die Bot-Flows bearbeiten dürfen. Keine Passwörter oder Tokens.",
+        "saved": "Globale Variable gespeichert",
+        "deleted": "Globale Variable gelöscht",
+        "saveFailed": "Globale Variable konnte nicht gespeichert werden",
+        "deleteConfirm": "Der Wert ist weg. Schreibt ein Flow sie wieder, wird sie neu angelegt.",
+        "deleteUsed": "Noch genutzt von: {{flows}}. Sie lesen einen leeren Wert, bis einer davon sie wieder schreibt.",
+        "dynamicHint": "Diese Flows setzen den Namen einer globalen Variable erst beim Lauf zusammen, „Genutzt von“ kann sie nicht zuordnen: {{flows}}"
+      },
       "selectServerFirst": "Bitte zuerst einen Server auswählen",
       "querySecretHint": "Webhook-Aufrufe mit dem Secret in der Adresse statt im Header X-Webhook-Secret, zuletzt {{date}}. Details im Editor am Webhook-Auslöser.",
       "created": "Bot erstellt",
@@ -4224,7 +4246,11 @@
           "appendOption": "Anhängen",
           "getOption": "Lesen (in temp.* einlesen)",
           "variableNameLabel": "Variablenname",
-          "valueExpressionLabel": "Wert (Ausdruck)"
+          "valueExpressionLabel": "Wert (Ausdruck)",
+          "scopeLabel": "Bereich",
+          "scopeFlow": "Dieser Flow",
+          "scopeGlobal": "Global (alle Flows dieses virtuellen Servers)",
+          "scopeGlobalHint": "Gilt für alle Flows dieses virtuellen Servers; lesen mit {{example}}. Wird beim ersten Schreiben angelegt; ansehen und ändern unter Bot-Flows → Globale Variablen."
         },
         "actionGenerateCode": {
           "lengthLabel": "Länge",
@@ -4282,6 +4308,7 @@
           "listNameLabel": "Listenname",
           "listNameHintPrefix": "Bleibt über Neustarts erhalten. Mitgliedschaft anderswo prüfen mit: contains(var.",
           "listNameHintSuffix": ", ...)",
+          "listNameHintGlobal": "Gilt für alle Flows dieses virtuellen Servers. Mitgliedschaft anderswo prüfen mit: contains(global.{{name}}, ...)",
           "addOption": "Hinzufügen",
           "removeOption": "Entfernen"
         },
@@ -5665,6 +5692,10 @@
         "name": {
           "desc": "Variable per Name lesen",
           "example": "Zähler: {{var.visit_count}}"
+        },
+        "global": {
+          "desc": "Globale Variable lesen: gilt für alle Flows dieses virtuellen Servers (Variable-Knoten mit Bereich „Global“)",
+          "example": "Join-Zähler, den mehrere Flows teilen: global.joins_today"
         },
         "h1": "Aktionen für Variablen",
         "actionSet": "<0>Setzen</0> — Variable auf einen festen Wert oder ein Template setzen",
