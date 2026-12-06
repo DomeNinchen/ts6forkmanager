@@ -20,9 +20,9 @@ export interface FlowEdge {
   label?: string;
 }
 
-export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit' | 'switch';
+export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit' | 'switch' | 'debounce';
 
-export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData | SwitchNodeData;
+export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData | SwitchNodeData | DebounceNodeData;
 
 // --- Trigger Types ---
 export type TriggerNodeData =
@@ -456,6 +456,22 @@ export interface SwitchNodeData {
   nodeType: 'switch';
   label: string;
   cases: string[];
+}
+
+// --- Debounce ---
+/** Longest quiet time a Debounce node waits for. */
+export const DEBOUNCE_MAX_SECONDS = 300;
+/**
+ * Lets a burst of runs through once: a run waits `waitSeconds`; another run with the same `key`
+ * (a template; empty = one for the node) arriving meanwhile ends the waiting one (completed,
+ * merged) and waits afresh. The last one goes on with its own event data and temp.debounceCount.
+ * Kept in memory: a backend restart interrupts the waiting run.
+ */
+export interface DebounceNodeData {
+  nodeType: 'debounce';
+  label: string;
+  key: string;
+  waitSeconds: number;
 }
 
 // --- Delay ---
