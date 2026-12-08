@@ -42,6 +42,7 @@ model User {
   recoveryCodes  RecoveryCode[]
   trustedDevices TrustedDevice[]
   settings       UserSetting[]
+  telegramLink   TelegramLink?
 }
 
 // Per-user settings that follow the account to every browser (dashboard layout, ...): one row
@@ -1115,4 +1116,18 @@ model RankAdjustment {
   serverConfig   TsServerConfig @relation(fields: [serverConfigId], references: [id], onDelete: Cascade)
 
   @@index([serverConfigId, sid, cldbid])
+}
+
+// A manager user's Telegram account for the Telegram bot (issue #506): linked with a one-time code
+// the user makes in their own settings and sends to the bot. The bot then acts with exactly this
+// user's role and server access. One Telegram account per user and one user per Telegram account.
+// telegramUserId is text: Telegram ids have up to 52 bits, more than Prisma's Int holds.
+model TelegramLink {
+  id               Int      @id @default(autoincrement())
+  userId           Int      @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  telegramUserId   String   @unique
+  telegramUsername String?
+  telegramName     String
+  createdAt        DateTime @default(now())
 }

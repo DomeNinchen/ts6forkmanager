@@ -36,6 +36,7 @@ export const USER_PERMISSIONS = [
   'music.manage',       // music bots, library, playlists, radio stations, chat-command permissions
   'bots.manage',        // bot flows
   'ranks.manage',       // the rank system: settings, taking over old rank flows (it gives server groups)
+  'telegram.use',       // control the server through the Telegram bot (each action still needs its own permission)
 ] as const;
 
 export type UserPermission = (typeof USER_PERMISSIONS)[number];

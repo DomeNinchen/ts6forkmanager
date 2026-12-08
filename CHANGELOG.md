@@ -4,9 +4,11 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.151.1 · frontend 3.178.1 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.152.0 · frontend 3.179.0 · sidecar 2.6.2**
 
 ### New Features
+
+- **Telegram bot (first part)** — An optional bot that will serve as a small remote control in a private Telegram chat; off by default. Under **Settings → Telegram** an admin switches it on, enters the token of a bot made with @BotFather (stored encrypted, never shown again) and sees whether it runs and which Telegram accounts are linked. Users link their own Telegram account under **Settings → Account** with a one-time code (valid 10 minutes, once) that they send to the bot; the bot then acts with exactly their role and server access, checked on every message, and only in private chats. It connects outward only (no public address needed). This first part brings the linking and `/help` and `/unlink`; the server functions (online list, move, kick, server groups, messages) follow. Linking and unlinking are in the change log, marked "via Telegram". Using it needs the new permission **Use the Telegram bot**. *backend 2.152.0, frontend 3.179.0*
 
 - **Types for bot-flow variables** — A Variable node can now give its variable a type: Text (the default, so existing flows behave as before), Number, Yes/No, List or JSON. Every write is checked: a value that does not fit stops the run with a clear message in the execution log, or continues on the node's new error output when it is connected (with the message in `{{temp.lastError}}`). Increment is refused on Yes/No, List and JSON, Append adds an item to a list, and conditions see numbers, yes/no and lists as such (for example `length(var.items) == 2`). Global variables keep the type set on the **Global variables** card, where it is chosen when creating one and checked on every change; a flow test shows each variable's type. *backend 2.151.0, frontend 3.178.0* [#504](https://github.com/DomeNinchen/ts6forkmanager/pull/504)
 - **Global variables for bot flows** — Flows of one virtual server can now share values: a Variable or List Membership node set to the new scope **Global** writes a variable every flow there can read with `{{global.name}}` (or `global.name` in conditions), for example a join counter one flow counts up and another shows in a channel name. A flow creates a global variable on its first write; the new **Global variables** card on the **Bot Flows** page lists them with value, last change and the flows that use them, and lets you create, change and delete them. They need the same permission as the flows (**Bot flows**) and access to the virtual server; they are plain text, so no passwords or tokens belong there. A flow test writes them only into its report. *backend 2.150.0, frontend 3.177.0* [#503](https://github.com/DomeNinchen/ts6forkmanager/pull/503)
@@ -56,6 +58,7 @@ Versions at the end of the month: **backend 2.151.1 · frontend 3.178.1 · sidec
 
 **Users & roles**
 
+- The new permission **Use the Telegram bot** is held by **Server Admin** by default; if you changed the Server Admin role before, tick it there by hand under Settings → Roles. Every action through the bot still needs its own permission.
 - The new permission **Rank system** gives server groups automatically, so it counts as one that can raise privileges: custom roles cannot hold it. **Server Admin** has it by default; if you changed the Server Admin role before, tick it there by hand under Settings → Roles. [#487](https://github.com/DomeNinchen/ts6forkmanager/pull/487)
 
 ### Updating
