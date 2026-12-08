@@ -97,10 +97,29 @@ export function isSecretConfigKey(key: string): boolean {
 /** Header values that never carry a credential; every other header value is emptied on export. */
 const HARMLESS_HEADERS: ReadonlySet<string> = new Set(['content-type', 'accept', 'accept-language', 'user-agent']);
 
+/**
+ * A parameter name in a URL query or a request body that carries a credential. Wider than
+ * isSecretConfigKey: a node setting called `key` is a rate-limit key, a query parameter `key` is an API key.
+ */
+function isSecretParamKey(key: string): boolean {
+  return isSecretConfigKey(key) || /^(?:key|auth|authorization|sig|signature|pass|pwd)$|[_-]key$|accesskey$/i.test(key);
+}
+
 /** key=value pairs in a URL query or a form body whose key is secret-looking get an empty value. */
 function blankSecretPairs(text: string): string {
   return text.replace(/(^|[?&])([^=&#?\s]+)=([^&#]*)/g, (pair, sep: string, key: string, value: string) =>
-    value !== '' && isSecretConfigKey(decodeURIComponentSafe(key)) ? `${sep}${key}=` : pair);
+    value !== '' && isSecretParamKey(decodeURIComponentSafe(key)) ? `${sep}${key}=` : pair);
+}
+
+/** Webhook and bot addresses whose token is a path segment (Discord, Slack, Telegram): the token is emptied. */
+const PATH_TOKEN_PATTERNS: ReadonlyArray<RegExp> = [
+  /(\/api(?:\/v\d+)?\/webhooks\/\d+\/)[^/?#]+/i,
+  /(hooks\.slack\.com\/services\/[^/?#]+\/[^/?#]+\/)[^/?#]+/i,
+  /(\/bot)\d+:[\w-]+/,
+];
+
+function blankPathTokens(url: string): string {
+  return PATH_TOKEN_PATTERNS.reduce((u, pattern) => u.replace(pattern, '$1'), url);
 }
 
 function decodeURIComponentSafe(s: string): string {
@@ -117,7 +136,7 @@ function blankSecretKeysDeep(value: unknown): { value: unknown; changed: boolean
   let changed = false;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
-    if (isSecretConfigKey(k) && v !== '' && v != null && typeof v !== 'object') { out[k] = ''; changed = true; continue; }
+    if (isSecretParamKey(k) && v !== '' && v != null && typeof v !== 'object') { out[k] = ''; changed = true; continue; }
     const r = blankSecretKeysDeep(v);
     out[k] = r.value;
     changed ||= r.changed;
@@ -128,7 +147,7 @@ function blankSecretKeysDeep(value: unknown): { value: unknown; changed: boolean
 /**
  * Empties everything secret in the nodes' settings (in place) and returns where:
  * every HTTP header value but HARMLESS_HEADERS, every secret-looking setting at any depth (passwords,
- * webhook secret, tokens in WebQuery params), credentials and secret query
+ * webhook secret, tokens in WebQuery params), credentials, path tokens and secret query
  * parameters in URLs, and secret keys in JSON or form bodies.
  */
 export function stripFlowSecrets(nodes: FlowTemplateNode[]): FlowTemplateTarget[] {
@@ -148,7 +167,7 @@ export function stripFlowSecrets(nodes: FlowTemplateNode[]): FlowTemplateTarget[
         if (value === '' || value == null || typeof value === 'object') continue;
         if (isSecretConfigKey(key)) { obj[key] = ''; found.push({ node: node.id, field: path }); continue; }
         if (!prefix && key === 'url' && typeof value === 'string') {
-          const cleaned = blankSecretPairs(value.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@?#]*@/i, '$1'));
+          const cleaned = blankSecretPairs(blankPathTokens(value).replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@?#]*@/i, '$1'));
           if (cleaned !== value) { obj[key] = cleaned; found.push({ node: node.id, field: path }); }
           continue;
         }
