@@ -1130,6 +1130,9 @@ model TelegramLink {
   telegramUserId   String   @unique
   telegramUsername String?
   telegramName     String
+  // The virtual server the chat works on, chosen with /server (his decision 6: remembered until changed).
+  serverConfigId   Int?
+  sid              Int?
   createdAt        DateTime @default(now())
 }
 

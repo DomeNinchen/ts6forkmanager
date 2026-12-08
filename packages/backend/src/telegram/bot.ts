@@ -6,6 +6,7 @@ import { TelegramApi, TelegramApiError, type TgMessage, type TgUpdate, type TgUs
 import { TelegramLinkCodes } from './link-codes.js';
 import { getTelegramSettings, getTelegramToken } from './settings.js';
 import { COMMAND_MENU, langOf, textsFor } from './texts.js';
+import type { ChatContext, TelegramChat } from './chat.js';
 
 // The Telegram bot (issue #506): long polling with getUpdates (his decision 2) - only outgoing requests
 // to Telegram, no public endpoint. One loop, started at boot and after every settings change, stopped
@@ -29,6 +30,8 @@ export interface TelegramCaller {
 interface Deps {
   prisma: PrismaClient;
   codes: TelegramLinkCodes;
+  /** The conversation of a linked user (online list, actions); without it only linking works. */
+  chat?: TelegramChat;
   /** Waits between retries; replaced in the tests. */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -154,9 +157,12 @@ export class TelegramBot {
 
   /** One update. Public for the tests. */
   async handleUpdate(api: TelegramCaller, update: TgUpdate): Promise<void> {
-    if (update.callback_query) {
-      // No buttons yet (stage 2); answered anyway, or the user's Telegram app keeps showing a spinner.
-      await api.call('answerCallbackQuery', { callback_query_id: update.callback_query.id });
+    const cb = update.callback_query;
+    if (cb) {
+      // Always answered, or the user's Telegram app keeps showing a spinner on the button.
+      await api.call('answerCallbackQuery', { callback_query_id: cb.id });
+      const ctx = await this.linkedContext(api, cb.from, cb.message);
+      if (ctx && this.deps.chat) await this.deps.chat.button(ctx, String(cb.data ?? ''));
       return;
     }
     const msg = update.message;
@@ -214,7 +220,37 @@ export class TelegramBot {
     if (!user.enabled) return void await reply(t.disabled);
     if (!mayRole(user.role, 'telegram.use')) return void await reply(t.noPermission);
     if (cmd?.command === 'start') return void await reply(t.greeting(user.username));
+    const chat = this.deps.chat;
+    if (chat) {
+      const ctx = this.context(api, msg.chat.id, undefined, link, t);
+      if (cmd ? await chat.command(ctx, cmd.command, cmd.args) : await chat.text(ctx, msg.text ?? '')) return;
+    }
     await reply(t.unknownCommand);
+  }
+
+  /** A button press of a linked, enabled user with telegram.use in a private chat; null (ignored) otherwise. */
+  private async linkedContext(api: TelegramCaller, from: TgUser, message: TgMessage | undefined): Promise<ChatContext | null> {
+    if (!message || message.chat.type !== 'private' || from.is_bot) return null;
+    const link = await this.deps.prisma.telegramLink.findUnique({ where: { telegramUserId: String(from.id) }, include: { user: true } });
+    if (!link) return null;
+    const t = textsFor(langOf(link.user.language, from.language_code));
+    if (!link.user.enabled || !mayRole(link.user.role, 'telegram.use')) {
+      await api.call('sendMessage', { chat_id: message.chat.id, text: link.user.enabled ? t.noPermission : t.disabled });
+      return null;
+    }
+    return this.context(api, message.chat.id, message.message_id, link, t);
+  }
+
+  private context(
+    api: TelegramCaller, chatId: number, messageId: number | undefined,
+    link: { id: number; serverConfigId: number | null; sid: number | null; user: { id: number; username: string; role: string } },
+    t: ReturnType<typeof textsFor>,
+  ): ChatContext {
+    return {
+      api, chatId, messageId, t, linkId: link.id,
+      user: { id: link.user.id, username: link.user.username, role: link.user.role },
+      selected: { configId: link.serverConfigId, sid: link.sid },
+    };
   }
 
   /** Changes made in the chat go into the change log like the web's, marked "via Telegram". */

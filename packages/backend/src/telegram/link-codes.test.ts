@@ -49,6 +49,6 @@ test('api address and token checks', () => {
   assert.equal(normalizeApiBaseUrl('ftp://x'), null);
   assert.equal(normalizeApiBaseUrl('https://user:pw@x'), null);
   assert.equal(normalizeApiBaseUrl('https://x/?a=1'), null);
-  assert.equal(isPlausibleToken('123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw'), true);
+  assert.equal(isPlausibleToken('123456789:TEST_ONLY_not_a_real_bot_token_000'), true);
   assert.equal(isPlausibleToken('not a token'), false);
 });
