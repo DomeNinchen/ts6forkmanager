@@ -175,7 +175,7 @@ test('a button press is always answered', async () => {
 
 // --- The whole loop against a local stand-in of the Bot API ---------------------------------------
 
-const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+const TOKEN = '123456789:TEST_ONLY_not_a_real_bot_token_000';
 
 async function stubApi(handler: (method: string, body: any) => { status?: number; json: any } | Promise<{ status?: number; json: any }>) {
   const paths: string[] = [];

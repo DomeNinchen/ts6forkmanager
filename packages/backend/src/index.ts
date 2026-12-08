@@ -31,6 +31,8 @@ import { RaidProtectionService } from './utils/raid-protection.js';
 import { RankSystemService } from './utils/rank-system.js';
 import { TelegramBot } from './telegram/bot.js';
 import { TelegramLinkCodes } from './telegram/link-codes.js';
+import { TelegramChat } from './telegram/chat.js';
+import { TelegramActions } from './telegram/actions.js';
 import { GeoIpService } from './utils/geoip.js';
 import { canonicalAddress, clientIpOfUpgrade, IpBanService } from './utils/ip-bans.js';
 import { TsBanLookup } from './utils/ts-ip-ban.js';
@@ -257,7 +259,8 @@ async function main() {
   await rankSystem.start();
   // The Telegram bot (issue #506), if switched on. Not awaited beyond reading its settings: it talks to Telegram in its own loop.
   const telegramCodes = new TelegramLinkCodes();
-  const telegramBot = new TelegramBot({ prisma, codes: telegramCodes });
+  const telegramChat = new TelegramChat(prisma, new TelegramActions(prisma, connectionPool));
+  const telegramBot = new TelegramBot({ prisma, codes: telegramCodes, chat: telegramChat });
   app.locals.telegramCodes = telegramCodes;
   app.locals.telegramBot = telegramBot;
   await telegramBot.start();
