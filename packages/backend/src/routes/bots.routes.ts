@@ -3,8 +3,9 @@ import { requirePermission, requireRole } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error-handler.js';
 import { grantCovers, grantOf, type Grant } from '../utils/vs-access.js';
 import { flowLogicKey, withStoredImport } from '../utils/flow-approval.js';
+import { assertSecretFields, assertSecretsExist, missingSecrets } from '../utils/bot-secrets.js';
 import {
-  FLOW_TEST_MAX_FLOW_BYTES, FLOW_TEST_MAX_FORCED, flowToTemplate, flowTemplateUpdate, flowTemplateWarnings, parseFlowTemplate, templateToFlowData,
+  FLOW_TEST_MAX_FLOW_BYTES, FLOW_TEST_MAX_FORCED, flowToTemplate, renameFlowSecrets, SECRET_NAME_PATTERN, flowTemplateUpdate, flowTemplateWarnings, parseFlowTemplate, templateToFlowData,
   type FlowTemplateFile, type FlowTemplateUpdate, type ImportedTemplateRef,
 } from '@ts6/common';
 
@@ -118,6 +119,7 @@ botRoutes.post('/', requirePermission('bots.manage'), async (req: Request, res: 
     if (!serverConfig) {
       return res.status(400).json({ error: `Server config ${parsedConfigId} does not exist` });
     }
+    if (flowData) assertSecretFields(flowData);
 
     const bot = await prisma.botFlow.create({
       data: {
@@ -147,6 +149,7 @@ botRoutes.put('/:botId', requirePermission('bots.manage'), async (req: Request, 
     // admin again, so a running one is switched off (his decision 5).
     let approvalRevoked = false;
     if (req.body.flowData !== undefined) {
+      assertSecretFields(req.body.flowData);
       const stored = JSON.parse(existing.flowData);
       const next = withStoredImport(req.body.flowData ?? {}, stored);
       data.flowData = JSON.stringify(next);
@@ -163,6 +166,10 @@ botRoutes.put('/:botId', requirePermission('bots.manage'), async (req: Request, 
     if (data.serverConfigId !== undefined || data.virtualServerId !== undefined) {
       // Moving it: they need access to where it goes, too.
       await assertServerAccess(req, prisma, data.serverConfigId ?? existing.serverConfigId, data.virtualServerId ?? existing.virtualServerId);
+    }
+    // A flow that stays switched on must find every secret it names where it will run.
+    if (existing.enabled && !approvalRevoked && (data.flowData !== undefined || data.serverConfigId !== undefined || data.virtualServerId !== undefined)) {
+      await assertSecretsExist(prisma, data.serverConfigId ?? existing.serverConfigId, data.virtualServerId ?? existing.virtualServerId, JSON.parse(data.flowData ?? existing.flowData));
     }
 
     const bot = await prisma.botFlow.update({
@@ -211,6 +218,8 @@ botRoutes.post('/:botId/enable', requirePermission('bots.manage'), async (req: R
       throw new AppError(403, 'An imported flow must be approved by an admin: an admin has to enable it', undefined, 'APPROVAL_REQUIRED');
     }
     if (!existing.enabled && reallyDeletingNodes(JSON.parse(existing.flowData)).length && req.body?.confirmDeletes !== true) throw confirmDeletesError();
+    // Stays off until every secret it names exists on its virtual server (an import whose secrets are not assigned yet).
+    await assertSecretsExist(prisma, existing.serverConfigId, existing.virtualServerId, JSON.parse(existing.flowData));
     await prisma.botFlow.update({ where: { id: botId }, data: { enabled: true, ...(approve ? { approvedAt: new Date(), approvedBy: req.user!.username } : {}) } });
 
     // Enable in bot engine
@@ -332,15 +341,22 @@ botRoutes.post('/import/preview', requireRole('admin'), async (req: Request, res
 botRoutes.post('/import', requireRole('admin'), async (req: Request, res: Response, next) => {
   try {
     const prisma = req.app.locals.prisma;
-    const { values = {}, name } = req.body ?? {};
+    const { values = {}, name, secretMap = {} } = req.body ?? {};
     if (typeof values !== 'object' || values === null || Array.isArray(values) || Object.values(values).some((v) => typeof v !== 'string')) {
       throw new AppError(400, 'values must map input keys to texts');
+    }
+    // Each secret the file names -> the secret of the target virtual server it stands for (his decision 4).
+    if (typeof secretMap !== 'object' || secretMap === null || Array.isArray(secretMap)
+      || Object.entries(secretMap).some(([k, v]) => !SECRET_NAME_PATTERN.test(k) || typeof v !== 'string' || !SECRET_NAME_PATTERN.test(v))) {
+      throw new AppError(400, 'secretMap must map secret names to secret names');
     }
     const request = await readImportRequest(req, res);
     if (!request) return;
     const { template, configId: parsedConfigId, sid: parsedSid } = request;
 
-    const { flowData, missing, invalid } = templateToFlowData(template, values);
+    const { flowData: fileFlow, missing, invalid } = templateToFlowData(template, values);
+    const flowData = renameFlowSecrets(fileFlow, secretMap as Record<string, string>);
+    assertSecretFields(flowData);
     if (missing.length) return res.status(400).json({ error: 'Required inputs are empty', details: missing });
     if (invalid.length) return res.status(400).json({ error: 'These inputs need the id of a server object', details: invalid });
     const flowName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : template.name;
@@ -361,7 +377,8 @@ botRoutes.post('/import', requireRole('admin'), async (req: Request, res: Respon
       create: { templateId: template.id, version: template.version, ...kept },
       update: kept,
     });
-    res.status(201).json({ id: bot.id, name: bot.name, secrets: template.secrets, warnings: flowTemplateWarnings(flowData.nodes, template.inputs.flatMap((i) => i.targets)) });
+    const unassigned = await missingSecrets(prisma, parsedConfigId, parsedSid, flowData);
+    res.status(201).json({ id: bot.id, name: bot.name, secrets: template.secrets, missingSecrets: unassigned, warnings: flowTemplateWarnings(flowData.nodes, template.inputs.flatMap((i) => i.targets)) });
   } catch (err) { next(err); }
 });
 
@@ -379,6 +396,7 @@ botRoutes.post('/:botId/test',requirePermission('bots.manage'), async (req: Requ
     if (flowData !== undefined) {
       if (!isObject(flowData) || !Array.isArray(flowData.nodes) || !Array.isArray(flowData.edges)) throw new AppError(400, 'flowData needs nodes and edges');
       if (Buffer.byteLength(JSON.stringify(flowData)) > FLOW_TEST_MAX_FLOW_BYTES) throw new AppError(413, 'flowData is too large to test');
+      assertSecretFields(flowData);
     }
     if (!isObject(event) || Object.values(event).some((v) => typeof v !== 'string')) throw new AppError(400, 'event must be an object of strings');
     if (!isObject(forceBranches) || Object.values(forceBranches).some((v) => typeof v !== 'boolean' && !(typeof v === 'string' && /^(case_([1-9]|10)|else)$/.test(v))) || Object.keys(forceBranches).length > FLOW_TEST_MAX_FORCED) {

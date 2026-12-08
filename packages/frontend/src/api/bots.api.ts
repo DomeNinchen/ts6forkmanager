@@ -13,7 +13,7 @@ export const botsApi = {
   exportTemplate: (id: number): Promise<{ template: FlowTemplateFile; warnings: FlowTemplateWarning[] }> => api.get(`/bots/${id}/export`).then((r) => r.data),
   previewImport: (data: { file: string; serverConfigId: number; virtualServerId: number }): Promise<{ updates: FlowTemplateUpdate[] }> =>
     api.post('/bots/import/preview', data).then((r) => r.data),
-  importTemplate: (data: { file: string; serverConfigId: number; virtualServerId: number; values?: Record<string, string>; name?: string }): Promise<{ id: number; name: string; secrets: FlowTemplateTarget[]; warnings: FlowTemplateWarning[] }> =>
+  importTemplate: (data: { file: string; serverConfigId: number; virtualServerId: number; values?: Record<string, string>; secretMap?: Record<string, string>; name?: string }): Promise<{ id: number; name: string; secrets: FlowTemplateTarget[]; missingSecrets: string[]; warnings: FlowTemplateWarning[] }> =>
     api.post('/bots/import', data).then((r) => r.data),
   executions: (id: number) => api.get(`/bots/${id}/executions`).then((r) => r.data),
   executionLogs: (botId: number, execId: number) =>

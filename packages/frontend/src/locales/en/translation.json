@@ -396,7 +396,7 @@
         "edit": "Edit {{name}}",
         "delete": "Delete {{name}}",
         "nameRule": "Letters, digits, _ and - (at most 100). Cannot be changed later.",
-        "noSecrets": "Plain text, visible to everyone who may edit bot flows. No passwords or tokens.",
+        "noSecrets": "Plain text, visible to everyone who may edit bot flows. No passwords or tokens: those belong on the Secrets card.",
         "saved": "Global variable saved",
         "deleted": "Global variable deleted",
         "saveFailed": "Could not save the global variable",
@@ -405,6 +405,35 @@
         "dynamicHint": "These flows build a global variable name at run time, so \"Used by\" cannot list them: {{flows}}",
         "typeHint": "Every write is checked against it: Number, Yes/No (true/false, yes/no, 1/0), List (JSON list like [\"a\",\"b\"]) or JSON. Changing it checks the current value.",
         "invalidValue": "This value does not fit the type {{type}}."
+      },
+      "secrets": {
+        "title": "Secrets (virtual server {{sid}})",
+        "description": "API keys, tokens and webhook addresses that HTTP Request and Webhook nodes send, written as {{example}} in the address, headers or body. A value is stored encrypted, never shown again, never written to logs or exports, and only sent to the hosts set for it.",
+        "add": "New secret",
+        "empty": "No secrets yet.",
+        "name": "Name",
+        "value": "Value",
+        "newValue": "New value (optional)",
+        "keepValue": "Leave empty to keep the stored value. It cannot be shown.",
+        "neverShown": "Shown only while you type it. After saving nobody can read it here again, only replace it.",
+        "hosts": "Allowed hosts",
+        "hostsHint": "Comma-separated, for example discord.com, api.example.com. A host also covers its subdomains; a request to any other host does not get the secret.",
+        "badHost": "\"{{host}}\" is not a host name.",
+        "note": "Note (optional)",
+        "usedBy": "Used by",
+        "unused": "no flow",
+        "changed": "Changed",
+        "edit": "Edit {{name}}",
+        "delete": "Delete {{name}}",
+        "nameRule": "Letters, digits, _ and - (at most 100). Cannot be changed later, flows refer to it.",
+        "deleteConfirm": "The value is gone for good.",
+        "deleteUsed": "Still used by: {{flows}}. Their HTTP nodes fail from now on, and they cannot be switched on again until a secret with this name exists.",
+        "saved": "Secret saved",
+        "deleted": "Secret deleted",
+        "saveFailed": "Could not save the secret",
+        "unreadable": "Cannot be decrypted with the current key: set its value again.",
+        "fieldNotAllowed": "A secret ({{example}}) may only stand in the address, headers or body of an HTTP Request or Webhook node. Found in: {{places}}",
+        "missing": "The flow uses secrets this virtual server does not have: {{names}}. Create them on the Secrets card on the Bot Flows page first."
       },
       "selectServerFirst": "Please select a server first",
       "querySecretHint": "Webhook calls with the secret in the address instead of the X-Webhook-Secret header, last on {{date}}. Details in the editor at the webhook trigger.",
@@ -902,7 +931,7 @@
         "savesCurrent": "The current state is saved first, as a \"Before restore\" backup, so the step can be undone.",
         "signsOut": "Everybody is signed out, you too. Devices remembered for two-factor sign-in are forgotten.",
         "restarts": "The backend restarts for this and is unreachable for about a minute.",
-        "acceptKey": "The running key cannot read values in this backup. I know that the affected API keys and SSH passwords then have to be entered again, the affected music bots are not loaded, and users with two-factor sign-in need a recovery code.",
+        "acceptKey": "The running key cannot read values in this backup. I know that the affected API keys and SSH passwords then have to be entered again, secrets of bot flows have to be set again, the affected music bots are not loaded, and users with two-factor sign-in need a recovery code.",
         "understood": "I understand that the current database will be replaced.",
         "noHistory": "Backups from before versioned migrations cannot be restored here. The wiki (Troubleshooting) describes the way by hand.",
         "confirm": "Restore and restart",
@@ -2570,6 +2599,7 @@
             "vserver_edit": "Virtual server settings, server message",
             "music_manage": "Music bots",
             "bots_manage": "Bot flows",
+            "secrets_manage": "Secrets for bot flows",
             "ranks_manage": "Rank system",
             "telegram_use": "Use the Telegram bot"
           }
@@ -4089,7 +4119,8 @@
           "valueLabel": "Value",
           "useAsHintPrefix": "Use as:",
           "botIdLabel": "Bot ID",
-          "channelPasswordExamplePlaceholder": "secret or {{temp.channelPassword}}"
+          "channelPasswordExamplePlaceholder": "secret or {{temp.channelPassword}}",
+          "secretHint": "Secrets: {{example}} in the address, headers or body; sent only to the hosts the secret allows, never shown in logs."
         },
         "triggerEvent": {
           "eventNameLabel": "Event Name",
@@ -5375,7 +5406,11 @@
         "webquery": "WebQuery command",
         "rank-list": "rank list",
         "support-queue": "support queue"
-      }
+      },
+      "secretMapTitle": "Secrets this template uses",
+      "secretMapHint": "Assign each to a secret of this virtual server. One left unassigned keeps the flow switched off until a secret with that name exists.",
+      "secretNotAssigned": "Not assigned",
+      "secretsUnassigned": "Not assigned yet: {{names}}. The flow can be switched on once these secrets exist on the Secrets card."
     },
     "onlineCountFilter": {
       "title": {

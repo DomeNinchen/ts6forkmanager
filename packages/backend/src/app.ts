@@ -19,6 +19,7 @@ import { serverGroupRoutes } from './routes/server-groups.routes.js';
 import { temporaryGroupRoutes } from './routes/temporary-groups.routes.js';
 import { supportQueueRoutes } from './routes/support-queue.routes.js';
 import { globalVariableRoutes } from './routes/global-variables.routes.js';
+import { botSecretRoutes } from './routes/bot-secrets.routes.js';
 import { raidProtectionRoutes } from './routes/raid-protection.routes.js';
 import { rankSystemRoutes } from './routes/rank-system.routes.js';
 import { portalErrors, portalRoutes } from './routes/portal.routes.js';
@@ -225,6 +226,8 @@ export function createApp(): Express {
   // Support queue (R14): seen like the client list, acted on like moving a client; set up by admins only.
   // Global flow variables (#42): the same right as the flows that use them.
   serverScoped('vs/:sid/global-variables', globalVariableRoutes, [{ method: '*', path: '/*', permission: 'bots.manage' }]);
+  // Secrets bot flows send out ({{secret.name}}): an own right, admin-only by default.
+  serverScoped('vs/:sid/bot-secrets', botSecretRoutes, [{ method: '*', path: '/*', permission: 'secrets.manage' }]);
   serverScoped('vs/:sid/support-queue', supportQueueRoutes, [
     { method: 'GET', path: '/queues', permission: 'server.view' },
     { method: 'GET', path: '/history', permission: 'server.view' },

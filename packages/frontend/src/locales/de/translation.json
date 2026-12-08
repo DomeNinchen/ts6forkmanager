@@ -396,7 +396,7 @@
         "edit": "{{name}} bearbeiten",
         "delete": "{{name}} löschen",
         "nameRule": "Buchstaben, Ziffern, _ und - (höchstens 100). Später nicht änderbar.",
-        "noSecrets": "Klartext, sichtbar für alle, die Bot-Flows bearbeiten dürfen. Keine Passwörter oder Tokens.",
+        "noSecrets": "Klartext, sichtbar für alle, die Bot-Flows bearbeiten dürfen. Keine Passwörter oder Tokens: Die gehören auf die Secrets-Karte.",
         "saved": "Globale Variable gespeichert",
         "deleted": "Globale Variable gelöscht",
         "saveFailed": "Globale Variable konnte nicht gespeichert werden",
@@ -405,6 +405,35 @@
         "dynamicHint": "Diese Flows setzen den Namen einer globalen Variable erst beim Lauf zusammen, „Genutzt von“ kann sie nicht zuordnen: {{flows}}",
         "typeHint": "Jedes Schreiben wird dagegen geprüft: Zahl, Ja/Nein (true/false, ja/nein, 1/0), Liste (JSON-Liste wie [\"a\",\"b\"]) oder JSON. Eine Änderung prüft den aktuellen Wert.",
         "invalidValue": "Dieser Wert passt nicht zum Typ {{type}}."
+      },
+      "secrets": {
+        "title": "Secrets (virtueller Server {{sid}})",
+        "description": "API-Keys, Tokens und Webhook-Adressen, die HTTP-Request- und Webhook-Knoten senden, geschrieben als {{example}} in Adresse, Header oder Body. Ein Wert wird verschlüsselt gespeichert, nie wieder angezeigt, nie in Logs oder Exporte geschrieben und nur an die dafür eingetragenen Hosts gesendet.",
+        "add": "Neues Secret",
+        "empty": "Noch keine Secrets.",
+        "name": "Name",
+        "value": "Wert",
+        "newValue": "Neuer Wert (optional)",
+        "keepValue": "Leer lassen, um den gespeicherten Wert zu behalten. Er kann nicht angezeigt werden.",
+        "neverShown": "Nur beim Eintippen sichtbar. Nach dem Speichern kann ihn hier niemand mehr lesen, nur ersetzen.",
+        "hosts": "Erlaubte Hosts",
+        "hostsHint": "Durch Kommas getrennt, zum Beispiel discord.com, api.example.com. Ein Host umfasst auch seine Subdomains; eine Anfrage an einen anderen Host bekommt das Secret nicht.",
+        "badHost": "„{{host}}“ ist kein Hostname.",
+        "note": "Notiz (optional)",
+        "usedBy": "Verwendet von",
+        "unused": "kein Flow",
+        "changed": "Geändert",
+        "edit": "{{name}} bearbeiten",
+        "delete": "{{name}} löschen",
+        "nameRule": "Buchstaben, Ziffern, _ und - (höchstens 100). Später nicht änderbar, Flows verweisen darauf.",
+        "deleteConfirm": "Der Wert ist endgültig weg.",
+        "deleteUsed": "Noch verwendet von: {{flows}}. Ihre HTTP-Knoten schlagen ab jetzt fehl, und sie lassen sich erst wieder einschalten, wenn ein Secret mit diesem Namen existiert.",
+        "saved": "Secret gespeichert",
+        "deleted": "Secret gelöscht",
+        "saveFailed": "Secret konnte nicht gespeichert werden",
+        "unreadable": "Mit dem aktuellen Schlüssel nicht entschlüsselbar: Wert neu setzen.",
+        "fieldNotAllowed": "Ein Secret ({{example}}) darf nur in Adresse, Headern oder Body eines HTTP-Request- oder Webhook-Knotens stehen. Gefunden in: {{places}}",
+        "missing": "Der Flow verwendet Secrets, die dieser virtuelle Server nicht hat: {{names}}. Lege sie zuerst auf der Secrets-Karte der Seite Bot-Flows an."
       },
       "selectServerFirst": "Bitte zuerst einen Server auswählen",
       "querySecretHint": "Webhook-Aufrufe mit dem Secret in der Adresse statt im Header X-Webhook-Secret, zuletzt {{date}}. Details im Editor am Webhook-Auslöser.",
@@ -902,7 +931,7 @@
         "savesCurrent": "Vorher wird der aktuelle Stand als Sicherung „Vor Wiederherstellung“ abgelegt. Damit lässt sich der Schritt rückgängig machen.",
         "signsOut": "Alle werden abgemeldet, auch du. Für die Zwei-Faktor-Anmeldung gemerkte Geräte werden vergessen.",
         "restarts": "Das Backend startet dafür neu und ist etwa eine Minute nicht erreichbar.",
-        "acceptKey": "Der laufende Schlüssel kann Werte dieser Sicherung nicht lesen. Ich weiß, dass dann betroffene API-Keys und SSH-Passwörter neu eingetragen werden müssen, betroffene Music-Bots nicht geladen werden und Benutzer mit Zwei-Faktor-Anmeldung einen Wiederherstellungscode brauchen.",
+        "acceptKey": "Der laufende Schlüssel kann Werte dieser Sicherung nicht lesen. Ich weiß, dass dann betroffene API-Keys und SSH-Passwörter neu eingetragen werden müssen, Secrets der Bot-Flows neu gesetzt werden müssen, betroffene Music-Bots nicht geladen werden und Benutzer mit Zwei-Faktor-Anmeldung einen Wiederherstellungscode brauchen.",
         "understood": "Ich habe verstanden, dass die aktuelle Datenbank ersetzt wird.",
         "noHistory": "Sicherungen aus der Zeit vor den versionierten Migrationen lassen sich hier nicht einspielen. Das Wiki (Troubleshooting) beschreibt den Weg von Hand.",
         "confirm": "Wiederherstellen und neu starten",
@@ -2570,6 +2599,7 @@
             "vserver_edit": "Einstellungen des virtuellen Servers, Servernachricht",
             "music_manage": "Musik-Bots",
             "bots_manage": "Bot-Flows",
+            "secrets_manage": "Secrets für Bot-Flows",
             "ranks_manage": "Rangsystem",
             "telegram_use": "Telegram-Bot nutzen"
           }
@@ -4089,7 +4119,8 @@
           "valueLabel": "Wert",
           "useAsHintPrefix": "Verwenden als:",
           "botIdLabel": "Bot-ID",
-          "channelPasswordExamplePlaceholder": "geheim oder {{temp.channelPassword}}"
+          "channelPasswordExamplePlaceholder": "geheim oder {{temp.channelPassword}}",
+          "secretHint": "Secrets: {{example}} in Adresse, Headern oder Body; nur an die Hosts gesendet, die das Secret erlaubt, nie in Logs sichtbar."
         },
         "triggerEvent": {
           "eventNameLabel": "Ereignisname",
@@ -5375,7 +5406,11 @@
         "webquery": "WebQuery-Befehl",
         "rank-list": "Rangliste",
         "support-queue": "Support-Warteschlange"
-      }
+      },
+      "secretMapTitle": "Secrets, die diese Vorlage verwendet",
+      "secretMapHint": "Ordne jedes einem Secret dieses virtuellen Servers zu. Bleibt eines offen, bleibt der Flow aus, bis ein Secret mit diesem Namen existiert.",
+      "secretNotAssigned": "Nicht zugeordnet",
+      "secretsUnassigned": "Noch nicht zugeordnet: {{names}}. Der Flow lässt sich einschalten, sobald diese Secrets auf der Secrets-Karte existieren."
     },
     "onlineCountFilter": {
       "title": {

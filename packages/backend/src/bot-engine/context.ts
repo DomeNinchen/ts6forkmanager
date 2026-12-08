@@ -96,6 +96,8 @@ function getTimeValues(timezone?: string): Record<string, string | number> {
 
 export class ExecutionContext {
   private tempVars: Map<string, any> = new Map();
+  /** Secret values this run has sent: never written to its log, wherever they turn up (an echoed response, an error). */
+  readonly secretValues = new Set<string>();
   private exprParser: Parser;
   /** Channels this execution created while its query client got moved in; see FlowRunner.executeChannelCreate. */
   readonly createdChannels: { cid: string; home: string; clid: string }[] = [];

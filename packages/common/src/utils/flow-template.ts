@@ -4,6 +4,7 @@
 // by the import dialog, so both report the same problems.
 
 import { isReadOnlyCommand, isSecretKey } from '../serverquery/classification.js';
+import { mentionsSecret, SECRET_REF_PATTERN } from './flow-secrets.js';
 import {
   FLOW_TEMPLATE_FORMAT, FLOW_TEMPLATE_FORMAT_VERSION, FLOW_TEMPLATE_INPUT_TYPES, FLOW_TEMPLATE_MAX_BYTES,
   FLOW_TEMPLATE_MAX_INPUTS, FLOW_TEMPLATE_MAX_NODES, FLOW_TEMPLATE_OBJECT_TYPES,
@@ -105,21 +106,29 @@ function isSecretParamKey(key: string): boolean {
   return isSecretConfigKey(key) || /^(?:key|auth|authorization|sig|signature|pass|pwd)$|[_-]key$|accesskey$/i.test(key);
 }
 
+/** A value that is only vault references (`{{secret.name}}`): it names a secret, it holds none, so an export keeps it. */
+function onlySecretRefs(value: string, rest: RegExp = /^\s*$/): boolean {
+  return mentionsSecret(value) && rest.test(value.replace(SECRET_REF_PATTERN, ''));
+}
+
+/** What may stand next to a vault reference in a kept header value: the scheme word of an Authorization header. */
+const HEADER_REF_REST = /^\s*(?:bearer|bot|basic|token)?\s*$/i;
+
 /** key=value pairs in a URL query or a form body whose key is secret-looking get an empty value. */
 function blankSecretPairs(text: string): string {
   return text.replace(/(^|[?&])([^=&#?\s]+)=([^&#]*)/g, (pair, sep: string, key: string, value: string) =>
-    value !== '' && isSecretParamKey(decodeURIComponentSafe(key)) ? `${sep}${key}=` : pair);
+    value !== '' && !onlySecretRefs(decodeURIComponentSafe(value)) && isSecretParamKey(decodeURIComponentSafe(key)) ? `${sep}${key}=` : pair);
 }
 
 /** Webhook and bot addresses whose token is a path segment (Discord, Slack, Telegram): the token is emptied. */
 const PATH_TOKEN_PATTERNS: ReadonlyArray<RegExp> = [
-  /(\/api(?:\/v\d+)?\/webhooks\/\d+\/)[^/?#]+/i,
-  /(hooks\.slack\.com\/services\/[^/?#]+\/[^/?#]+\/)[^/?#]+/i,
-  /(\/bot)\d+:[\w-]+/,
+  /(\/api(?:\/v\d+)?\/webhooks\/\d+\/)([^/?#]+)/i,
+  /(hooks\.slack\.com\/services\/[^/?#]+\/[^/?#]+\/)([^/?#]+)/i,
+  /(\/bot)(\d+:[\w-]+)/,
 ];
 
 function blankPathTokens(url: string): string {
-  return PATH_TOKEN_PATTERNS.reduce((u, pattern) => u.replace(pattern, '$1'), url);
+  return PATH_TOKEN_PATTERNS.reduce((u, pattern) => u.replace(pattern, (m, prefix: string, token: string) => (onlySecretRefs(token) ? m : prefix)), url);
 }
 
 function decodeURIComponentSafe(s: string): string {
@@ -136,7 +145,7 @@ function blankSecretKeysDeep(value: unknown): { value: unknown; changed: boolean
   let changed = false;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value)) {
-    if (isSecretParamKey(k) && v !== '' && v != null && typeof v !== 'object') { out[k] = ''; changed = true; continue; }
+    if (isSecretParamKey(k) && v !== '' && v != null && typeof v !== 'object' && !(typeof v === 'string' && onlySecretRefs(v))) { out[k] = ''; changed = true; continue; }
     const r = blankSecretKeysDeep(v);
     out[k] = r.value;
     changed ||= r.changed;
@@ -159,7 +168,7 @@ export function stripFlowSecrets(nodes: FlowTemplateNode[]): FlowTemplateTarget[
         const path = prefix ? `${prefix}.${key}` : key;
         if (!prefix && key === 'headers' && value && typeof value === 'object' && !Array.isArray(value)) {
           for (const [h, hv] of Object.entries(value as Record<string, unknown>)) {
-            if (hv !== '' && hv != null && !HARMLESS_HEADERS.has(h.toLowerCase())) { (value as Record<string, unknown>)[h] = ''; found.push({ node: node.id, field: `headers.${h}` }); }
+            if (hv !== '' && hv != null && !HARMLESS_HEADERS.has(h.toLowerCase()) && !(typeof hv === 'string' && onlySecretRefs(hv, HEADER_REF_REST))) { (value as Record<string, unknown>)[h] = ''; found.push({ node: node.id, field: `headers.${h}` }); }
           }
           continue;
         }
@@ -173,7 +182,7 @@ export function stripFlowSecrets(nodes: FlowTemplateNode[]): FlowTemplateTarget[
             const parsed: unknown = JSON.parse(value);
             if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
               cleaned = JSON.stringify(Object.fromEntries(Object.entries(parsed as Record<string, unknown>).map(([h, hv]) =>
-                [h, hv !== '' && hv != null && !HARMLESS_HEADERS.has(h.toLowerCase()) ? '' : hv])));
+                [h, hv !== '' && hv != null && !HARMLESS_HEADERS.has(h.toLowerCase()) && !(typeof hv === 'string' && onlySecretRefs(hv, HEADER_REF_REST)) ? '' : hv])));
             }
           } catch { /* half-typed text */ }
           if (cleaned !== value) { obj[key] = cleaned; found.push({ node: node.id, field: path }); }
