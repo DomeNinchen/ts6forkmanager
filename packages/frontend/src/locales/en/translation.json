@@ -2272,7 +2272,8 @@
         "debug": "Debug",
         "restart": "Restart",
         "sso": "SSO",
-        "updateStatus": "Update Status"
+        "updateStatus": "Update Status",
+        "telegram": "Telegram"
       },
       "account": {
         "passwordMinLength": "New password must be at least 6 characters",
@@ -2313,6 +2314,52 @@
         "twoFaDisabledToast": "2FA disabled",
         "disableFailed": "Failed to disable 2FA",
         "disableAction": "Disable"
+      },
+      "telegramLink": {
+        "title": "Telegram",
+        "linked": "Linked",
+        "notLinked": "Not linked",
+        "linkedTo": "Linked to {{name}}. The bot acts with your role and your server access.",
+        "description": "Link your Telegram account to control the server through {{bot}} in a private chat. Create a code and send it to the bot.",
+        "createCode": "Create code",
+        "codeHint": "Send {{command}} to the bot. Valid once, until {{time}}.",
+        "openTelegram": "Open in Telegram",
+        "codeFailed": "No code could be created",
+        "unlink": "Unlink",
+        "unlinked": "Telegram account unlinked",
+        "unlinkFailed": "Unlinking failed",
+        "privacy": "What you do through the bot (nicknames, channels, messages) also goes to Telegram."
+      },
+      "telegram": {
+        "title": "Telegram bot",
+        "description": "A small remote control in a private Telegram chat. Users link their own Telegram account under Settings -> Account, and the bot then acts with exactly their role and server access. Off by default.",
+        "runningAs": "Running as {{name}}.",
+        "state": {
+          "off": "Off",
+          "starting": "Starting",
+          "running": "Running",
+          "error": "Error"
+        },
+        "enabled": "Bot switched on",
+        "token": "Bot token",
+        "tokenSet": "stored",
+        "tokenMissing": "not set",
+        "tokenPlaceholder": "Token from BotFather (123456789:ABC...)",
+        "tokenReplacePlaceholder": "Leave empty to keep the stored token",
+        "tokenHint": "Create a bot with @BotFather in Telegram and paste its token here. It is stored encrypted and never shown again.",
+        "apiBaseUrl": "Bot API address",
+        "apiBaseUrlHint": "Leave empty for Telegram's own server. Only change it if you run your own Bot API server.",
+        "privacy": "When the bot is used, nicknames, channel names and message texts go to Telegram and stay in the chat history there.",
+        "removeToken": "Remove token",
+        "tokenRemoved": "Token removed, bot switched off",
+        "saved": "Telegram settings saved",
+        "saveFailed": "Saving failed",
+        "loadFailed": "The Telegram settings could not be loaded.",
+        "linksTitle": "Linked Telegram accounts",
+        "noLinks": "No user has linked a Telegram account yet.",
+        "removeLink": "Remove link",
+        "removeLinkConfirm": "{{user}} can no longer use the bot until they link their Telegram account again.",
+        "linkRemoved": "Link removed"
       },
       "connections": {
         "manageDescription": "Manage TeamSpeak server connections",
@@ -2523,7 +2570,8 @@
             "vserver_edit": "Virtual server settings, server message",
             "music_manage": "Music bots",
             "bots_manage": "Bot flows",
-            "ranks_manage": "Rank system"
+            "ranks_manage": "Rank system",
+            "telegram_use": "Use the Telegram bot"
           }
         },
         "editUserTitle": "Edit User"
