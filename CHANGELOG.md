@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.151.1 · frontend 3.178.1 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.151.2 · frontend 3.178.2 · sidecar 2.6.2**
 
 ### New Features
 
@@ -36,7 +36,7 @@ Versions at the end of the month: **backend 2.151.1 · frontend 3.178.1 · sidec
 
 ### Security
 
-- **Fewer credentials in flow exports and the change log** — A template export now also empties tokens that sit in the path of webhook and bot addresses (Discord and Slack webhooks, Telegram bots) and API-key style parameters such as `key=` or `access_key=` in addresses and `auth` or `key` in request bodies; the export dialog lists them with the other emptied fields. The change log keeps a bot flow's definition only as "changed" instead of storing its nodes with their headers, addresses and bodies. *backend 2.151.1, frontend 3.178.1* [#505](https://github.com/DomeNinchen/ts6forkmanager/pull/505)
+- **Fewer credentials in flow exports and the change log** — A template export now also empties tokens that sit in the path of webhook and bot addresses (Discord and Slack webhooks, Telegram bots) and API-key style parameters such as `key=` or `access_key=` in addresses and `auth` or `key` in request bodies, and the HTTP Request node's headers as the editor keeps them typed; the export dialog lists them with the other emptied fields. The change log keeps a bot flow's definition only as "changed" instead of storing its nodes with their headers, addresses and bodies. *backend 2.151.1–2.151.2, frontend 3.178.1–3.178.2* [#505](https://github.com/DomeNinchen/ts6forkmanager/pull/505)
 
 - **`ws` updated to 8.23.1 in the backend** — Closes a high Dependabot alert (#81, [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)): a signed-in user can no longer exhaust the backend's memory through its live-update WebSocket by flooding it with pings while not reading the replies; such a connection is now closed. *backend 2.139.1* [#486](https://github.com/DomeNinchen/ts6forkmanager/pull/486)
 - **`cross-spawn` updated to 7.1.2 in the backend** — Closes a critical Dependabot alert (#80, [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)); it was not reachable here, because the package only comes with the Prisma command-line tool's local development server, which the app never starts, and the issue affects Windows only. *backend 2.137.2* [#482](https://github.com/DomeNinchen/ts6forkmanager/pull/482)

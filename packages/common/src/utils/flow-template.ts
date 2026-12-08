@@ -166,6 +166,19 @@ export function stripFlowSecrets(nodes: FlowTemplateNode[]): FlowTemplateTarget[
         if (value && typeof value === 'object' && !Array.isArray(value)) { walk(value as Record<string, unknown>, path); continue; }
         if (value === '' || value == null || typeof value === 'object') continue;
         if (isSecretConfigKey(key)) { obj[key] = ''; found.push({ node: node.id, field: path }); continue; }
+        // The editor keeps the headers as typed too (JSON text): same rule as `headers`, and text that is no JSON object is dropped whole.
+        if (!prefix && key === 'headersRaw' && typeof value === 'string') {
+          let cleaned = '';
+          try {
+            const parsed: unknown = JSON.parse(value);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              cleaned = JSON.stringify(Object.fromEntries(Object.entries(parsed as Record<string, unknown>).map(([h, hv]) =>
+                [h, hv !== '' && hv != null && !HARMLESS_HEADERS.has(h.toLowerCase()) ? '' : hv])));
+            }
+          } catch { /* half-typed text */ }
+          if (cleaned !== value) { obj[key] = cleaned; found.push({ node: node.id, field: path }); }
+          continue;
+        }
         if (!prefix && key === 'url' && typeof value === 'string') {
           const cleaned = blankSecretPairs(blankPathTokens(value).replace(/^([a-z][a-z0-9+.-]*:\/\/)[^/@?#]*@/i, '$1'));
           if (cleaned !== value) { obj[key] = cleaned; found.push({ node: node.id, field: path }); }

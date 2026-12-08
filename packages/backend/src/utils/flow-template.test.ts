@@ -79,6 +79,24 @@ test('export empties tokens in webhook and bot addresses and API-key style param
   assert.deepEqual(template.secrets.map((s) => `${s.node}:${s.field}`).sort(), ['d:url', 'k:body', 'k:url', 's:url', 't:url']);
 });
 
+test('export empties the headers the editor keeps as typed text, too', () => {
+  const RAW = 'rawHeaderTok-41x';
+  const node = (id: string, headersRaw: string) => ({ id, type: 'action_httpRequest', label: id, config: { url: 'https://a.example/', headers: { Authorization: `Bearer ${RAW}` }, headersRaw }, x: 0, y: 0 });
+  const flow = { nodes: [
+    node('j', JSON.stringify({ Authorization: `Bearer ${RAW}`, 'Content-Type': 'application/json' })),
+    node('h', `{"Authorization":"Bearer ${RAW}`),
+    node('c', '{"Content-Type":"application/json"}'),
+  ], edges: [] };
+  assert.ok(JSON.stringify(flow).includes(RAW), 'positive control');
+  const { template } = flowToTemplate(flow, { name: 'Raw' });
+  assert.ok(!JSON.stringify(template).includes(RAW), 'the typed header text leaked');
+  const raw = (id: string) => template.flow.nodes.find((n) => n.id === id)!.config.headersRaw;
+  assert.deepEqual(JSON.parse(raw('j') as string), { Authorization: '', 'Content-Type': 'application/json' });
+  assert.equal(raw('h'), '', 'half-typed text is dropped whole');
+  assert.equal(raw('c'), '{"Content-Type":"application/json"}', 'harmless headers stay');
+  assert.deepEqual(template.secrets.map((s) => `${s.node}:${s.field}`).sort(), ['h:headers.Authorization', 'h:headersRaw', 'j:headers.Authorization', 'j:headersRaw', 'c:headers.Authorization'].sort());
+});
+
 test('export turns server ids into inputs, one per object, and warns about the rest', () => {
   const { template, warnings } = flowToTemplate(sampleFlow(), { name: 'Support Desk' });
   assert.equal(template.id, 'support-desk');
