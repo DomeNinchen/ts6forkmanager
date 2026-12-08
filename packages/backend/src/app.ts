@@ -40,6 +40,7 @@ import { statisticsRoutes } from './routes/statistics.routes.js';
 import { botRoutes } from './routes/bots.routes.js';
 import { userRoutes } from './routes/users.routes.js';
 import { userSettingsRoutes } from './routes/user-settings.routes.js';
+import { telegramRoutes } from './routes/telegram.routes.js';
 import { musicBotRoutes } from './routes/music-bots.routes.js';
 import { musicLibraryRoutes } from './routes/music-library.routes.js';
 import { playlistRoutes } from './routes/playlists.routes.js';
@@ -342,6 +343,12 @@ export function createApp(): Express {
     { method: 'GET', path: '/webgui-base-theme', permission: SIGNED_IN },
     { method: 'GET', path: '/webgui-design', permission: SIGNED_IN },
   ]), settingsRoutes);
+  // The Telegram bot: settings and links are the admin's; a user's own link is every signed-in user's, the code needs telegram.use.
+  app.use('/api/telegram', adminExcept([
+    { method: 'GET', path: '/me', permission: SIGNED_IN },
+    { method: 'DELETE', path: '/me', permission: SIGNED_IN },
+    { method: 'POST', path: '/me/code', permission: 'telegram.use' },
+  ]), telegramRoutes);
   app.use('/api/connection-journal', requireRole('admin'), connectionJournalRoutes);
   app.use('/api/roles', requireRole('admin'), roleRoutes);
   app.use('/api/backups', requireRole('admin'), backupRoutes);
