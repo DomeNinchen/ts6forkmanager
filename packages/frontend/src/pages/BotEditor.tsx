@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ExecutionsPanel } from '@/components/bots/ExecutionsPanel';
 import { TestPanel, stepProblem } from '@/components/bots/TestPanel';
+import { secretErrorMessage } from '@/components/bots/BotSecretsCard';
 import type { FlowTestReport } from '@ts6/common';
 import { TemplateGallery, type TemplateRef } from '@/components/bots/TemplateGallery';
 import { toast } from 'sonner';
@@ -869,7 +870,7 @@ export default function BotEditor() {
     }, {
       onSuccess: (res: any) => { setConfirmDeletesOpen(false); res?.approvalRevoked ? toast.warning(t('pages.botEditor.approvalRevoked')) : toast.success(t('pages.botEditor.flowSaved')); },
       // A running flow whose dry run was switched off is saved only after one more confirmation.
-      onError: (err: any) => (err?.response?.data?.code === 'CONFIRM_DELETES' ? setConfirmDeletesOpen(true) : toast.error(t('pages.botEditor.flowSaveFailed'))),
+      onError: (err: any) => (err?.response?.data?.code === 'CONFIRM_DELETES' ? setConfirmDeletesOpen(true) : toast.error(secretErrorMessage(t, err) ?? t('pages.botEditor.flowSaveFailed'))),
     });
   };
 
@@ -2033,6 +2034,7 @@ export default function BotEditor() {
                         <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.shared.storeAsTempLabel')}</Label>
                         <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="response" value={selectedNodeData.config.storeAs || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, storeAs: e.target.value } } : n))} />
                       </div>
+                      <p className="text-[9px] text-muted-foreground/60">{t('pages.botEditor.config.shared.secretHint', { example: '{{secret.name}}', interpolation: { escapeValue: false } })}</p>
                     </div>
                   )}
 
@@ -2077,6 +2079,7 @@ export default function BotEditor() {
                         <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.shared.storeAsTempLabel')}</Label>
                         <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="apiResult" value={selectedNodeData.config.storeAs || ''} onChange={(e) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, storeAs: e.target.value } } : n))} />
                       </div>
+                      <p className="text-[9px] text-muted-foreground/60">{t('pages.botEditor.config.shared.secretHint', { example: '{{secret.name}}', interpolation: { escapeValue: false } })}</p>
                     </div>
                   )}
 

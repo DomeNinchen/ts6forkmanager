@@ -372,6 +372,7 @@ model TsServerConfig {
   rankAdjustments RankAdjustment[]
   botFlows      BotFlow[]
   globalVariables GlobalVariable[]
+  botSecrets      BotSecret[]
   botLogs      BotExecutionLog[]
   musicBots     MusicBot[]
   songs         Song[]
@@ -1130,4 +1131,23 @@ model TelegramLink {
   telegramUsername String?
   telegramName     String
   createdAt        DateTime @default(now())
+}
+
+/// A secret of one virtual server that bot flows send out as {{secret.name}} (an API key, a token, a webhook address).
+/// `value` is encrypted with ENCRYPTION_KEY (utils/crypto.ts) and never sent back to the interface.
+model BotSecret {
+  id              Int            @id @default(autoincrement())
+  serverConfigId  Int
+  serverConfig    TsServerConfig @relation(fields: [serverConfigId], references: [id], onDelete: Cascade)
+  virtualServerId Int
+  name            String
+  value           String
+  /// Comma-separated hosts the value may be sent to; each also covers its subdomains.
+  allowedHosts    String
+  description     String?
+  updatedBy       String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@unique([serverConfigId, virtualServerId, name])
 }

@@ -24,13 +24,14 @@ import { botFlowAudience, sendToAudience } from '../utils/ws-audience.js';
 import { commaListsIntersect } from '../utils/group-match.js';
 import crypto from 'crypto';
 import {
-  asVariableType, isReadOnlyCommand, MASKED_VALUE, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
+  asVariableType, isReadOnlyCommand, MASKED_VALUE, secretHostAllowed, SECRET_REF_PATTERN, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
 import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
 import { Debouncer, DEBOUNCE_MAX_KEYS } from './debouncer.js';
 import { isTransientError, retryWaitMs } from './retry.js';
 import { maskSecrets } from '../utils/mask-secrets.js';
+import { loadSecrets, maskValues } from '../utils/bot-secrets.js';
 import { acquireChannelCreateLock, clientMoveTolerating770 } from '../utils/channel-create-lock.js';
 import { isAvailableSupporter, isSupporter, parseClientList, parseSettings as parseSupportSettings } from '../utils/support-queue.js';
 
@@ -142,6 +143,19 @@ async function leaveCreatedChannelAfterCut(pool: ConnectionPool, configId: numbe
   }
 }
 
+/**
+ * The body of an HTTP Request or Webhook node as the JSON it is sent as. A body that is no JSON fails
+ * without quoting it: JSON.parse names a cut-off piece of the text, which can be part of a secret that masking cannot find.
+ */
+function parseRequestBody(body: string | undefined): unknown {
+  if (!body) return undefined;
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error('The request body is not valid JSON (placeholders are filled in first, so a text value needs its quotes)');
+  }
+}
+
 export class FlowRunner {
   private voiceBotManager: VoiceBotManager | null = null;
   private rankSystem: RankSystemService | null = null;
@@ -155,6 +169,8 @@ export class FlowRunner {
   private readonly debouncer = new Debouncer();
   /** Longest total runtime of one execution, checked before every node and when a Delay ends; 0 = no limit. */
   maxRuntimeMs = 0;
+  /** The SSRF rules of HTTP Request and Webhook nodes (checked address, guarded agents); a unit test points them at its own local listener. */
+  ssrf = { validateUrl, axiosOptions: ssrfSafeAxiosOptions };
 
   constructor(
     private prisma: PrismaClient,
@@ -979,17 +995,18 @@ export class FlowRunner {
   }
 
   private async executeWebhook(data: WebhookActionData, ctx: ExecutionContext): Promise<void> {
-    const url = await ctx.resolveTemplate(data.url);
-    const body = data.body ? await ctx.resolveTemplate(data.body) : undefined;
-    const headers: Record<string, string> = {};
-    if (data.headers) {
-      for (const [k, v] of Object.entries(data.headers)) {
-        headers[k] = await ctx.resolveTemplate(v);
-      }
+    try {
+      await this.sendWebhook(data, ctx);
+    } catch (err: any) {
+      throw this.maskedError(err, ctx);
     }
+  }
+
+  private async sendWebhook(data: WebhookActionData, ctx: ExecutionContext): Promise<void> {
+    const { url, headers, body } = await this.resolveRequest(data, ctx);
 
     // C3: SSRF protection
-    const urlCheck = await validateUrl(url);
+    const urlCheck = await this.ssrf.validateUrl(url);
     const blocked = urlCheck.valid ? null : `Webhook URL blocked: ${urlCheck.error}`;
     if (ctx.trace) return this.describeRequest(ctx, data.method || 'POST', url, headers, body, blocked, data.storeAs);
     if (blocked) throw new Error(blocked);
@@ -998,9 +1015,9 @@ export class FlowRunner {
       method: (data.method || 'POST') as any,
       url,
       headers,
-      data: body ? JSON.parse(body) : undefined,
+      data: parseRequestBody(body),
       timeout: 10000,
-      ...ssrfSafeAxiosOptions,
+      ...this.ssrf.axiosOptions,
     });
     if (data.storeAs) {
       ctx.setTemp(data.storeAs, response.data);
@@ -1022,17 +1039,68 @@ export class FlowRunner {
   }
 
   private async executeHttpRequest(data: HttpRequestActionData, ctx: ExecutionContext): Promise<void> {
-    const url = await ctx.resolveTemplate(data.url);
-    const body = data.body ? await ctx.resolveTemplate(data.body) : undefined;
+    try {
+      await this.sendHttpRequest(data, ctx);
+    } catch (err: any) {
+      throw this.maskedError(err, ctx);
+    }
+  }
+
+  /** An error of a request that may have carried secrets, with their values replaced (a body that is no JSON is quoted in the message). */
+  private maskedError(err: any, ctx: ExecutionContext): unknown {
+    if (ctx.secretValues.size && err && typeof err.message === 'string') err.message = maskValues(err.message, ctx.secretValues);
+    return err;
+  }
+
+  /**
+   * Address, headers and body of an HTTP Request or Webhook node with placeholders filled in. A
+   * {{secret.name}} is taken only from the node's own text, never from a value a placeholder brings
+   * in (a nickname cannot pull a secret into the request), and only when the address's host is one the
+   * secret allows. A test run puts *** in its place and reads no value.
+   */
+  private async resolveRequest(data: { url: string; headers?: Record<string, string>; body?: string }, ctx: ExecutionContext): Promise<{ url: string; headers: Record<string, string>; body: string | undefined }> {
+    const texts = [data.url, data.body ?? '', ...Object.values(data.headers ?? {})];
+    const names = [...new Set(texts.flatMap((t) => [...String(t ?? '').matchAll(SECRET_REF_PATTERN)].map((m) => m[1])))];
+    const secrets = names.length ? await loadSecrets(this.prisma, ctx.configId, ctx.sid, names) : new Map();
+    for (const name of names) {
+      const s = secrets.get(name);
+      if (!s) throw new Error(`Secret "${name}" does not exist on this virtual server`);
+      if (s.value === null && !ctx.trace) throw new Error(`Secret "${name}" cannot be decrypted with the current ENCRYPTION_KEY; set its value again on the Secrets card`);
+    }
+    const fill = async (text: string): Promise<string> => {
+      if (!names.length) return ctx.resolveTemplate(text);
+      const parts = text.split(SECRET_REF_PATTERN); // even: plain text, odd: a secret name
+      let out = '';
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 2 === 0) { out += await ctx.resolveTemplate(parts[i]); continue; }
+        const value = ctx.trace ? MASKED_VALUE : secrets.get(parts[i])!.value!;
+        if (!ctx.trace) ctx.secretValues.add(value);
+        out += value;
+      }
+      return out;
+    };
+    const url = await fill(data.url);
+    const body = data.body ? await fill(data.body) : undefined;
     const headers: Record<string, string> = {};
-    if (data.headers) {
-      for (const [k, v] of Object.entries(data.headers)) {
-        headers[k] = await ctx.resolveTemplate(v);
+    for (const [k, v] of Object.entries(data.headers ?? {})) headers[k] = await fill(v);
+    if (names.length) {
+      let host = '';
+      try { host = new URL(url).hostname; } catch { /* no valid address: no host is allowed */ }
+      // A test with the whole address in a secret sees only *** there: no host to check, the real run checks it.
+      for (const name of (host || !ctx.trace ? names : [])) {
+        if (!host || !secretHostAllowed(host, secrets.get(name)!.allowedHosts)) {
+          throw new Error(`Secret "${name}" may not be sent to ${host ? `host ${host}` : 'this address'}: it is allowed only for ${secrets.get(name)!.allowedHosts.join(', ')}`);
+        }
       }
     }
+    return { url, headers, body };
+  }
+
+  private async sendHttpRequest(data: HttpRequestActionData, ctx: ExecutionContext): Promise<void> {
+    const { url, headers, body } = await this.resolveRequest(data, ctx);
 
     // C3: SSRF protection
-    const urlCheck = await validateUrl(url);
+    const urlCheck = await this.ssrf.validateUrl(url);
     const blocked = urlCheck.valid ? null : `HTTP request URL blocked: ${urlCheck.error}`;
     if (ctx.trace) return this.describeRequest(ctx, data.method || 'GET', url, headers, body, blocked, data.storeAs);
     if (blocked) throw new Error(blocked);
@@ -1041,9 +1109,9 @@ export class FlowRunner {
       method: (data.method || 'GET') as any,
       url,
       headers,
-      data: body ? JSON.parse(body) : undefined,
+      data: parseRequestBody(body),
       timeout: 15000,
-      ...ssrfSafeAxiosOptions,
+      ...this.ssrf.axiosOptions,
       transformResponse: [(data) => data], // Return raw response, don't auto-parse JSON
     });
     if (data.storeAs) {
@@ -1068,7 +1136,7 @@ export class FlowRunner {
     const trace = ctx.trace!;
     trace.effect({ kind: 'http', method, url, headers: maskHeaders(headers), ...(body !== undefined && { body }), ...(blocked && { blocked }) });
     if (blocked) throw new Error(blocked);
-    if (body) JSON.parse(body); // the real request sends the body as parsed JSON, so text that is no JSON fails it
+    parseRequestBody(body); // the real request sends the body as parsed JSON, so text that is no JSON fails it
     if (storeAs) {
       trace.simulating = true;
       ctx.setTemp(storeAs, '');
@@ -1509,6 +1577,7 @@ export class FlowRunner {
     data?: any,
   ): Promise<void> {
     if (ctx.trace) return ctx.trace.log(level, message);
+    if (ctx.secretValues.size) message = maskValues(message, ctx.secretValues);
     try {
       await this.prisma.botExecutionLog.create({
         data: {

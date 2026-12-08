@@ -20,6 +20,7 @@ import { ExportTemplateDialog, ImportTemplateDialog } from '@/components/bots/Fl
 import { BotLogSettingsCard } from '@/components/bots/BotLogSettingsCard';
 import { WebhookSettingsCard } from '@/components/bots/WebhookSettingsCard';
 import { GlobalVariablesCard } from '@/components/bots/GlobalVariablesCard';
+import { BotSecretsCard, secretErrorMessage } from '@/components/bots/BotSecretsCard';
 import { useAuthStore } from '@/stores/auth.store';
 import { toast } from 'sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -31,6 +32,7 @@ export default function BotList() {
   const qc = useQueryClient();
   const { selectedConfigId, selectedSid } = useServerStore();
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
+  const maySecrets = useAuthStore((s) => s.can('secrets.manage'));
   const { data, isLoading } = useBots();
   const createBot = useCreateBot();
   const toggleBot = useToggleBot();
@@ -54,7 +56,7 @@ export default function BotList() {
       const code = err?.response?.data?.code;
       // A flow that really deletes (dry run off) is switched on only after one more confirmation.
       if (code === 'CONFIRM_DELETES') return setConfirmDeletesId(id);
-      toast.error(code === 'APPROVAL_REQUIRED' ? t('pages.botList.approvalRequired') : err?.response?.data?.error ?? t('components.bulkResult.unknownError'));
+      toast.error(code === 'APPROVAL_REQUIRED' ? t('pages.botList.approvalRequired') : secretErrorMessage(t, err) ?? err?.response?.data?.error ?? t('components.bulkResult.unknownError'));
     },
   });
 
@@ -162,6 +164,7 @@ export default function BotList() {
       )}
 
       {selectedConfigId && <GlobalVariablesCard configId={selectedConfigId} sid={selectedSid || 1} />}
+      {selectedConfigId && maySecrets && <BotSecretsCard configId={selectedConfigId} sid={selectedSid || 1} />}
       {isAdmin && <BotLogSettingsCard />}
       {isAdmin && <WebhookSettingsCard />}
 
