@@ -96,14 +96,14 @@ export class TelegramChat {
       case 'o': return this.online(ctx, num(a) || 0);
       case 'c': return this.clientMenu(ctx, num(a));
       case 'k': return this.ask(ctx, num(a), (client, sel) => ({ kind: 'kick', ...sel, client }), (p) => ctx.t.confirmKick(p.client.nickname));
-      case 'm': return this.pickChannel(ctx, num(a));
+      case 'm': return this.pickChannel(ctx, num(a), num(b) || 0);
       case 'mv': {
         const list = this.lists.get(ctx.chatId);
         const cid = num(b);
         const channel = list?.channels.get(cid) ?? String(cid);
         return this.ask(ctx, num(a), (client, sel) => ({ kind: 'move', ...sel, client, cid, channel }), (p) => ctx.t.confirmMove(p.client.nickname, channel));
       }
-      case 'g': return this.pickGroup(ctx, num(a));
+      case 'g': return this.pickGroup(ctx, num(a), num(b) || 0);
       case 'ga': {
         const sgid = num(b);
         const groups = await this.actions.serverGroups(ctx.user, ...this.listServer(ctx)).catch(() => []);
@@ -237,27 +237,40 @@ export class TelegramChat {
     await this.show(ctx, text, [row, row2, [{ text: ctx.t.btnBack, callback_data: 'o:0' }]].filter((r) => r.length));
   }
 
-  private async pickChannel(ctx: ChatContext, clid: number): Promise<void> {
+  private async pickChannel(ctx: ChatContext, clid: number, page: number): Promise<void> {
     const found = this.clientOf(ctx, clid);
     if (!found) return this.show(ctx, ctx.t.errGone);
     let channels;
     try { channels = await this.actions.channels(ctx.user, found.sel.configId, found.sel.sid); } catch (err) { return this.show(ctx, this.errorText(ctx.t, err)); }
-    const keyboard: Keyboard = channels.filter((c) => c.cid !== found.client.cid).slice(0, 60)
-      .map((c) => [{ text: c.name.slice(0, 40), callback_data: `mv:${clid}:${c.cid}` }]);
-    keyboard.push([{ text: ctx.t.btnBack, callback_data: `c:${clid}` }]);
-    await this.show(ctx, ctx.t.chooseChannel(found.client.nickname), keyboard);
+    const items = channels.filter((c) => c.cid !== found.client.cid).map((c) => ({ text: c.name.slice(0, 40), callback_data: `mv:${clid}:${c.cid}` }));
+    await this.show(ctx, ctx.t.chooseChannel(found.client.nickname), this.pages(ctx, items, page, `m:${clid}`, `c:${clid}`));
   }
 
-  private async pickGroup(ctx: ChatContext, clid: number): Promise<void> {
+  private async pickGroup(ctx: ChatContext, clid: number, page: number): Promise<void> {
     const found = this.clientOf(ctx, clid);
     if (!found) return this.show(ctx, ctx.t.errGone);
     let groups;
     try { groups = await this.actions.serverGroups(ctx.user, found.sel.configId, found.sel.sid); } catch (err) { return this.show(ctx, this.errorText(ctx.t, err)); }
-    const open = groups.filter((g) => !found.client.groups.includes(g.sgid)).slice(0, 60);
+    const open = groups.filter((g) => !found.client.groups.includes(g.sgid));
     if (!open.length) return this.show(ctx, ctx.t.noGroups, [[{ text: ctx.t.btnBack, callback_data: `c:${clid}` }]]);
-    const keyboard: Keyboard = open.map((g) => [{ text: g.name.slice(0, 40), callback_data: `ga:${clid}:${g.sgid}` }]);
-    keyboard.push([{ text: ctx.t.btnBack, callback_data: `c:${clid}` }]);
-    await this.show(ctx, ctx.t.chooseGroup(found.client.nickname), keyboard);
+    const items = open.map((g) => ({ text: g.name.slice(0, 40), callback_data: `ga:${clid}:${g.sgid}` }));
+    await this.show(ctx, ctx.t.chooseGroup(found.client.nickname), this.pages(ctx, items, page, `g:${clid}`, `c:${clid}`));
+  }
+
+  /** One button per row, PAGE_SIZE per page, with < page > below and a back button; `pageKey:<n>` opens page n. */
+  private pages(ctx: ChatContext, items: Button[], page: number, pageKey: string, back: string): Keyboard {
+    const pages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+    const p = Math.min(Math.max(page, 0), pages - 1);
+    const keyboard: Keyboard = items.slice(p * PAGE_SIZE, (p + 1) * PAGE_SIZE).map((b) => [b]);
+    if (pages > 1) {
+      keyboard.push([
+        ...(p > 0 ? [{ text: ctx.t.btnPrev, callback_data: `${pageKey}:${p - 1}` }] : []),
+        { text: ctx.t.page(p + 1, pages), callback_data: `${pageKey}:${p}` },
+        ...(p < pages - 1 ? [{ text: ctx.t.btnNext, callback_data: `${pageKey}:${p + 1}` }] : []),
+      ]);
+    }
+    keyboard.push([{ text: ctx.t.btnBack, callback_data: back }]);
+    return keyboard;
   }
 
   // --- confirmation and running -------------------------------------------------------------------
