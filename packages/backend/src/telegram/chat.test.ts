@@ -186,6 +186,31 @@ test('the online list leaves query clients out; the menu shows only what the rol
   assert.deepEqual(admin.buttons().map((b) => b.callback_data), [`ga:5:${ADMIN_GROUP}`, `ga:5:${PROTECTED_GROUP}`, 'c:5']);
 });
 
+test('a long group list is paged instead of cut off (78 groups, reported in #506)', async () => {
+  const { chat, ts } = await setup();
+  const execute = ts.client.execute;
+  ts.client.execute = async (sid: number, cmd: string, params: any) => (cmd === 'servergrouplist'
+    ? Array.from({ length: 75 }, (_, i) => ({ sgid: 100 + i, name: `G${i}`, type: 1 }))
+    : execute(sid, cmd, params));
+  const tg = fakeCaller();
+  await chat.command(ctx(tg, ADMIN), 'online', '');
+  const seen = new Set<string>();
+  let data = 'g:5';
+  for (let page = 1; page <= 3; page++) {
+    await chat.button(ctx(tg, ADMIN, 1), data);
+    const buttons = tg.buttons();
+    buttons.filter((b) => b.callback_data.startsWith('ga:')).forEach((b) => seen.add(b.callback_data));
+    assert.ok(buttons.some((b) => b.text === `Page ${page}/3`));
+    assert.equal(buttons.at(-1)!.callback_data, 'c:5');
+    data = buttons.find((b) => b.text === '>')?.callback_data ?? '';
+  }
+  assert.equal(data, '', 'no next button on the last page');
+  assert.equal(seen.size, 75);
+  // A group from page 3 still leads to its confirmation.
+  await chat.button(ctx(tg, ADMIN, 1), 'ga:5:174');
+  assert.match(tg.last().text, /server group "G74"\?/);
+});
+
 test('kick runs only after confirming, and once', async () => {
   const { chat, ts } = await setup();
   const tg = fakeCaller();

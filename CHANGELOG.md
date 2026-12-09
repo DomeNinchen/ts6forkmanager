@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.154.0 · frontend 3.180.0 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.154.1 · frontend 3.180.0 · sidecar 2.6.2**
 
 ### New Features
 
@@ -48,6 +48,7 @@ Versions at the end of the month: **backend 2.154.0 · frontend 3.180.0 · sidec
 
 ### Bug Fixes
 
+- Fixed the Telegram bot offering only the first 60 server groups or channels to choose from; long lists now have pages with **<** and **>**. *backend 2.154.1* [#511](https://github.com/DomeNinchen/ts6forkmanager/pull/511), reported in [#506](https://github.com/DomeNinchen/ts6forkmanager/issues/506)
 - Fixed bot-flow variables losing counts when several runs changed them at the same moment (Increment, Append, List Membership): each change now waits for the one before it, so three clients joining at once count three. *backend 2.150.0* [#503](https://github.com/DomeNinchen/ts6forkmanager/pull/503)
 - Fixed a time correction on the **Rank System** page getting lost when it was saved at the very moment the rank system added the counted time of its interval. *backend 2.145.0* [#493](https://github.com/DomeNinchen/ts6forkmanager/pull/493)
 - Fixed the **Webhook → Server Message** template, whose message never arrived: its flow failed with "parameter not found". Flows already made from it work again without being rebuilt. *backend 2.140.1, frontend 3.166.0* [#488](https://github.com/DomeNinchen/ts6forkmanager/pull/488)
