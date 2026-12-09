@@ -15,6 +15,7 @@ import type {
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
   ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData, ChannelPoolActionData,
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData, SwitchNodeData, DebounceNodeData,
+  SubflowCallNodeData, SubflowExitNodeData, SubflowStartNodeData,
 } from '@ts6/common';
 import axios from 'axios';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
@@ -24,12 +25,13 @@ import { botFlowAudience, sendToAudience } from '../utils/ws-audience.js';
 import { commaListsIntersect } from '../utils/group-match.js';
 import crypto from 'crypto';
 import {
-  asVariableType, isReadOnlyCommand, MASKED_VALUE, secretHostAllowed, SECRET_REF_PATTERN, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
+  asVariableType, normalizeVariableValue, SUBFLOW_MAX_DEPTH, isReadOnlyCommand, MASKED_VALUE, secretHostAllowed, SECRET_REF_PATTERN, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
 import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
 import { Debouncer, DEBOUNCE_MAX_KEYS } from './debouncer.js';
 import { isTransientError, retryWaitMs } from './retry.js';
+import { normalizeFlowData } from './normalize-flow.js';
 import { maskSecrets } from '../utils/mask-secrets.js';
 import { loadSecrets, maskValues } from '../utils/bot-secrets.js';
 import { acquireChannelCreateLock, clientMoveTolerating770 } from '../utils/channel-create-lock.js';
@@ -68,6 +70,7 @@ export function runtimeExceeded(startedAt: number, now: number, limitMs: number)
   return limitMs > 0 && now - startedAt > limitMs;
 }
 
+const SUBFLOW_TIME_LIMIT = 'Time limit of the subflow call reached';
 export const FLOW_OFF_WHILE_WAITING ='Cancelled: the flow was switched off while this execution waited';
 
 /** The two WebQuery calls the flow actions make - what they get instead of a client, see FlowRunner.execute. */
@@ -97,6 +100,14 @@ export interface WaitingExecution {
 
 /** Ends an execution whose row already has its final status (cancelled, interrupted). */
 class ExecutionEnded extends Error {}
+
+/** Thrown by a subflow's Exit node: ends the subflow's walk, caught by the Call node that started it (#41). */
+class SubflowExit {
+  constructor(readonly exitId: string, readonly name: string, readonly values: Record<string, string>) { }
+}
+
+/** The node budget of one execution is used up - never an error output's business, the execution ends. */
+class NodeVisitLimit extends Error {}
 
 /**
  * Marks every execution still 'running' as 'interrupted', naming the node it started last
@@ -344,8 +355,9 @@ export class FlowRunner {
       if (this.stopping) throw new Error('The backend is shutting down');
       ctx.nodeVisits++;
       if (ctx.nodeVisits > MAX_NODE_VISITS) {
-        throw new Error(`Max node visits (${MAX_NODE_VISITS}) exceeded — possible infinite loop`);
+        throw new NodeVisitLimit(`Max node visits (${MAX_NODE_VISITS}) exceeded — possible infinite loop`);
       }
+      if (ctx.deadline !== undefined && Date.now() > ctx.deadline) throw new Error(SUBFLOW_TIME_LIMIT);
       await this.checkRuntime(ctx);
       await this.processNode(node, flowDef, ctx, client, visitNode, tail);
     };
@@ -413,10 +425,12 @@ export class FlowRunner {
     // A 'waiting' row stays so through the shutdown and goes on after the next start.
     if (this.stopping) throw new Error('The backend is shutting down');
     await this.checkRuntime(ctx);
+    if (ctx.deadline !== undefined && Date.now() > ctx.deadline) throw new Error(SUBFLOW_TIME_LIMIT);
 
-    const current = this.getFlow(ctx.flowId);
+    const current = this.getFlow(ctx.rootFlowId);
     if (!current) return this.endEarly(ctx, 'cancelled', FLOW_OFF_WHILE_WAITING);
-    if (!current.flowData.nodes.some((n) => n.id === nodeId)) {
+    // Inside a subflow the Delay belongs to the subflow's graph, read fresh for each call.
+    if (ctx.depth === 0 && !current.flowData.nodes.some((n) => n.id === nodeId)) {
       return this.endEarly(ctx, 'interrupted', 'Interrupted: the flow was changed while this execution waited, and its Delay node is gone');
     }
     // Written before the next node runs: a crash from here on interrupts the execution, it never repeats an action.
@@ -547,7 +561,7 @@ export class FlowRunner {
         if (r.outcome === 'merged') await this.endEarly(ctx, 'completed', 'Merged: a later run with the same Debounce key arrived while this one waited, and goes on instead');
         if (this.stopping) throw new Error('The backend is shutting down');
         await this.checkRuntime(ctx);
-        if (!this.getFlow(ctx.flowId)) await this.endEarly(ctx, 'cancelled', FLOW_OFF_WHILE_WAITING);
+        if (!this.getFlow(ctx.rootFlowId)) await this.endEarly(ctx, 'cancelled', FLOW_OFF_WHILE_WAITING);
         if (r.outcome === 'full') await this.log(ctx, node, 'warn', `Debounce: ${DEBOUNCE_MAX_KEYS} keys are already waiting, this run goes on without waiting`);
         else await this.log(ctx, node, 'info', `Debounce: ${waitSeconds} s quiet, going on as the last of ${r.count} run(s)`);
         ctx.setTemp('debounceCount', r.count);
@@ -580,7 +594,8 @@ export class FlowRunner {
 
       case 'delay': {
         const delayData = node.data as DelayNodeData;
-        const delayMs = Math.min(delayData.delayMs, MAX_DELAY_MS);
+        // Inside a subflow it waits no longer than the call's time limit, which ends it at the next node.
+        const delayMs = Math.min(delayData.delayMs, MAX_DELAY_MS, ctx.deadline !== undefined ? Math.max(0, ctx.deadline - Date.now() + 1) : Infinity);
         if (ctx.trace) {
           // A test does not wait; it goes on as if the Delay had passed, on the graph it was given.
           ctx.trace.effect({ kind: 'delay', ms: delayMs });
@@ -646,6 +661,41 @@ export class FlowRunner {
         break;
       }
 
+      case 'subflowStart': {
+        await this.visitEdges(this.getOutgoingEdges(node.id, flowDef), flowDef, tail, visitNode);
+        break;
+      }
+
+      case 'subflowExit': {
+        const exit = node.data as SubflowExitNodeData;
+        // Only a called subflow has somewhere to return to; anywhere else the branch just ends here.
+        if (ctx.depth === 0) break;
+        const values: Record<string, string> = {};
+        for (const v of exit.values ?? []) values[v.name] = await ctx.resolveTemplate(v.value);
+        throw new SubflowExit(node.id, exit.name || node.data.label, values);
+      }
+
+      case 'subflowCall': {
+        const call = node.data as SubflowCallNodeData;
+        let exit: SubflowExit;
+        try {
+          exit = await this.callSubflow(call, ctx, client);
+        } catch (err: any) {
+          // Like an action: the error output when wired, else the run fails. Never for an execution that ended or is out of nodes.
+          const errorEdges = this.getOutgoingEdges(node.id, flowDef, 'error');
+          if (errorEdges.length === 0 || err instanceof ExecutionEnded || err instanceof FlowTestReadLimit || err instanceof NodeVisitLimit || this.stopping) throw err;
+          if (step) step.branch = 'error';
+          ctx.setTemp('lastError', err.message);
+          await this.log(ctx, node, 'warn', `Subflow call failed, following its error branch: ${err.message}`);
+          await this.visitEdges(errorEdges, flowDef, tail, visitNode);
+          break;
+        }
+        ctx.setTemp(call.storeAs || 'subflow', { ...exit.values, exit: exit.name });
+        if (step) step.branch = exit.exitId;
+        await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, exit.exitId), flowDef, tail, visitNode);
+        break;
+      }
+
       case 'loop': {
         const loopData = node.data as LoopNodeData;
         const arrayValue = ctx.getTemp(loopData.arrayVariable);
@@ -690,6 +740,49 @@ export class FlowRunner {
   }
 
   /**
+   * Runs subflow call.subflowId inside this execution (#41) and returns the exit it reached. Throws when
+   * the subflow is missing, elsewhere, not approved, too deep, a parameter does not fit its type, it
+   * fails, runs past its time limit or ends without reaching an exit.
+   */
+  private async callSubflow(call: SubflowCallNodeData, ctx: ExecutionContext, client: FlowQueryClient): Promise<SubflowExit> {
+    if (ctx.depth >= SUBFLOW_MAX_DEPTH) throw new Error(`Subflows nested more than ${SUBFLOW_MAX_DEPTH} deep`);
+    // Read for every call: a change to the subflow applies at once (his decision 6).
+    const row = call.subflowId ? await this.prisma.botFlow.findUnique({ where: { id: call.subflowId } }) : null;
+    if (!row || row.kind !== 'subflow') throw new Error(`Subflow ${call.subflowId || '(none chosen)'} does not exist`);
+    if (row.serverConfigId !== ctx.configId || row.virtualServerId !== ctx.sid) throw new Error(`Subflow '${row.name}' belongs to another virtual server`);
+    const raw = JSON.parse(row.flowData);
+    if (raw?.imported && !row.approvedAt) throw new Error(`Subflow '${row.name}' is imported and not approved by an admin yet`);
+    const def = normalizeFlowData(raw);
+    const start = def.nodes.find((n) => n.type === 'subflowStart');
+    if (!start) throw new Error(`Subflow '${row.name}' has no Start node`);
+
+    const params: Record<string, string> = {};
+    for (const p of (start.data as SubflowStartNodeData).params ?? []) {
+      const value = await ctx.resolveTemplate(call.params?.[p.name] ?? '');
+      const checked = normalizeVariableValue(value, asVariableType(p.type));
+      if (!checked.ok) throw new Error(`Subflow '${row.name}', parameter '${p.name}': ${checked.error}`);
+      params[p.name] = checked.value;
+    }
+
+    await this.log(ctx, null, 'info', `Calling subflow '${row.name}' (version ${row.version})`);
+    const sub = ctx.forSubflow(row.id, params, Date.now() + call.timeoutSeconds * 1000);
+    try {
+      // Never tail: the caller goes on after it, so a Delay inside cannot survive a restart.
+      await this.visitor(sub, client)(start, def, false);
+    } catch (err: any) {
+      if (err instanceof SubflowExit) {
+        await this.log(ctx, null, 'info', `Subflow '${row.name}' ended at exit '${err.name}'`);
+        return err;
+      }
+      if (err instanceof ExecutionEnded || err instanceof FlowTestReadLimit || err instanceof NodeVisitLimit) throw err;
+      throw new Error(`Subflow '${row.name}': ${err.message}`);
+    } finally {
+      ctx.adoptFromSubflow(sub);
+    }
+    throw new Error(`Subflow '${row.name}' ended without reaching an exit`);
+  }
+
+  /**
    * Runs an action; with a Retry setting (RetrySetting) a transient failure is tried again after
    * 2 s, 4 s, 8 s ... until the attempts are used up, then the last error is thrown. temp.attempts
    * holds how many were made. Not resumable: a restart during the wait interrupts the execution.
@@ -713,7 +806,7 @@ export class FlowRunner {
         this.working++;
         if (this.stopping) throw new Error('The backend is shutting down');
         await this.checkRuntime(ctx);
-        if (!this.getFlow(ctx.flowId)) await this.endEarly(ctx, 'cancelled', FLOW_OFF_WHILE_WAITING);
+        if (!this.getFlow(ctx.rootFlowId)) await this.endEarly(ctx, 'cancelled', FLOW_OFF_WHILE_WAITING);
       }
     }
   }

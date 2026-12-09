@@ -223,7 +223,7 @@ function InputField({ input, objects, value, onChange }: {
 
 export function ExportTemplateDialog({ bot, onOpenChange }: { bot: { id: number; serverConfigId: number; virtualServerId: number } | null; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ['bot-export', bot?.id],
     queryFn: () => botsApi.exportTemplate(bot!.id),
     enabled: bot !== null,
@@ -274,7 +274,7 @@ export function ExportTemplateDialog({ bot, onOpenChange }: { bot: { id: number;
           <DialogDescription>{t('components.flowTemplates.exportHint')}</DialogDescription>
         </DialogHeader>
         {isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
-        {isError && <p className="text-sm text-destructive">{t('components.flowTemplates.exportFailed')}</p>}
+        {isError && <p className="text-sm text-destructive">{(error as any)?.response?.data?.code === 'SUBFLOW_EXPORT' ? t('components.flowTemplates.exportSubflowsLater') : t('components.flowTemplates.exportFailed')}</p>}
         {data && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
