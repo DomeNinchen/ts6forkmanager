@@ -127,6 +127,18 @@ export class TelegramActions {
     return String(c.client_nickname);
   }
 
+  /** Ban by clid like the web's POST /clients/:clid/ban; `seconds` 0 = permanent. */
+  async ban(user: ActingUser, configId: number, sid: number, clid: number, uid: string, seconds: number): Promise<string> {
+    const client = await this.client(user, configId, sid, 'clients.ban');
+    const c = await this.target(client, sid, clid, uid);
+    await this.refuseProtected(user, client, configId, sid, clid);
+    // The banned client sees the reason; who banned stays in the change log, not in front of them.
+    const banreason = 'Banned via TS6 Manager';
+    await this.run(user, { configId, sid, area: 'clients', route: '/servers/:configId/vs/:sid/clients/:clid/ban', targetId: String(clid), body: { client: c.client_nickname, time: seconds, banreason } },
+      () => client.execute(sid, 'banclient', { clid: String(clid), time: seconds, banreason }));
+    return String(c.client_nickname);
+  }
+
   async move(user: ActingUser, configId: number, sid: number, clid: number, uid: string, cid: number): Promise<string> {
     const client = await this.client(user, configId, sid, 'clients.move');
     const c = await this.target(client, sid, clid, uid);
