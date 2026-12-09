@@ -175,15 +175,79 @@ test('the online list leaves query clients out; the menu shows only what the rol
   assert.deepEqual(tg.buttons().map((b) => b.callback_data), ['c:5', 'c:6']);
   await chat.button(ctx(tg, MOD, 77), 'c:5');
   assert.equal(tg.calls.at(-1)!.method, 'editMessageText');
-  assert.deepEqual(tg.buttons().map((b) => b.text), ['Move', 'Kick', 'Message', 'Back']);
+  assert.deepEqual(tg.buttons().map((b) => b.text), ['Move', 'Kick', 'Ban', 'Message', 'Back']);
 
   const admin = fakeCaller();
   await chat.command(ctx(admin, ADMIN), 'online', '');
   await chat.button(ctx(admin, ADMIN, 78), 'c:5');
-  assert.deepEqual(admin.buttons().map((b) => b.text), ['Move', 'Kick', 'Server group', 'Message', 'Back']);
+  assert.deepEqual(admin.buttons().map((b) => b.text), ['Move', 'Kick', 'Ban', 'Server group', 'Message', 'Back']);
   // Group choice: only regular groups the client does not have yet.
   await chat.button(ctx(admin, ADMIN, 78), 'g:5');
   assert.deepEqual(admin.buttons().map((b) => b.callback_data), [`ga:5:${ADMIN_GROUP}`, `ga:5:${PROTECTED_GROUP}`, 'c:5']);
+});
+
+test('a long group list is paged instead of cut off (78 groups, reported in #506)', async () => {
+  const { chat, ts } = await setup();
+  const execute = ts.client.execute;
+  ts.client.execute = async (sid: number, cmd: string, params: any) => (cmd === 'servergrouplist'
+    ? Array.from({ length: 75 }, (_, i) => ({ sgid: 100 + i, name: `G${i}`, type: 1 }))
+    : execute(sid, cmd, params));
+  const tg = fakeCaller();
+  await chat.command(ctx(tg, ADMIN), 'online', '');
+  const seen = new Set<string>();
+  let data = 'g:5';
+  for (let page = 1; page <= 3; page++) {
+    await chat.button(ctx(tg, ADMIN, 1), data);
+    const buttons = tg.buttons();
+    buttons.filter((b) => b.callback_data.startsWith('ga:')).forEach((b) => seen.add(b.callback_data));
+    assert.ok(buttons.some((b) => b.text === `Page ${page}/3`));
+    assert.equal(buttons.at(-1)!.callback_data, 'c:5');
+    data = buttons.find((b) => b.text === '>')?.callback_data ?? '';
+  }
+  assert.equal(data, '', 'no next button on the last page');
+  assert.equal(seen.size, 75);
+  // A group from page 3 still leads to its confirmation.
+  await chat.button(ctx(tg, ADMIN, 1), 'ga:5:174');
+  assert.match(tg.last().text, /server group "G74"\?/);
+});
+
+test('ban: choose the time, confirm, then banclient with that time and a neutral reason', async () => {
+  const { chat, ts, prisma, changes } = await setup();
+  const tg = fakeCaller();
+  await chat.command(ctx(tg, ADMIN), 'online', '');
+  await chat.button(ctx(tg, ADMIN, 1), 'b:5');
+  assert.equal(tg.last().text, 'Ban Alice for how long?');
+  assert.deepEqual(tg.buttons().map((b) => `${b.text}=${b.callback_data}`), ['1 hour=bt:5:0', '1 day=bt:5:1', '7 days=bt:5:2', 'permanently=bt:5:3', 'Back=c:5']);
+  await chat.button(ctx(tg, ADMIN, 1), 'bt:5:1');
+  assert.equal(tg.last().text, 'Ban Alice (1 day)?');
+  assert.equal(ts.commands.length, 0);
+  await chat.button(ctx(tg, ADMIN, 1), tg.buttons().find((b) => b.text === 'Confirm')!.callback_data);
+  assert.equal(tg.last().text, 'Alice was banned (1 day).');
+  await chat.button(ctx(tg, ADMIN, 1), 'bt:5:3');
+  await chat.button(ctx(tg, ADMIN, 1), tg.buttons().find((b) => b.text === 'Confirm')!.callback_data);
+  assert.deepEqual(ts.commands.map((c) => [c.cmd, c.params]), [
+    ['banclient', { clid: '5', time: 86_400, banreason: 'Banned via TS6 Manager' }],
+    ['banclient', { clid: '5', time: 0, banreason: 'Banned via TS6 Manager' }],
+  ]);
+  await chat.button(ctx(tg, ADMIN, 1), 'bt:5:9');
+  assert.match(tg.last().text, /expired/);
+  await flushChangeLog(prisma);
+  assert.deepEqual(changes.map((c) => c.routePattern), Array(2).fill('/servers/:configId/vs/:sid/clients/:clid/ban (via Telegram)'));
+  assert.equal(changes[0].username, 'boss');
+});
+
+test('ban needs clients.ban, and protected groups refuse it for non-admins', async () => {
+  const { chat, actions, ts } = await setup({ overrides: { moderator: MOD_WITH_TELEGRAM }, access: { 5: { all: true, sids: [] } }, protectedSgids: [PROTECTED_GROUP] });
+  await assert.rejects(actions.ban(MOD, 1, 1, 6, 'uidBoss=', 3600), (e: any) => e.code === 'protected');
+  await loadRoleTable(fakeDb({ overrides: { moderator: MOD_WITH_TELEGRAM.filter((p) => p !== 'clients.ban') } }).prisma);
+  await assert.rejects(actions.ban(MOD, 1, 1, 5, 'uidAlice=', 3600), (e: any) => e.code === 'permission');
+  const tg = fakeCaller();
+  await chat.command(ctx(tg, MOD), 'online', '');
+  await chat.button(ctx(tg, MOD, 1), 'c:5');
+  assert.ok(!tg.buttons().some((b) => b.text === 'Ban'));
+  await chat.button(ctx(tg, MOD, 1), 'b:5');
+  assert.equal(tg.last().text, 'Your role does not allow this.');
+  assert.equal(ts.commands.length, 0);
 });
 
 test('kick runs only after confirming, and once', async () => {
