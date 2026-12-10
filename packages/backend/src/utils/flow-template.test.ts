@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addedCapabilities, checkFlowTemplate, compareSemver, flowCapabilities, flowDiff, flowTemplateUpdate, flowToTemplate, flowUrlHost, parseFlowTemplate, templateToFlowData,
+  addedCapabilities, checkFlowTemplate, compareSemver, flowCapabilities, flowDiff, flowTemplateUpdate, flowToTemplate, flowUrlHost, parseFlowTemplate, templateNodes, templateToFlowData,
   FLOW_TEMPLATE_FORMAT_VERSION, FLOW_TEMPLATE_MAX_BYTES, FLOW_TEMPLATE_MAX_NODES,
 } from '@ts6/common';
 
@@ -342,4 +342,66 @@ test('a Debounce node survives export and import with its key and quiet time', (
   const check = parseFlowTemplate(JSON.stringify(flowToTemplate(flow, { name: 'Debounce' }).template));
   assert.ok(check.ok, check.ok ? '' : check.errors.join('\n'));
   assert.deepEqual(templateToFlowData(check.template, {}).flowData.nodes[1].config, { key: '{{event.clid}}', waitSeconds: '30' });
+});
+
+// --- Subflows (#41, stage 2): a file carries the subflows the flow reaches ---
+
+const sfNode = (id: string, type: string, config: any = {}) => ({ id, type, label: id, config, x: 0, y: 0 });
+const sfEdge = (source: string, target: string, sourcePort = 'out') => ({ id: `${source}-${target}`, source, sourcePort, target, targetPort: 'in' });
+/** "Welcome": moves the client to channel 5, then calls subflow 40, which calls subflow 41. */
+function flowWithSubflows() {
+  const flow = {
+    nodes: [sfNode('t', 'trigger_event', { eventName: 'notifycliententerview' }), sfNode('call', 'subflow_call', { subflowId: 40, params: { clid: '{{event.clid}}' } }), sfNode('mv', 'action_move', { channelId: '5' })],
+    edges: [sfEdge('t', 'call'), sfEdge('call', 'mv', 'Done')],
+  };
+  const outer = { id: 40, name: 'Outer', flowData: {
+    nodes: [sfNode('s', 'subflow_start', { params: [{ name: 'clid', type: 'number' }] }), sfNode('c', 'subflow_call', { subflowId: 41, params: {} }), sfNode('x', 'subflow_exit', { name: 'Done' })],
+    edges: [sfEdge('s', 'c'), sfEdge('c', 'x', 'Done')],
+  } };
+  const inner = { id: 41, name: 'Inner', flowData: {
+    nodes: [sfNode('s', 'subflow_start', { params: [] }), sfNode('mv', 'action_move', { channelId: '5' }), sfNode('x', 'subflow_exit', { name: 'Done' })],
+    edges: [sfEdge('s', 'mv'), sfEdge('mv', 'x')],
+  } };
+  return { flow, subflows: [outer, inner] };
+}
+
+test('subflows: export names them by ref, shares one input across flow and subflows, import gives them back', () => {
+  const { flow, subflows } = flowWithSubflows();
+  const { template } = flowToTemplate(flow, { name: 'Welcome' }, subflows);
+  assert.equal(template.formatVersion, 2);
+  assert.deepEqual(template.subflows!.map((s) => [s.ref, s.name]), [['sf1', 'Outer'], ['sf2', 'Inner']]);
+  assert.equal(template.flow.nodes.find((n) => n.id === 'call')!.config.subflowId, 'sf1');
+  assert.equal(template.subflows![0].flow.nodes.find((n) => n.id === 'c')!.config.subflowId, 'sf2');
+  // Channel 5 in the flow and in Inner is one input, with a target in each.
+  const channel = template.inputs.find((i) => i.type === 'channel')!;
+  assert.deepEqual(channel.targets, [{ node: 'mv', field: 'channelId' }, { node: 'sf2/mv', field: 'channelId' }]);
+  assert.equal(templateNodes(template).length, 9);
+
+  const check = parseFlowTemplate(JSON.stringify(template));
+  assert.ok(check.ok, check.ok ? '' : check.errors.join('\n'));
+  const { flowData, subflows: subs, missing } = templateToFlowData(check.template, { [channel.key]: '9' });
+  assert.deepEqual(missing, []);
+  assert.equal(flowData.nodes.find((n) => n.id === 'mv')!.config.channelId, '9');
+  assert.equal(subs[1].flow.nodes.find((n) => n.id === 'mv')!.config.channelId, '9');
+  assert.deepEqual(subs.map((s) => s.flow.imported.subflow), ['sf1', 'sf2']);
+  assert.equal(flowData.nodes.find((n) => n.id === 'call')!.config.subflowId, 'sf1', 'the server maps refs onto the new ids');
+});
+
+test('subflows: a file without subflows stays format version 1', () => {
+  const { template } = flowToTemplate(sampleFlow(), { name: 'Support Desk' });
+  assert.equal(template.formatVersion, 1);
+  assert.equal(template.subflows, undefined);
+  assert.equal(template.kind, undefined);
+});
+
+test('subflows: check refuses a missing ref, a circle and Start nodes where they do not belong', () => {
+  const { flow, subflows } = flowWithSubflows();
+  const good = flowToTemplate(flow, { name: 'Welcome' }, subflows).template;
+  const variant = (change: (t: any) => void) => { const t = structuredClone(good); change(t); return checkFlowTemplate(t); };
+  const errors = (r: ReturnType<typeof checkFlowTemplate>) => (r.ok ? [] : r.errors).join('\n');
+  assert.ok(variant(() => {}).ok, 'positive control');
+  assert.match(errors(variant((t) => { t.flow.nodes[1].config.subflowId = 'sf7'; })), /sf7/);
+  assert.match(errors(variant((t) => { t.subflows[1].flow.nodes[1] = { ...sfNode('c', 'subflow_call', { subflowId: 'sf1', params: {} }) }; })), /call each other in a circle/);
+  assert.match(errors(variant((t) => { t.flow.nodes.push(sfNode('s2', 'subflow_start', { params: [] })); })), /Start|start/);
+  assert.match(errors(variant((t) => { t.subflows[0].flow.nodes.shift(); })), /Start|start/);
 });

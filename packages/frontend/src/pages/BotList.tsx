@@ -49,6 +49,11 @@ export default function BotList() {
   const [newKind, setNewKind] = useState<'flow' | 'subflow'>('flow');
 
   const [confirmDeletesId, setConfirmDeletesId] = useState<number | null>(null);
+  const approveSubflow = useMutation({
+    mutationFn: (id: number) => botsApi.approve(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bots'] }); toast.success(t('pages.botList.subflowApproved')); },
+    onError: (err: any) => toast.error(err?.response?.data?.error ?? t('components.bulkResult.unknownError')),
+  });
 
   const bots = Array.isArray(data) ? data : [];
 
@@ -58,6 +63,7 @@ export default function BotList() {
       const code = err?.response?.data?.code;
       // A flow that really deletes (dry run off) is switched on only after one more confirmation.
       if (code === 'CONFIRM_DELETES') return setConfirmDeletesId(id);
+      if (code === 'SUBFLOW_NOT_APPROVED') return void toast.error(t('pages.botList.subflowNotApproved', { names: err.response.data.details }));
       toast.error(code === 'APPROVAL_REQUIRED' ? t('pages.botList.approvalRequired') : secretErrorMessage(t, err) ?? err?.response?.data?.error ?? t('components.bulkResult.unknownError'));
     },
   });
@@ -147,9 +153,14 @@ export default function BotList() {
                     <Badge variant="outline" className="text-[10px]">{t('pages.botList.serverHash', { id: bot.serverConfigId })}</Badge>
                   )}
                   {bot.imported && !bot.approvedAt && (
-                    <Badge variant="warning" className="text-[10px] gap-1" title={t('pages.botList.approvalPendingHint')}>
+                    <Badge variant="warning" className="text-[10px] gap-1" title={t(bot.kind === 'subflow' ? 'pages.botList.subflowApprovalHint' : 'pages.botList.approvalPendingHint')}>
                       <ShieldAlert className="h-3 w-3" aria-hidden /> {t('pages.botList.approvalPending')}
                     </Badge>
+                  )}
+                  {bot.imported && !bot.approvedAt && bot.kind === 'subflow' && isAdmin && (
+                    <Button variant="outline" size="sm" className="h-6 px-2 text-[10px]" onClick={() => approveSubflow.mutate(bot.id)} disabled={approveSubflow.isPending}>
+                      <ShieldCheck className="mr-1 h-3 w-3" aria-hidden /> {t('pages.botList.approveSubflow')}
+                    </Button>
                   )}
                 </div>
                 {bot.imported && bot.approvedAt && (

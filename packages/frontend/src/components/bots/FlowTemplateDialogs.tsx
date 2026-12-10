@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, KeyRound, FileUp, RefreshCw, ShieldAlert } from 'lucide-react';
 import {
-  checkFlowTemplate, flowCapabilities, flowSecretUsage, parseFlowTemplate, FLOW_TEMPLATE_OBJECT_TYPES,
+  checkFlowTemplate, flowCapabilities, flowSecretUsage, parseFlowTemplate, templateNodes, FLOW_TEMPLATE_OBJECT_TYPES,
   type FlowCapability, type FlowDiff, type FlowTemplateFile, type FlowTemplateInput, type FlowTemplateInputType,
   type FlowTemplateLanguage, type FlowTemplateTarget, type FlowTemplateUpdate, type FlowTemplateWarning,
 } from '@ts6/common';
@@ -56,8 +56,20 @@ function suggestedValue(input: FlowTemplateInput, objects: Partial<Record<Object
 }
 
 function nodeLabel(template: FlowTemplateFile, target: FlowTemplateTarget): string {
-  const node = template.flow.nodes.find((n) => n.id === target.node);
+  const node = templateNodes(template).find((n) => n.id === target.node);
   return `${node?.label || node?.type || target.node}: ${target.field}`;
+}
+
+/** The subflows a file carries along (they are imported as new subflows). */
+function SubflowsLine({ template }: { template: FlowTemplateFile }) {
+  const { t } = useTranslation();
+  if (!template.subflows?.length && template.kind !== 'subflow') return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      {template.kind === 'subflow' && <>{t('components.flowTemplates.isSubflow')} </>}
+      {!!template.subflows?.length && t('components.flowTemplates.subflowsIncluded', { count: template.subflows.length, names: template.subflows.map((s) => s.name).join(', ') })}
+    </p>
+  );
 }
 
 function TargetList({ template, items, icon: Icon, title }: { template: FlowTemplateFile; items: (FlowTemplateTarget | FlowTemplateWarning)[]; icon: React.ElementType; title: string }) {
@@ -274,7 +286,7 @@ export function ExportTemplateDialog({ bot, onOpenChange }: { bot: { id: number;
           <DialogDescription>{t('components.flowTemplates.exportHint')}</DialogDescription>
         </DialogHeader>
         {isLoading && <p className="text-sm text-muted-foreground">{t('common.loading')}</p>}
-        {isError && <p className="text-sm text-destructive">{(error as any)?.response?.data?.code === 'SUBFLOW_EXPORT' ? t('components.flowTemplates.exportSubflowsLater') : t('components.flowTemplates.exportFailed')}</p>}
+        {isError && <p className="text-sm text-destructive">{t('components.flowTemplates.exportFailed')}</p>}
         {data && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -288,8 +300,9 @@ export function ExportTemplateDialog({ bot, onOpenChange }: { bot: { id: number;
               <Textarea id="tpl-export-description" rows={2} value={meta.description} onChange={(e) => setMeta({ ...meta, description: e.target.value })} />
             </div>
             <p className="text-xs text-muted-foreground">
-              {t('components.flowTemplates.summary', { nodes: data.template.flow.nodes.length, inputs: data.template.inputs.length })}
+              {t('components.flowTemplates.summary', { nodes: templateNodes(data.template).length, inputs: data.template.inputs.length })}
             </p>
+            <SubflowsLine template={data.template} />
             <TargetList template={data.template} items={data.template.secrets} icon={KeyRound} title={t('components.flowTemplates.secretsRemoved')} />
             <TargetList template={data.template} items={data.warnings} icon={AlertTriangle} title={t('components.flowTemplates.warningsTitle')} />
           </div>
@@ -321,7 +334,7 @@ export function ImportTemplateDialog({ open, onOpenChange, serverConfigId, sid, 
   const [text, setText] = useState<string | null>(null);
   const [fileName, setFileName] = useState('');
   const [values, setValues] = useState<Record<string, string>>({});
-  const [created, setCreated] = useState<{ id: number; name: string; missingSecrets: string[] } | null>(null);
+  const [created, setCreated] = useState<{ id: number; name: string; subflows: { id: number; name: string }[]; missingSecrets: string[] } | null>(null);
   /** Each secret the file names -> a secret of this virtual server ('' = not assigned yet). */
   const [secretMap, setSecretMap] = useState<Record<string, string>>({});
   const [tested, setTested] = useState(false);
@@ -349,9 +362,9 @@ export function ImportTemplateDialog({ open, onOpenChange, serverConfigId, sid, 
     return () => { live = false; };
   }, [template, text, serverConfigId, sid]);
   const basis = updates?.find((u) => u.flowId === basisId) ?? null;
-  const capabilities = useMemo(() => (template ? flowCapabilities(template.flow.nodes) : []), [template]);
+  const capabilities = useMemo(() => (template ? flowCapabilities(templateNodes(template)) : []), [template]);
   // Secrets the file names ({{secret.name}}): the admin assigns each to one of this virtual server's (his decision 4).
-  const secretNames = useMemo(() => (template ? flowSecretUsage(template.flow).names : []), [template]);
+  const secretNames = useMemo(() => (template ? flowSecretUsage({ nodes: templateNodes(template) }).names : []), [template]);
   const { data: ownSecrets } = useQuery({
     queryKey: ['bot-secrets', serverConfigId, sid],
     queryFn: () => botSecretsApi.list(serverConfigId!, sid),
@@ -401,7 +414,7 @@ export function ImportTemplateDialog({ open, onOpenChange, serverConfigId, sid, 
     onSuccess: (res) => {
       toast.success(t('components.flowTemplates.imported', { name: res.name }));
       qc.invalidateQueries({ queryKey: ['bots'] });
-      setCreated({ id: res.id, name: res.name, missingSecrets: res.missingSecrets ?? [] });
+      setCreated({ id: res.id, name: res.name, subflows: res.subflows ?? [], missingSecrets: res.missingSecrets ?? [] });
       setStep(3);
     },
     onError: (err: any) => {
@@ -468,7 +481,8 @@ export function ImportTemplateDialog({ open, onOpenChange, serverConfigId, sid, 
                   <p className="font-medium text-sm flex items-center gap-1.5 break-words"><FileUp className="h-4 w-4 shrink-0" aria-hidden /> {shownName} <span className="text-muted-foreground font-normal">v{template.version}</span></p>
                   {template.author && <p className="text-muted-foreground">{t('components.flowTemplates.byAuthor', { author: template.author })}</p>}
                   {shownDescription && <p className="text-muted-foreground whitespace-pre-line break-words">{shownDescription}</p>}
-                  <p className="text-muted-foreground">{t('components.flowTemplates.summary', { nodes: template.flow.nodes.length, inputs: template.inputs.length })}</p>
+                  <p className="text-muted-foreground">{t('components.flowTemplates.summary', { nodes: templateNodes(template).length, inputs: template.inputs.length })}</p>
+                  <SubflowsLine template={template} />
                 </div>
                 <CapabilityList capabilities={capabilities} />
                 {basis && updates && <UpdatePanel updates={updates} basis={basis} onBasis={setBasisId} version={template.version} />}
@@ -517,6 +531,9 @@ export function ImportTemplateDialog({ open, onOpenChange, serverConfigId, sid, 
               ? <TestPanel embedded botId={created.id} nodes={flow.nodes ?? []} edges={flow.edges ?? []} onPick={noop} onResult={onResult} />
               : <p className="text-xs text-muted-foreground">{t('common.loading')}</p>}
             {template && <TargetList template={template} items={template.secrets} icon={KeyRound} title={t('components.flowTemplates.secretsToEnter')} />}
+            {created.subflows.length > 0 && (
+              <p role="status" className="text-xs text-warning">{t('components.flowTemplates.subflowsImported', { count: created.subflows.length, names: created.subflows.map((s) => s.name).join(', ') })}</p>
+            )}
             {created.missingSecrets.length > 0 && (
               <p role="status" className="text-xs text-warning">{t('components.flowTemplates.secretsUnassigned', { names: created.missingSecrets.join(', ') })}</p>
             )}

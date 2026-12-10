@@ -505,6 +505,10 @@
       "subflowHint": "Ein Subflow hat keinen Auslöser und wird nie eingeschaltet: Flows desselben virtuellen Servers rufen ihn mit dem Knoten „Subflow aufrufen“ auf.",
       "subflowBadge": "Subflow v{{version}}",
       "subflowInUse": "Nicht gelöscht: Der Subflow wird noch aufgerufen von {{names}}.",
+      "approveSubflow": "Freigeben",
+      "subflowApproved": "Subflow freigegeben",
+      "subflowApprovalHint": "Importierter Subflow: Flows können ihn erst aufrufen, wenn ein Admin ihn freigegeben hat.",
+      "subflowNotApproved": "Nicht eingeschaltet: Diese importierten Subflows muss zuerst ein Admin freigeben: {{names}}",
       "querySecret_other": "{{count}} Aufrufe mit ?secret=",
       "querySecret_one": "{{count}} Aufruf mit ?secret=",
       "dropped_one": "{{count}} Auslösung verworfen (24 h)",
@@ -3883,12 +3887,14 @@
         "summary": "Schritte: {{steps}} · nicht ausgeführte Änderungen: {{writes}} · leere Platzhalter: {{empty}} · Lesezugriffe: {{reads}}",
         "steps": "Schritte",
         "stepTitle": "Zum Knoten {{label}} springen",
+        "inSubflow": "Subflow: {{name}}",
         "iteration": "Schleife #{{n}}",
         "branch": {
           "true": "wahr",
           "false": "falsch",
           "error": "Fehlerzweig",
           "case": "Fall {{n}}",
+          "exit": "Ausgang {{name}}",
           "else": "sonst"
         },
         "conditionError": "Ausdruck fehlgeschlagen (zählt als falsch): {{error}}",
@@ -5452,7 +5458,11 @@
       "secretMapHint": "Ordne jedes einem Secret dieses virtuellen Servers zu. Bleibt eines offen, bleibt der Flow aus, bis ein Secret mit diesem Namen existiert.",
       "secretNotAssigned": "Nicht zugeordnet",
       "secretsUnassigned": "Noch nicht zugeordnet: {{names}}. Der Flow lässt sich einschalten, sobald diese Secrets auf der Secrets-Karte existieren.",
-      "exportSubflowsLater": "Subflows und Flows, die einen aufrufen, lassen sich noch nicht exportieren."
+      "isSubflow": "Diese Datei ist ein Subflow.",
+      "subflowsIncluded_one": "Bringt 1 Subflow mit: {{names}}",
+      "subflowsIncluded_other": "Bringt {{count}} Subflows mit: {{names}}",
+      "subflowsImported_one": "Mit importiert: 1 Subflow ({{names}}). Ein Admin gibt ihn auf der Seite Bot-Flows frei, bevor der Flow eingeschaltet werden kann.",
+      "subflowsImported_other": "Mit importiert: {{count}} Subflows ({{names}}). Ein Admin gibt jeden auf der Seite Bot-Flows frei, bevor der Flow eingeschaltet werden kann."
     },
     "onlineCountFilter": {
       "title": {

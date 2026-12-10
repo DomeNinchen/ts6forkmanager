@@ -113,6 +113,8 @@ export class ExecutionContext {
   rootFlowId: number;
   /** Inside a subflow: when its Call node's time limit ends (ms), checked before each node. */
   deadline?: number;
+  /** Inside a subflow: its name (for a test's steps and variables). */
+  subflowName?: string;
 
   constructor(
     private prisma: PrismaClient,
@@ -268,9 +270,17 @@ export class ExecutionContext {
   }
 
   /** The stored variable (a test's own writes first), or null when there is none yet. */
+  /**
+   * A test's name for a variable, as its report shows it: a global one as "global.<name>", one of a called
+   * subflow as "<subflow> › <name>", so the subflow's variables never mix with the tested flow's.
+   */
+  private traceKey(name: string, scope: VariableScope): string {
+    return scope === 'global' ? `global.${name}` : this.subflowName ? `${this.subflowName} › ${name}` : name;
+  }
+
   private async readVariable(name: string, scope: VariableScope): Promise<{ value: string; type: VariableType } | null> {
-    // A test keeps its writes in the trace; a global one under "global.<name>", as the report shows it.
-    const key = scope === 'global' ? `global.${name}` : name;
+    // A test keeps its writes in the trace (see traceKey).
+    const key = this.traceKey(name, scope);
     const written = this.trace?.vars.get(key);
     if (written !== undefined) return { value: written, type: this.trace!.varTypes.get(key) ?? 'text' };
     const record = scope === 'global'
@@ -303,7 +313,7 @@ export class ExecutionContext {
       const type = scope === 'global' ? (row?.type ?? nodeType ?? 'text') : (nodeType ?? row?.type ?? 'text');
       const next = change(row?.value ?? '', type);
       if (this.trace) {
-        this.trace.setVariable(scope === 'global' ? `global.${name}` : name, row?.value ?? '', next, type);
+        this.trace.setVariable(this.traceKey(name, scope), row?.value ?? '', next, type);
         return next;
       }
       if (scope === 'global') {
@@ -351,8 +361,9 @@ export class ExecutionContext {
    * same execution (row, log, trace, start time, secrets, created channels). The caller takes back the node
    * count and the channel lock with adoptFromSubflow.
    */
-  forSubflow(subflowId: number, params: Record<string, string>, deadline: number): ExecutionContext {
+  forSubflow(subflowId: number, name: string, params: Record<string, string>, deadline: number): ExecutionContext {
     const child = new ExecutionContext(this.prisma, subflowId, this.executionId, this.configId, this.sid, 'subflow', params, this.timezone, this.trace);
+    child.subflowName = name;
     child.depth = this.depth + 1;
     child.rootFlowId = this.rootFlowId;
     child.deadline = Math.min(deadline, this.deadline ?? Infinity);

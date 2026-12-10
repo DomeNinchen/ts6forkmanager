@@ -8,9 +8,9 @@ import cron, { type ScheduledTask } from 'node-cron';
 import type {
   FlowDefinition, FlowNode,
   EventTriggerData, CronTriggerData, WebhookTriggerData, CommandTriggerData,
-  AnimatedChannelActionData, TriggerNodeData, FlowTestReport,
+  AnimatedChannelActionData, TriggerNodeData, FlowTestReport, SubflowStartNodeData,
 } from '@ts6/common';
-import { FLOW_TEST_MAX_FRAMES } from '@ts6/common';
+import { asVariableType, FLOW_TEST_MAX_FRAMES, normalizeVariableValue } from '@ts6/common';
 import { AnimationManager } from './animation-manager.js';
 import { normalizeFlowData } from './normalize-flow.js';
 import type { RankSystemService } from '../utils/rank-system.js';
@@ -394,7 +394,7 @@ export class BotEngine {
    * `triggerNodeId` may be left out when the flow has one trigger.
    */
   async testFlow(
-    flow: { id: number; name: string; serverConfigId: number; virtualServerId: number },
+    flow: { id: number; name: string; serverConfigId: number; virtualServerId: number; kind?: string },
     rawFlowData: unknown, triggerNodeId: string | undefined, sample: Record<string, string>,
     /** Condition node id -> true/false, switch node id -> 'case_N'/'else': the branch it takes in this test, whatever its expressions say. */
     forceBranches: Record<string, boolean | string> = {},
@@ -404,6 +404,19 @@ export class BotEngine {
       flowData = normalizeFlowData(rawFlowData);
     } catch {
       throw new AppError(400, 'The flow could not be read');
+    }
+    // A subflow runs from its Start node; the sample is its parameters, checked like a call checks them.
+    if (flow.kind === 'subflow') {
+      const start = flowData.nodes.find((n) => n.type === 'subflowStart');
+      if (!start) throw new AppError(400, 'The subflow has no Start node');
+      const params: Record<string, string> = {};
+      for (const p of (start.data as SubflowStartNodeData).params ?? []) {
+        const checked = normalizeVariableValue(sample[p.name] ?? '', asVariableType(p.type));
+        if (!checked.ok) throw new AppError(400, `Parameter '${p.name}': ${checked.error}`, p.name, 'SUBFLOW_PARAM');
+        params[p.name] = checked.value;
+      }
+      const { id, name, serverConfigId, virtualServerId } = flow;
+      return this.flowRunner.test({ id, name, serverConfigId, virtualServerId, flowData }, start.id, 'subflow', params, undefined, new Map(Object.entries(forceBranches)));
     }
     const triggers = flowData.nodes.filter((n) => n.type === 'trigger');
     const trigger = triggerNodeId !== undefined ? triggers.find((n) => n.id === triggerNodeId) : triggers.length === 1 ? triggers[0] : undefined;

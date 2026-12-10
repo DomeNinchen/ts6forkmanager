@@ -5,6 +5,7 @@ import { AppError } from '../middleware/error-handler.js';
 export interface CallGraphFlow {
   id: number;
   name: string;
+  description: string | null;
   kind: string;
   enabled: boolean;
   approvedAt: Date | null;
@@ -27,7 +28,7 @@ export function calledSubflowIds(flowData: any): number[] {
 export async function loadCallGraph(prisma: any, serverConfigId: number, virtualServerId: number): Promise<Map<number, CallGraphFlow>> {
   const rows = await prisma.botFlow.findMany({
     where: { serverConfigId, virtualServerId },
-    select: { id: true, name: true, kind: true, enabled: true, approvedAt: true, flowData: true },
+    select: { id: true, name: true, description: true, kind: true, enabled: true, approvedAt: true, flowData: true },
   });
   const graph = new Map<number, CallGraphFlow>();
   for (const r of rows) {
