@@ -395,6 +395,10 @@ model BotFlow {
   virtualServerId Int      @default(1)
   serverConfig    TsServerConfig @relation(fields: [serverConfigId], references: [id], onDelete: Cascade)
   enabled         Boolean  @default(false)
+  // "flow" (triggers, switched on/off) or "subflow" (called by other flows of its virtual server, #41).
+  kind            String   @default("flow")
+  // Counts changes of what it does (flowLogicKey); shown on subflows, not pinned by callers.
+  version         Int      @default(1)
   // An imported flow (flowData.imported) runs only once an admin approved it; set when an admin enables it,
   // cleared when a non-admin changes what it does. approvedBy is null for approvals from before this column.
   approvedAt      DateTime?

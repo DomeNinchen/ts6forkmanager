@@ -502,7 +502,13 @@
       "querySecret_other": "{{count}} Aufrufe mit ?secret=",
       "querySecret_one": "{{count}} Aufruf mit ?secret=",
       "dropped_one": "{{count}} Auslösung verworfen (24 h)",
-      "dropped_other": "{{count}} Auslösungen verworfen (24 h)"
+      "dropped_other": "{{count}} Auslösungen verworfen (24 h)",
+      "kindLabel": "Typ",
+      "kindFlow": "Flow (läuft über seine Auslöser)",
+      "kindSubflow": "Subflow (wird von anderen Flows aufgerufen)",
+      "subflowHint": "Ein Subflow hat keinen Auslöser und wird nie eingeschaltet: Flows desselben virtuellen Servers rufen ihn mit dem Knoten „Subflow aufrufen“ auf.",
+      "subflowBadge": "Subflow v{{version}}",
+      "subflowInUse": "Nicht gelöscht: Der Subflow wird noch aufgerufen von {{names}}."
     },
     "instance": {
       "updated": "Instanz-Einstellungen aktualisiert",
@@ -4022,14 +4028,18 @@
         "action_inactiveChannels": "Inaktive Channels",
         "action_inactiveClients": "Inaktive Clients",
         "action_channelPool": "Channel-Pool",
-        "action_rankBonus": "Rangzeit vergeben"
+        "action_rankBonus": "Rangzeit vergeben",
+        "subflow_start": "Subflow-Start",
+        "subflow_exit": "Subflow-Ausgang",
+        "subflow_call": "Subflow aufrufen"
       },
       "categories": {
         "triggers": "Trigger",
         "actions": "Aktionen",
         "voice": "Voice",
         "smartActions": "Smart-Aktionen",
-        "logic": "Logik"
+        "logic": "Logik",
+        "subflows": "Subflows"
       },
       "editFullscreen": "Groß bearbeiten",
       "hidePlaceholders": "Platzhalter ausblenden",
@@ -4420,13 +4430,44 @@
           "hoursHint": "Zum Beispiel 0,5 oder -1; Platzhalter erlaubt.",
           "reasonLabel": "Grund",
           "reasonPlaceholder": "Teilnahme am Event"
+        },
+        "subflow": {
+          "paramsLabel": "Parameter",
+          "paramName": "Name des Parameters",
+          "paramType": "Typ des Parameters",
+          "removeParam": "Parameter entfernen",
+          "addParam": "Parameter hinzufügen",
+          "startHint": "Der Aufrufer füllt sie aus. Im Subflow heißen sie event.<Name>, so wirken Kick, Verschieben und Nachricht auf einen Parameter namens clid. Ein Wert, der nicht zum Typ passt, beendet den Aufruf am Fehlerausgang des Aufrufers.",
+          "exitName": "Name des Ausgangs",
+          "defaultExit": "Fertig",
+          "valuesLabel": "Rückgabewerte",
+          "valueName": "Name",
+          "valueValue": "Wert",
+          "removeValue": "Rückgabewert entfernen",
+          "addValue": "Rückgabewert hinzufügen",
+          "exitHint": "Beendet den Subflow. Der Aufrufer macht am Ausgang mit diesem Namen weiter und findet die Rückgabewerte in temp.<Speichern als>.<Name>.",
+          "subflowLabel": "Subflow",
+          "choose": "Subflow wählen",
+          "noneYet": "Auf diesem virtuellen Server gibt es noch keinen anderen Subflow. Lege einen unter Bot-Flows an, Typ Subflow.",
+          "storeAs": "Ergebnis speichern als (temp.*)",
+          "timeout": "Zeitlimit (Sekunden)",
+          "callHint": "Führt den Subflow in diesem Lauf aus und wartet auf ihn. Ein Ausgang pro Subflow-Ausgang; temp.{{storeAs}}.exit enthält den Namen des Ausgangs, temp.{{storeAs}}.<Name> seine Rückgabewerte. Der Fehlerausgang (temp.lastError) greift, wenn der Subflow fehlschlägt, das Zeitlimit überschreitet, fehlt oder tiefer als 5 verschachtelt ist; ohne ihn schlägt der Lauf fehl."
         }
       },
       "paletteButton": "Knoten",
       "nodesCount_one": "{{count}} Node",
       "nodesCount_other": "{{count}} Nodes",
       "edgesCount_one": "{{count}} Verbindung",
-      "edgesCount_other": "{{count}} Verbindungen"
+      "edgesCount_other": "{{count}} Verbindungen",
+      "subflow": {
+        "callersApprovalRevoked": "Gespeichert. Diese importierten Flows nutzen den Subflow und sind aus, bis ein Admin sie wieder freigibt: {{names}}",
+        "cycle": "Nicht gespeichert: Subflows würden sich im Kreis aufrufen.",
+        "notFound": "Nicht gespeichert: Ein Knoten „Subflow aufrufen“ nennt einen Subflow, den es auf diesem virtuellen Server nicht gibt.",
+        "strip": "Subflow, Version {{version}}",
+        "calledBy": "Aufgerufen von: {{names}}",
+        "calledByNone": "Noch kein Flow ruft ihn auf.",
+        "oneStart": "Ein Subflow hat genau einen Start-Knoten."
+      }
     },
     "permissions": {
       "categories": {
@@ -5410,7 +5451,8 @@
       "secretMapTitle": "Secrets, die diese Vorlage verwendet",
       "secretMapHint": "Ordne jedes einem Secret dieses virtuellen Servers zu. Bleibt eines offen, bleibt der Flow aus, bis ein Secret mit diesem Namen existiert.",
       "secretNotAssigned": "Nicht zugeordnet",
-      "secretsUnassigned": "Noch nicht zugeordnet: {{names}}. Der Flow lässt sich einschalten, sobald diese Secrets auf der Secrets-Karte existieren."
+      "secretsUnassigned": "Noch nicht zugeordnet: {{names}}. Der Flow lässt sich einschalten, sobald diese Secrets auf der Secrets-Karte existieren.",
+      "exportSubflowsLater": "Subflows und Flows, die einen aufrufen, lassen sich noch nicht exportieren."
     },
     "onlineCountFilter": {
       "title": {

@@ -21,9 +21,9 @@ export interface FlowEdge {
   label?: string;
 }
 
-export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit' | 'switch' | 'debounce';
+export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit' | 'switch' | 'debounce' | 'subflowStart' | 'subflowExit' | 'subflowCall';
 
-export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData | SwitchNodeData | DebounceNodeData;
+export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData | SwitchNodeData | DebounceNodeData | SubflowStartNodeData | SubflowExitNodeData | SubflowCallNodeData;
 
 // --- Trigger Types ---
 export type TriggerNodeData =
@@ -475,6 +475,51 @@ export interface DebounceNodeData {
   label: string;
   key: string;
   waitSeconds: number;
+}
+
+// --- Subflows (#41) ---
+/** A flow's kind: a normal flow with triggers, or a subflow other flows call (no trigger, never switched on). */
+export type BotFlowKind = 'flow' | 'subflow';
+/** Most subflows nested inside one another in one execution (the calling flow is depth 0). */
+export const SUBFLOW_MAX_DEPTH = 5;
+/** A Call Subflow node's time limit when none is set, and the most it may be set to. */
+export const SUBFLOW_DEFAULT_TIMEOUT_SECONDS = 30;
+export const SUBFLOW_MAX_TIMEOUT_SECONDS = 600;
+
+export interface SubflowParam {
+  name: string;
+  type: VariableType;
+}
+
+/** A subflow's entry: the parameters a caller hands it, which it reads as event.<name>. */
+export interface SubflowStartNodeData {
+  nodeType: 'subflowStart';
+  label: string;
+  params: SubflowParam[];
+}
+
+/** Ends the subflow on this output: the caller goes on along the connection leaving its port named by this node's id. */
+export interface SubflowExitNodeData {
+  nodeType: 'subflowExit';
+  label: string;
+  /** Shown on the caller's port. */
+  name: string;
+  /** Return values (templates, resolved in the subflow), in the caller's temp.<storeAs>.<name>. */
+  values: { name: string; value: string }[];
+}
+
+/**
+ * Runs subflow `subflowId` (same virtual server) inside this execution and waits for it. Goes on along
+ * the port of the exit it reached ('<exit node id>'), or 'error' (failure, time limit, depth, missing).
+ */
+export interface SubflowCallNodeData {
+  nodeType: 'subflowCall';
+  label: string;
+  subflowId: number;
+  /** Parameter name -> template, resolved in the caller. */
+  params: Record<string, string>;
+  storeAs: string;
+  timeoutSeconds: number;
 }
 
 // --- Delay ---

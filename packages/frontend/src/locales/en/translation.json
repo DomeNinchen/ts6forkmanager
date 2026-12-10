@@ -502,7 +502,13 @@
       "querySecret_other": "{{count}} calls with ?secret=",
       "querySecret_one": "{{count}} call with ?secret=",
       "dropped_one": "{{count}} trigger dropped (24 h)",
-      "dropped_other": "{{count}} triggers dropped (24 h)"
+      "dropped_other": "{{count}} triggers dropped (24 h)",
+      "kindLabel": "Type",
+      "kindFlow": "Flow (runs on its triggers)",
+      "kindSubflow": "Subflow (called by other flows)",
+      "subflowHint": "A subflow has no trigger and is never switched on: flows of the same virtual server call it with the Call Subflow node.",
+      "subflowBadge": "Subflow v{{version}}",
+      "subflowInUse": "Not deleted: the subflow is still called by {{names}}."
     },
     "instance": {
       "updated": "Instance settings updated",
@@ -4022,14 +4028,18 @@
         "action_inactiveChannels": "Inactive Channels",
         "action_inactiveClients": "Inactive Clients",
         "action_channelPool": "Channel Pool",
-        "action_rankBonus": "Give Rank Time"
+        "action_rankBonus": "Give Rank Time",
+        "subflow_start": "Subflow Start",
+        "subflow_exit": "Subflow Exit",
+        "subflow_call": "Call Subflow"
       },
       "categories": {
         "triggers": "Triggers",
         "actions": "Actions",
         "voice": "Voice",
         "smartActions": "Smart Actions",
-        "logic": "Logic"
+        "logic": "Logic",
+        "subflows": "Subflows"
       },
       "editFullscreen": "Edit fullscreen",
       "hidePlaceholders": "Hide Placeholders",
@@ -4420,13 +4430,44 @@
           "hoursHint": "For example 0.5 or -1; placeholders allowed.",
           "reasonLabel": "Reason",
           "reasonPlaceholder": "Event participation"
+        },
+        "subflow": {
+          "paramsLabel": "Parameters",
+          "paramName": "Parameter name",
+          "paramType": "Parameter type",
+          "removeParam": "Remove parameter",
+          "addParam": "Add parameter",
+          "startHint": "The caller fills these in. Inside the subflow they are event.<name>, so Kick, Move and Message act on a parameter called clid. A value that does not fit its type ends the call on the caller's error output.",
+          "exitName": "Exit name",
+          "defaultExit": "Done",
+          "valuesLabel": "Return values",
+          "valueName": "Name",
+          "valueValue": "Value",
+          "removeValue": "Remove return value",
+          "addValue": "Add return value",
+          "exitHint": "Ends the subflow. The caller goes on at the output with this name and finds the return values in temp.<store as>.<name>.",
+          "subflowLabel": "Subflow",
+          "choose": "Choose a subflow",
+          "noneYet": "This virtual server has no other subflow yet. Create one under Bot Flows, type Subflow.",
+          "storeAs": "Store results as (temp.*)",
+          "timeout": "Time limit (seconds)",
+          "callHint": "Runs the subflow inside this execution and waits for it. One output per exit; temp.{{storeAs}}.exit holds the exit's name, temp.{{storeAs}}.<name> its return values. The error output (temp.lastError) is taken when the subflow fails, runs past the time limit, is missing or nests more than 5 deep; without it the execution fails."
         }
       },
       "paletteButton": "Nodes",
       "nodesCount_one": "{{count}} node",
       "nodesCount_other": "{{count}} nodes",
       "edgesCount_one": "{{count}} edge",
-      "edgesCount_other": "{{count}} edges"
+      "edgesCount_other": "{{count}} edges",
+      "subflow": {
+        "callersApprovalRevoked": "Saved. These imported flows use this subflow and are switched off until an admin approves them again: {{names}}",
+        "cycle": "Not saved: subflows would call each other in a circle.",
+        "notFound": "Not saved: a Call Subflow node names a subflow that does not exist on this virtual server.",
+        "strip": "Subflow, version {{version}}",
+        "calledBy": "Called by: {{names}}",
+        "calledByNone": "No flow calls it yet.",
+        "oneStart": "A subflow has exactly one Start node."
+      }
     },
     "permissions": {
       "categories": {
@@ -5410,7 +5451,8 @@
       "secretMapTitle": "Secrets this template uses",
       "secretMapHint": "Assign each to a secret of this virtual server. One left unassigned keeps the flow switched off until a secret with that name exists.",
       "secretNotAssigned": "Not assigned",
-      "secretsUnassigned": "Not assigned yet: {{names}}. The flow can be switched on once these secrets exist on the Secrets card."
+      "secretsUnassigned": "Not assigned yet: {{names}}. The flow can be switched on once these secrets exist on the Secrets card.",
+      "exportSubflowsLater": "Subflows and flows that call one cannot be exported yet."
     },
     "onlineCountFilter": {
       "title": {

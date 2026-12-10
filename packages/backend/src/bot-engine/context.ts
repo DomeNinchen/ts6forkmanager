@@ -97,16 +97,22 @@ function getTimeValues(timezone?: string): Record<string, string | number> {
 export class ExecutionContext {
   private tempVars: Map<string, any> = new Map();
   /** Secret values this run has sent: never written to its log, wherever they turn up (an echoed response, an error). */
-  readonly secretValues = new Set<string>();
+  secretValues = new Set<string>();
   private exprParser: Parser;
   /** Channels this execution created while its query client got moved in; see FlowRunner.executeChannelCreate. */
-  readonly createdChannels: { cid: string; home: string; clid: string }[] = [];
+  createdChannels: { cid: string; home: string; clid: string }[] = [];
   /** Set while this execution holds its server's channel-creation lock. */
   releaseChannelLock?: () => void;
   /** Nodes visited so far, against FlowRunner's MAX_NODE_VISITS; carried over a restart. */
   nodeVisits = 0;
   /** When the execution started (its row's startedAt, also after a restart), against FlowRunner.maxRuntimeMs. */
   startedAt = Date.now();
+  /** 0 in the flow the execution belongs to; 1 .. SUBFLOW_MAX_DEPTH inside the subflows it called (#41). */
+  depth = 0;
+  /** The flow the execution belongs to; a subflow's nodes run under it (it switched off -> the execution is cancelled). */
+  rootFlowId: number;
+  /** Inside a subflow: when its Call node's time limit ends (ms), checked before each node. */
+  deadline?: number;
 
   constructor(
     private prisma: PrismaClient,
@@ -120,6 +126,7 @@ export class ExecutionContext {
     /** Set for a flow test: nothing is written, what the run does is recorded here instead. */
     public readonly trace?: FlowTestTrace,
   ) {
+    this.rootFlowId = flowId;
     this.exprParser = new Parser();
     // Register custom functions for expression evaluation
     this.exprParser.functions.contains = (str: string, substr: string) => String(str).includes(String(substr)) ? 1 : 0;
@@ -337,6 +344,29 @@ export class ExecutionContext {
       if (type === 'list') return JSON.stringify([...storedList(name, current), value]);
       throw new VariableTypeError(`Variable '${name}' is ${type}: only text and lists can be appended to`);
     }, scope, nodeType);
+  }
+
+  /**
+   * The context a called subflow runs in: its own flow (var.*), its parameters as event.*, a fresh temp.*; the
+   * same execution (row, log, trace, start time, secrets, created channels). The caller takes back the node
+   * count and the channel lock with adoptFromSubflow.
+   */
+  forSubflow(subflowId: number, params: Record<string, string>, deadline: number): ExecutionContext {
+    const child = new ExecutionContext(this.prisma, subflowId, this.executionId, this.configId, this.sid, 'subflow', params, this.timezone, this.trace);
+    child.depth = this.depth + 1;
+    child.rootFlowId = this.rootFlowId;
+    child.deadline = Math.min(deadline, this.deadline ?? Infinity);
+    child.startedAt = this.startedAt;
+    child.nodeVisits = this.nodeVisits;
+    child.secretValues = this.secretValues;
+    child.createdChannels = this.createdChannels;
+    child.releaseChannelLock = this.releaseChannelLock;
+    return child;
+  }
+
+  adoptFromSubflow(child: ExecutionContext): void {
+    this.nodeVisits = child.nodeVisits;
+    this.releaseChannelLock = child.releaseChannelLock;
   }
 
   setTemp(name: string, value: any): void {
