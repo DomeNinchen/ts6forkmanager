@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.156.0 · frontend 3.181.1 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.156.0 · frontend 3.181.2 · sidecar 2.6.2**
 
 ### New Features
 
@@ -35,7 +35,7 @@ Versions at the end of the month: **backend 2.156.0 · frontend 3.181.1 · sidec
 
 ### Improvements
 
-- **Polish, Portuguese and Chinese translations updated** — The community's newest translations from [Crowdin](https://crowdin.com/project/ts6forkmanager) bring the self-service portal, its admin page, the rank system and the new bot-flow templates and nodes to Polish and Portuguese, and later to Chinese too; Polish also got the bot secrets, the typed variables and most other texts added this month, Portuguese the Rate Limit node and the Anti-Flood template. French has no translations for these parts yet. Texts not translated yet show in English. *frontend 3.173.1–3.181.1* [#497](https://github.com/DomeNinchen/ts6forkmanager/pull/497), [#496](https://github.com/DomeNinchen/ts6forkmanager/pull/496), [#515](https://github.com/DomeNinchen/ts6forkmanager/pull/515), [#514](https://github.com/DomeNinchen/ts6forkmanager/pull/514)
+- **Polish, Portuguese and Chinese translations updated** — The community's newest translations from [Crowdin](https://crowdin.com/project/ts6forkmanager) bring the self-service portal, its admin page, the rank system and the new bot-flow templates and nodes to Polish and Portuguese, and later to Chinese too; Polish also got the bot secrets, the typed variables and most other texts added this month, Portuguese the Rate Limit node and the Anti-Flood template. French has no translations for these parts yet. Texts not translated yet show in English. The Polish error for a bot secret used outside an HTTP Request or Webhook node now shows the secret's name correctly. *frontend 3.173.1–3.181.2* [#497](https://github.com/DomeNinchen/ts6forkmanager/pull/497), [#496](https://github.com/DomeNinchen/ts6forkmanager/pull/496), [#515](https://github.com/DomeNinchen/ts6forkmanager/pull/515), [#514](https://github.com/DomeNinchen/ts6forkmanager/pull/514), [#516](https://github.com/DomeNinchen/ts6forkmanager/pull/516)
 - **Video sidecar on `pion/webrtc` 4.2.29** — The WebRTC library behind video streams moves from 4.2.20 to 4.2.29 (with `pion/ice` 4.4.9 and `pion/srtp` 3.1.3), which brings the upstream fixes and hardening of the last nine releases for connection setup, ICE and SRTP. What viewers receive stays the same: the sidecar keeps offering streams without RTP header encryption (Cryptex), which the new version would otherwise offer by default. *sidecar 2.6.2* [#484](https://github.com/DomeNinchen/ts6forkmanager/pull/484)
 
 ### Security
