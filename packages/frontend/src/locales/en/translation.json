@@ -499,16 +499,16 @@
         "recordingPollLabel": "Recording check (seconds)",
         "recordingPollHint": "How often the recording triggers read the client list: one request per virtual server with such a flow. {{min}}-{{max}} s."
       },
-      "querySecret_other": "{{count}} calls with ?secret=",
-      "querySecret_one": "{{count}} call with ?secret=",
-      "dropped_one": "{{count}} trigger dropped (24 h)",
-      "dropped_other": "{{count}} triggers dropped (24 h)",
       "kindLabel": "Type",
       "kindFlow": "Flow (runs on its triggers)",
       "kindSubflow": "Subflow (called by other flows)",
       "subflowHint": "A subflow has no trigger and is never switched on: flows of the same virtual server call it with the Call Subflow node.",
       "subflowBadge": "Subflow v{{version}}",
-      "subflowInUse": "Not deleted: the subflow is still called by {{names}}."
+      "subflowInUse": "Not deleted: the subflow is still called by {{names}}.",
+      "querySecret_other": "{{count}} calls with ?secret=",
+      "querySecret_one": "{{count}} call with ?secret=",
+      "dropped_one": "{{count}} trigger dropped (24 h)",
+      "dropped_other": "{{count}} triggers dropped (24 h)"
     },
     "instance": {
       "updated": "Instance settings updated",
@@ -4455,10 +4455,6 @@
         }
       },
       "paletteButton": "Nodes",
-      "nodesCount_one": "{{count}} node",
-      "nodesCount_other": "{{count}} nodes",
-      "edgesCount_one": "{{count}} edge",
-      "edgesCount_other": "{{count}} edges",
       "subflow": {
         "callersApprovalRevoked": "Saved. These imported flows use this subflow and are switched off until an admin approves them again: {{names}}",
         "cycle": "Not saved: subflows would call each other in a circle.",
@@ -4467,7 +4463,11 @@
         "calledBy": "Called by: {{names}}",
         "calledByNone": "No flow calls it yet.",
         "oneStart": "A subflow has exactly one Start node."
-      }
+      },
+      "nodesCount_one": "{{count}} node",
+      "nodesCount_other": "{{count}} nodes",
+      "edgesCount_one": "{{count}} edge",
+      "edgesCount_other": "{{count}} edges"
     },
     "permissions": {
       "categories": {

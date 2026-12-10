@@ -499,16 +499,16 @@
         "recordingPollLabel": "Aufnahme-Prüfung (Sekunden)",
         "recordingPollHint": "Wie oft die Aufnahme-Trigger die Clientliste lesen: eine Abfrage pro virtuellem Server mit so einem Flow. {{min}}-{{max}} s."
       },
-      "querySecret_other": "{{count}} Aufrufe mit ?secret=",
-      "querySecret_one": "{{count}} Aufruf mit ?secret=",
-      "dropped_one": "{{count}} Auslösung verworfen (24 h)",
-      "dropped_other": "{{count}} Auslösungen verworfen (24 h)",
       "kindLabel": "Typ",
       "kindFlow": "Flow (läuft über seine Auslöser)",
       "kindSubflow": "Subflow (wird von anderen Flows aufgerufen)",
       "subflowHint": "Ein Subflow hat keinen Auslöser und wird nie eingeschaltet: Flows desselben virtuellen Servers rufen ihn mit dem Knoten „Subflow aufrufen“ auf.",
       "subflowBadge": "Subflow v{{version}}",
-      "subflowInUse": "Nicht gelöscht: Der Subflow wird noch aufgerufen von {{names}}."
+      "subflowInUse": "Nicht gelöscht: Der Subflow wird noch aufgerufen von {{names}}.",
+      "querySecret_other": "{{count}} Aufrufe mit ?secret=",
+      "querySecret_one": "{{count}} Aufruf mit ?secret=",
+      "dropped_one": "{{count}} Auslösung verworfen (24 h)",
+      "dropped_other": "{{count}} Auslösungen verworfen (24 h)"
     },
     "instance": {
       "updated": "Instanz-Einstellungen aktualisiert",
@@ -4455,10 +4455,6 @@
         }
       },
       "paletteButton": "Knoten",
-      "nodesCount_one": "{{count}} Node",
-      "nodesCount_other": "{{count}} Nodes",
-      "edgesCount_one": "{{count}} Verbindung",
-      "edgesCount_other": "{{count}} Verbindungen",
       "subflow": {
         "callersApprovalRevoked": "Gespeichert. Diese importierten Flows nutzen den Subflow und sind aus, bis ein Admin sie wieder freigibt: {{names}}",
         "cycle": "Nicht gespeichert: Subflows würden sich im Kreis aufrufen.",
@@ -4467,7 +4463,11 @@
         "calledBy": "Aufgerufen von: {{names}}",
         "calledByNone": "Noch kein Flow ruft ihn auf.",
         "oneStart": "Ein Subflow hat genau einen Start-Knoten."
-      }
+      },
+      "nodesCount_one": "{{count}} Node",
+      "nodesCount_other": "{{count}} Nodes",
+      "edgesCount_one": "{{count}} Verbindung",
+      "edgesCount_other": "{{count}} Verbindungen"
     },
     "permissions": {
       "categories": {
