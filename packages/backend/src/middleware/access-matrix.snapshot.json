@@ -3167,6 +3167,42 @@
     "server-admin": "403",
     "moderator": "403"
   },
+  "GET /api/bots/:botId/versions": {
+    "portal": "401",
+    "admin": "ok",
+    "viewer": "403",
+    "bot-operator": "ok",
+    "music-operator": "403",
+    "server-admin": "403",
+    "moderator": "403"
+  },
+  "GET /api/bots/:botId/versions/:versionId": {
+    "portal": "401",
+    "admin": "ok",
+    "viewer": "403",
+    "bot-operator": "ok",
+    "music-operator": "403",
+    "server-admin": "403",
+    "moderator": "403"
+  },
+  "PATCH /api/bots/:botId/versions/:versionId": {
+    "portal": "401",
+    "admin": "ok",
+    "viewer": "403",
+    "bot-operator": "ok",
+    "music-operator": "403",
+    "server-admin": "403",
+    "moderator": "403"
+  },
+  "POST /api/bots/:botId/versions/:versionId/restore": {
+    "portal": "401",
+    "admin": "ok",
+    "viewer": "403",
+    "bot-operator": "ok",
+    "music-operator": "403",
+    "server-admin": "403",
+    "moderator": "403"
+  },
   "DELETE /api/bots/:botId": {
     "portal": "401",
     "admin": "ok",

@@ -497,7 +497,9 @@
         "restoreDefaults": "Restore defaults",
         "unsaved": "Unsaved changes",
         "recordingPollLabel": "Recording check (seconds)",
-        "recordingPollHint": "How often the recording triggers read the client list: one request per virtual server with such a flow. {{min}}-{{max}} s."
+        "recordingPollHint": "How often the recording triggers read the client list: one request per virtual server with such a flow. {{min}}-{{max}} s.",
+        "versionsKeptLabel": "Versions kept per flow",
+        "versionsKeptHint": "Older versions of a flow are deleted on its next save; lowering this deletes them for all flows at once. {{min}}-{{max}}."
       },
       "kindLabel": "Type",
       "kindFlow": "Flow (runs on its triggers)",
@@ -3981,6 +3983,30 @@
         "droppedRow_other": "{{count}} {{trigger}} triggers dropped",
         "droppedDetail_one": "{{count}} trigger in this minute did not run: the flow was already running its maximum number of concurrent executions.",
         "droppedDetail_other": "{{count}} triggers in this minute did not run: the flow was already running its maximum number of concurrent executions."
+      },
+      "versions": {
+        "button": "Versions",
+        "title": "Version history",
+        "hint": "Every save that changes the flow is kept. Pick one version to compare it with the current one, or two to compare them.",
+        "current": "current",
+        "pickOne": "Pick a version to see what changed since then.",
+        "compareTitle": "Changes from {{from}} to {{to}}",
+        "note": "Note",
+        "addNote": "Add a note",
+        "noteFailed": "The note could not be saved.",
+        "restore": "Restore version #{{id}}",
+        "restoreTitle": "Restore the version from {{when}}?",
+        "restoreDescription": "It is saved as a new version; the newer versions stay. Unsaved changes in the editor are discarded. An imported flow may need an admin approval again, just like after a save.",
+        "restoreConfirm": "Restore",
+        "restored": "Version restored.",
+        "restoreFailed": "The version could not be restored.",
+        "source": {
+          "initial": "State at the update",
+          "create": "Created",
+          "import": "Imported",
+          "save": "Saved",
+          "restore": "Restored from"
+        }
       },
       "nodeLabels": {
         "trigger_event": "TS Event",

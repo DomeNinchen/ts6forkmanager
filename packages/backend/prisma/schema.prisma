@@ -412,6 +412,26 @@ model BotFlow {
 
   executions BotExecution[]
   variables  BotVariable[]
+  versions   BotFlowVersion[]
+}
+
+// Saved states of a flow's flowData (#48): one per save that changes it, the newest
+// bot_flow_versions_kept per flow kept (setting on the bot-log card).
+model BotFlowVersion {
+  id        Int      @id @default(autoincrement())
+  flowId    Int
+  flow      BotFlow  @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  flowData  String
+  createdAt DateTime @default(now())
+  // Username of who saved it; null for the start version the migration made.
+  createdBy String?
+  // "initial" (made by the migration) | "create" | "import" | "save" | "restore"
+  source    String
+  // For "restore": the version id it was taken from (that version may be pruned since).
+  restoredFrom Int?
+  note      String?
+
+  @@index([flowId, id])
 }
 
 /// Every version of a shared flow template file that was imported (R16), so a later

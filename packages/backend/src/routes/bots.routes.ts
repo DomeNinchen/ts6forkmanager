@@ -5,7 +5,9 @@ import { grantCovers, grantOf, type Grant } from '../utils/vs-access.js';
 import { flowLogicKey, withStoredImport } from '../utils/flow-approval.js';
 import { assertSubflowCalls, calledSubflowIds, callersOf, loadCallGraph, reachableSubflows, type CallGraphFlow } from '../utils/subflows.js';
 import { assertSecretFields, assertSecretsExist, missingSecrets } from '../utils/bot-secrets.js';
+import { flowVersionsKept, recordFlowVersion } from '../utils/flow-versions.js';
 import {
+  FLOW_VERSION_NOTE_MAX,
   FLOW_TEST_MAX_FLOW_BYTES, FLOW_TEST_MAX_FORCED, flowToTemplate, renameFlowSecrets, SECRET_NAME_PATTERN, flowTemplateUpdate, flowTemplateWarnings, parseFlowTemplate, templateNodes, templateToFlowData,
   type FlowTemplateFile, type FlowTemplateUpdate, type ImportedTemplateRef,
 } from '@ts6/common';
@@ -146,11 +148,18 @@ botRoutes.post('/', requirePermission('bots.manage'), async (req: Request, res: 
         flowData: flowData ? JSON.stringify(withStoredImport(flowData, null)) : '{"nodes":[],"edges":[]}',
       },
     });
+    await recordFlowVersion(prisma, await flowVersionsKept(prisma), bot.id, bot.flowData, { createdBy: req.user!.username, source: 'create' });
     res.status(201).json({ id: bot.id, name: bot.name });
   } catch (err) { next(err); }
 });
 
-botRoutes.put('/:botId', requirePermission('bots.manage'), async (req: Request, res: Response, next) => {
+botRoutes.put('/:botId', requirePermission('bots.manage'), (req: Request, res: Response, next) => updateFlow(req, res, next));
+
+/**
+ * Saves a flow (PUT /:botId) or puts an older version back (restore, #48 - with every check a save has:
+ * subflow calls, confirming deletes, secrets, approval). A changed flowData is kept as a new version.
+ */
+async function updateFlow(req: Request, res: Response, next: (err?: unknown) => void, restore?: { versionId: number }) {
   try {
     const prisma = req.app.locals.prisma;
     const botId = parseInt(String(req.params.botId));
@@ -215,6 +224,10 @@ botRoutes.put('/:botId', requirePermission('bots.manage'), async (req: Request, 
       where: { id: botId },
       data,
     });
+    const versionId = data.flowData === undefined ? null : await recordFlowVersion(
+      prisma, await flowVersionsKept(prisma), botId, bot.flowData,
+      { createdBy: req.user!.username, source: restore ? 'restore' : 'save', ...(restore && { restoredFrom: restore.versionId }) },
+    );
 
     // Notify bot engine of flow update
     const botEngine = req.app.locals.botEngine;
@@ -228,10 +241,62 @@ botRoutes.put('/:botId', requirePermission('bots.manage'), async (req: Request, 
     }
 
     res.json({
-      id: bot.id, name: bot.name, version: bot.version,
+      id: bot.id, name: bot.name, version: bot.version, versionId,
       ...(approvalRevoked ? { approvalRevoked: true } : {}),
       ...(revoked.length ? { callersApprovalRevoked: revoked.map((c) => c.name) } : {}),
     });
+  } catch (err) { next(err); }
+}
+
+// --- Version history (#48) ---------------------------------------------------
+
+/** The flow (404 if gone, 403 without access) and, when asked for, one of its versions (404 if pruned or another flow's). */
+async function flowAndVersion(req: Request): Promise<{ bot: any; version: any }> {
+  const prisma = req.app.locals.prisma;
+  const bot = await prisma.botFlow.findUnique({ where: { id: parseInt(String(req.params.botId)) } });
+  if (!bot) throw new AppError(404, 'Bot flow not found');
+  await assertServerAccess(req, prisma, bot.serverConfigId, bot.virtualServerId);
+  if (req.params.versionId === undefined) return { bot, version: null };
+  const version = await prisma.botFlowVersion.findUnique({ where: { id: parseInt(String(req.params.versionId)) || 0 } });
+  if (!version || version.flowId !== bot.id) throw new AppError(404, 'Version not found');
+  return { bot, version };
+}
+
+const versionSummary = (v: any) => ({ id: v.id, createdAt: v.createdAt, createdBy: v.createdBy, source: v.source, restoredFrom: v.restoredFrom, note: v.note });
+
+// Newest first, without their flowData.
+botRoutes.get('/:botId/versions', requirePermission('bots.manage'), async (req: Request, res: Response, next) => {
+  try {
+    const { bot } = await flowAndVersion(req);
+    const rows = await req.app.locals.prisma.botFlowVersion.findMany({ where: { flowId: bot.id }, orderBy: { id: 'desc' } });
+    res.json(rows.map(versionSummary));
+  } catch (err) { next(err); }
+});
+
+botRoutes.get('/:botId/versions/:versionId', requirePermission('bots.manage'), async (req: Request, res: Response, next) => {
+  try {
+    const { version } = await flowAndVersion(req);
+    res.json({ ...versionSummary(version), flowData: JSON.parse(version.flowData) });
+  } catch (err) { next(err); }
+});
+
+// The note can be written after the save (his decision 6), empty clears it.
+botRoutes.patch('/:botId/versions/:versionId', requirePermission('bots.manage'), async (req: Request, res: Response, next) => {
+  try {
+    const { version } = await flowAndVersion(req);
+    const note = req.body?.note;
+    if (typeof note !== 'string' || note.length > FLOW_VERSION_NOTE_MAX) throw new AppError(400, `note must be a text of at most ${FLOW_VERSION_NOTE_MAX} characters`);
+    const row = await req.app.locals.prisma.botFlowVersion.update({ where: { id: version.id }, data: { note: note.trim() || null } });
+    res.json(versionSummary(row));
+  } catch (err) { next(err); }
+});
+
+// Puts an older state back as a new version; the newer versions stay.
+botRoutes.post('/:botId/versions/:versionId/restore', requirePermission('bots.manage'), async (req: Request, res: Response, next) => {
+  try {
+    const { version } = await flowAndVersion(req);
+    req.body = { flowData: JSON.parse(version.flowData), ...(req.body?.confirmDeletes === true && { confirmDeletes: true }) };
+    await updateFlow(req, res, next, { versionId: version.id });
   } catch (err) { next(err); }
 });
 
@@ -454,6 +519,7 @@ botRoutes.post('/import', requireRole('admin'), async (req: Request, res: Respon
     const flowName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 100) : template.name;
     // The file's subflows become new subflows here (never an existing one, R16), all of it or nothing:
     // created first, so the Call nodes can be given their ids in place of the file's refs.
+    const keep = await flowVersionsKept(prisma);
     const { bot, createdSubflows } = await prisma.$transaction(async (tx: any) => {
       const ids = new Map<string, number>();
       for (const sub of subflows) {
@@ -475,6 +541,11 @@ botRoutes.post('/import', requireRole('admin'), async (req: Request, res: Respon
           flowData: JSON.stringify(withIds(flowData)),
         },
       });
+      const by = { createdBy: req.user?.username ?? null, source: 'import' as const };
+      for (const id of [...ids.values(), created.id]) {
+        const row = await tx.botFlow.findUnique({ where: { id }, select: { flowData: true } });
+        await recordFlowVersion(tx, keep, id, row.flowData, by);
+      }
       return { bot: created, createdSubflows: subflows.map((sub) => ({ id: ids.get(sub.ref)!, name: sub.name })) };
     });
     // Kept so the next version of this template can be compared with it.

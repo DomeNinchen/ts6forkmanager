@@ -497,7 +497,9 @@
         "restoreDefaults": "Standard wiederherstellen",
         "unsaved": "Nicht gespeicherte Änderungen",
         "recordingPollLabel": "Aufnahme-Prüfung (Sekunden)",
-        "recordingPollHint": "Wie oft die Aufnahme-Trigger die Clientliste lesen: eine Abfrage pro virtuellem Server mit so einem Flow. {{min}}-{{max}} s."
+        "recordingPollHint": "Wie oft die Aufnahme-Trigger die Clientliste lesen: eine Abfrage pro virtuellem Server mit so einem Flow. {{min}}-{{max}} s.",
+        "versionsKeptLabel": "Aufbewahrte Versionen pro Flow",
+        "versionsKeptHint": "Ältere Versionen eines Flows werden bei seiner nächsten Speicherung gelöscht; ein kleinerer Wert löscht sie sofort für alle Flows. {{min}}-{{max}}."
       },
       "kindLabel": "Typ",
       "kindFlow": "Flow (läuft über seine Auslöser)",
@@ -3981,6 +3983,30 @@
         "droppedRow_other": "{{count}} {{trigger}}-Auslösungen verworfen",
         "droppedDetail_one": "{{count}} Auslösung in dieser Minute wurde nicht ausgeführt: Der Flow lief bereits mit der Höchstzahl gleichzeitiger Ausführungen.",
         "droppedDetail_other": "{{count}} Auslösungen in dieser Minute wurden nicht ausgeführt: Der Flow lief bereits mit der Höchstzahl gleichzeitiger Ausführungen."
+      },
+      "versions": {
+        "button": "Versionen",
+        "title": "Versionshistorie",
+        "hint": "Jede Speicherung, die den Flow ändert, wird aufbewahrt. Eine Version wählen, um sie mit der aktuellen zu vergleichen, oder zwei, um diese zu vergleichen.",
+        "current": "aktuell",
+        "pickOne": "Eine Version wählen, um zu sehen, was sich seitdem geändert hat.",
+        "compareTitle": "Änderungen von {{from}} zu {{to}}",
+        "note": "Notiz",
+        "addNote": "Notiz hinzufügen",
+        "noteFailed": "Die Notiz konnte nicht gespeichert werden.",
+        "restore": "Version #{{id}} wiederherstellen",
+        "restoreTitle": "Version vom {{when}} wiederherstellen?",
+        "restoreDescription": "Sie wird als neue Version gespeichert, die neueren Versionen bleiben erhalten. Nicht gespeicherte Änderungen im Editor gehen verloren. Ein importierter Flow kann wie nach dem Speichern wieder eine Admin-Freigabe brauchen.",
+        "restoreConfirm": "Wiederherstellen",
+        "restored": "Version wiederhergestellt.",
+        "restoreFailed": "Die Version konnte nicht wiederhergestellt werden.",
+        "source": {
+          "initial": "Stand beim Update",
+          "create": "Angelegt",
+          "import": "Importiert",
+          "save": "Gespeichert",
+          "restore": "Wiederhergestellt aus"
+        }
       },
       "nodeLabels": {
         "trigger_event": "TS-Ereignis",

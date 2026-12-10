@@ -329,6 +329,10 @@ export function createApp(): Express {
     { method: 'GET', path: '/:botId/executions/:execId/logs', permission: 'bots.manage' },
     { method: 'POST', path: '/:botId/test', permission: 'bots.manage' },
     { method: 'GET', path: '/:botId/export', permission: 'bots.manage' },
+    { method: 'GET', path: '/:botId/versions', permission: 'bots.manage' },
+    { method: 'GET', path: '/:botId/versions/:versionId', permission: 'bots.manage' },
+    { method: 'PATCH', path: '/:botId/versions/:versionId', permission: 'bots.manage' },
+    { method: 'POST', path: '/:botId/versions/:versionId/restore', permission: 'bots.manage' },
     // POST /import is not listed: admin only.
   ]), botRoutes);
   app.use('/api/users', userRoutes);
