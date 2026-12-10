@@ -1,4 +1,5 @@
 import type { VariableType } from '../utils/variable-types.js';
+import type { FlowTestResponse } from './flow-test.js';
 // Bot Flow Types
 
 export interface FlowDefinition {
@@ -227,6 +228,8 @@ export interface WebhookActionData {
   headers?: Record<string, string>;
   body?: string;
   storeAs?: string;
+  /** Test mode only (#51): the answer that stands in for the real one. */
+  testResponse?: FlowTestResponse;
 }
 
 export interface ChannelEditActionData {
@@ -251,6 +254,8 @@ export interface HttpRequestActionData {
   headers?: Record<string, string>;
   body?: string;
   storeAs?: string;
+  /** Test mode only (#51): the answer that stands in for the real one. */
+  testResponse?: FlowTestResponse;
 }
 
 export interface AfkMoverActionData {
