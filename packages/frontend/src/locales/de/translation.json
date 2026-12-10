@@ -3910,7 +3910,13 @@
           "voice": "Würde einem Musikbot sagen: {{action}}",
           "variable": "Variable {{name}}: „{{from}}“ → „{{to}}“",
           "delay": "Würde {{seconds}} s warten (der Test wartet nicht)",
-          "rankTime": "Würde Datenbank-ID {{cldbid}} {{hours}} h Rangzeit geben"
+          "rankTime": "Würde Datenbank-ID {{cldbid}} {{hours}} h Rangzeit geben",
+          "mock": {
+            "success": "Testantwort: {{status}}",
+            "httpError": "Testantwort: Fehlerstatus {{status}}",
+            "timeout": "Testantwort: Zeitüberschreitung",
+            "networkError": "Testantwort: keine Verbindung"
+          }
         },
         "note": {
           "animationManagedByEngine": "Animierter Kanal läuft mit eigenem Timer, sobald der Flow an ist; der Test startet ihn nicht.",
@@ -4484,6 +4490,19 @@
           "storeAs": "Ergebnis speichern als (temp.*)",
           "timeout": "Zeitlimit (Sekunden)",
           "callHint": "Führt den Subflow in diesem Lauf aus und wartet auf ihn. Ein Ausgang pro Subflow-Ausgang; temp.{{storeAs}}.exit enthält den Namen des Ausgangs, temp.{{storeAs}}.<Name> seine Rückgabewerte. Der Fehlerausgang (temp.lastError) greift, wenn der Subflow fehlschlägt, das Zeitlimit überschreitet, fehlt oder tiefer als 5 verschachtelt ist; ohne ihn schlägt der Lauf fehl."
+        },
+        "testResponse": {
+          "label": "Testantwort (nur im Testmodus)",
+          "kind": {
+            "none": "Keine (Antwort bleibt unbekannt)",
+            "success": "Erfolg",
+            "httpError": "Fehlerstatus",
+            "timeout": "Zeitüberschreitung",
+            "networkError": "Keine Verbindung"
+          },
+          "status": "Statuscode",
+          "body": "Body (wird wie eine echte Antwort gespeichert)",
+          "hint": "Was der Test als Antwort der Adresse annimmt, um die folgenden Knoten und den Fehlerausgang zu testen. Wird mit dem Flow gespeichert; ein echter Lauf sendet immer die echte Anfrage, ein Vorlagen-Export lässt sie weg."
         }
       },
       "paletteButton": "Knoten",

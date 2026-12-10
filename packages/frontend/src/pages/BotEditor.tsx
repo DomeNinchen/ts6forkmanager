@@ -25,9 +25,10 @@ import {
 } from 'lucide-react';
 import { ExecutionsPanel } from '@/components/bots/ExecutionsPanel';
 import { VersionsPanel } from '@/components/bots/VersionsPanel';
+import { TestResponseFields } from '@/components/bots/TestResponseFields';
 import { TestPanel, stepProblem } from '@/components/bots/TestPanel';
 import { secretErrorMessage } from '@/components/bots/BotSecretsCard';
-import type { FlowTestReport } from '@ts6/common';
+import type { FlowTestReport, FlowTestResponse } from '@ts6/common';
 import { TemplateGallery, type TemplateRef } from '@/components/bots/TemplateGallery';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -608,6 +609,8 @@ interface FlowNode {
   config: Record<string, any>;
   x: number;
   y: number;
+  /** HTTP Request / Webhook: the answer in test mode (#51); beside config so an export leaves it out. */
+  testResponse?: FlowTestResponse;
 }
 
 interface FlowEdge {
@@ -2176,6 +2179,17 @@ export default function BotEditor() {
                       </div>
                       <p className="text-[9px] text-muted-foreground/60">{t('pages.botEditor.config.shared.secretHint', { example: '{{secret.name}}', interpolation: { escapeValue: false } })}</p>
                     </div>
+                  )}
+
+                  {(selectedNodeData.type === 'action_httpRequest' || selectedNodeData.type === 'action_webhook') && (
+                    <TestResponseFields
+                      value={selectedNodeData.testResponse}
+                      onChange={(v) => setNodes((prev) => prev.map((n) => {
+                        if (n.id !== selectedNode) return n;
+                        const { testResponse: _old, ...rest } = n;
+                        return v ? { ...rest, testResponse: v } : rest;
+                      }))}
+                    />
                   )}
 
                   {selectedNodeData.type === 'action_afkMover' && (

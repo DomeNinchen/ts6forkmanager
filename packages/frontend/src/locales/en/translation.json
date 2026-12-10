@@ -3910,7 +3910,13 @@
           "voice": "Would tell a music bot: {{action}}",
           "variable": "Variable {{name}}: \"{{from}}\" → \"{{to}}\"",
           "delay": "Would wait {{seconds}} s (the test does not wait)",
-          "rankTime": "Would give {{hours}} h rank time to database ID {{cldbid}}"
+          "rankTime": "Would give {{hours}} h rank time to database ID {{cldbid}}",
+          "mock": {
+            "success": "Test response: {{status}}",
+            "httpError": "Test response: error status {{status}}",
+            "timeout": "Test response: timeout",
+            "networkError": "Test response: no connection"
+          }
         },
         "note": {
           "animationManagedByEngine": "Animated Channel runs on its own timer once the flow is on; the test does not start it.",
@@ -4484,6 +4490,19 @@
           "storeAs": "Store results as (temp.*)",
           "timeout": "Time limit (seconds)",
           "callHint": "Runs the subflow inside this execution and waits for it. One output per exit; temp.{{storeAs}}.exit holds the exit's name, temp.{{storeAs}}.<name> its return values. The error output (temp.lastError) is taken when the subflow fails, runs past the time limit, is missing or nests more than 5 deep; without it the execution fails."
+        },
+        "testResponse": {
+          "label": "Test response (test mode only)",
+          "kind": {
+            "none": "None (answer stays unknown)",
+            "success": "Success",
+            "httpError": "Error status",
+            "timeout": "Timeout",
+            "networkError": "No connection"
+          },
+          "status": "Status code",
+          "body": "Body (stored like a real answer)",
+          "hint": "What the test pretends the address answered, to try the next nodes and the error output. Saved with the flow; a real run always sends the request, and a template export leaves it out."
         }
       },
       "paletteButton": "Nodes",

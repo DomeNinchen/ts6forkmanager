@@ -83,6 +83,9 @@ function EffectLine({ effect, t }: { effect: FlowTestEffect; t: TFunction }) {
           {Object.keys(effect.headers).length > 0 && <p className="break-all font-mono-data text-[10px] text-muted-foreground">{paramText(effect.headers)}</p>}
           {effect.body && <p className="whitespace-pre-wrap break-all font-mono-data text-[10px] text-muted-foreground">{effect.body}</p>}
           {effect.blocked && <p className="text-destructive">{t('pages.botEditor.test.effect.blocked', { reason: effect.blocked })}</p>}
+          {effect.mock && !effect.blocked && (
+            <p className="text-sky-300">{t(`pages.botEditor.test.effect.mock.${effect.mock.kind}`, { status: effect.mock.status })}</p>
+          )}
         </div>
       );
     case 'voice':

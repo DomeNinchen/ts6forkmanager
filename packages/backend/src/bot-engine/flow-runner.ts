@@ -17,7 +17,7 @@ import type {
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData, SwitchNodeData, DebounceNodeData,
   SubflowCallNodeData, SubflowExitNodeData, SubflowStartNodeData,
 } from '@ts6/common';
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
 import { ALLOWED_WEBQUERY_COMMANDS } from './command-whitelist.js';
 import { isDebugEnabled } from '../utils/debug-flags.js';
@@ -25,7 +25,7 @@ import { botFlowAudience, sendToAudience } from '../utils/ws-audience.js';
 import { commaListsIntersect } from '../utils/group-match.js';
 import crypto from 'crypto';
 import {
-  asVariableType, normalizeVariableValue, SUBFLOW_MAX_DEPTH, isReadOnlyCommand, MASKED_VALUE, secretHostAllowed, SECRET_REF_PATTERN, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, type FlowTestReport,
+  asVariableType, normalizeVariableValue, SUBFLOW_MAX_DEPTH, isReadOnlyCommand, MASKED_VALUE, secretHostAllowed, SECRET_REF_PATTERN, RETRY_MAX_ATTEMPTS, DEBOUNCE_MAX_SECONDS,FLOW_TEST_MAX_READS, FLOW_TEST_RANK_CHECK_MAX, FLOW_TEST_SIMULATED_ID, readFlowTestResponse, type FlowTestReport,
 } from '@ts6/common';
 import { FlowTestTrace, FlowTestReadLimit, maskHeaders } from './flow-test-trace.js';
 import { RateLimiter, RATE_LIMIT_MAX, RATE_LIMIT_MAX_WINDOW_SECONDS } from './rate-limiter.js';
@@ -1108,7 +1108,7 @@ export class FlowRunner {
     // C3: SSRF protection
     const urlCheck = await this.ssrf.validateUrl(url);
     const blocked = urlCheck.valid ? null : `Webhook URL blocked: ${urlCheck.error}`;
-    if (ctx.trace) return this.describeRequest(ctx, data.method || 'POST', url, headers, body, blocked, data.storeAs);
+    if (ctx.trace) return this.describeRequest(ctx, data.method || 'POST', url, headers, body, blocked, data.storeAs, data.testResponse, 10000);
     if (blocked) throw new Error(blocked);
 
     const response = await axios({
@@ -1202,7 +1202,7 @@ export class FlowRunner {
     // C3: SSRF protection
     const urlCheck = await this.ssrf.validateUrl(url);
     const blocked = urlCheck.valid ? null : `HTTP request URL blocked: ${urlCheck.error}`;
-    if (ctx.trace) return this.describeRequest(ctx, data.method || 'GET', url, headers, body, blocked, data.storeAs);
+    if (ctx.trace) return this.describeRequest(ctx, data.method || 'GET', url, headers, body, blocked, data.storeAs, data.testResponse, 15000);
     if (blocked) throw new Error(blocked);
 
     const response = await axios({
@@ -1228,15 +1228,33 @@ export class FlowRunner {
     }
   }
 
-  /** A test's HTTP request: shown, never sent; fails where the real one would before sending, and leaves storeAs empty. */
+  /**
+   * A test's HTTP request: shown, never sent; fails where the real one would before sending. Its answer is the
+   * node's test response when it has one (#51) - stored or failing the way a real answer would, with the same
+   * axios error shape so Retry and the error output treat it alike - else unknown, and storeAs stays empty.
+   */
   private describeRequest(
     ctx: ExecutionContext, method: string, url: string, headers: Record<string, string>,
     body: string | undefined, blocked: string | null, storeAs: string | undefined,
+    testResponse: unknown, timeoutMs: number,
   ): void {
     const trace = ctx.trace!;
-    trace.effect({ kind: 'http', method, url, headers: maskHeaders(headers), ...(body !== undefined && { body }), ...(blocked && { blocked }) });
+    const mock = readFlowTestResponse(testResponse);
+    trace.effect({ kind: 'http', method, url, headers: maskHeaders(headers), ...(body !== undefined && { body }), ...(blocked && { blocked }), ...(mock && { mock }) });
     if (blocked) throw new Error(blocked);
     parseRequestBody(body); // the real request sends the body as parsed JSON, so text that is no JSON fails it
+    if (mock) {
+      const status = mock.status ?? 0;
+      if (mock.kind === 'httpError') throw new AxiosError(`Request failed with status code ${status} (test response)`, status >= 500 ? 'ERR_BAD_RESPONSE' : 'ERR_BAD_REQUEST', undefined, undefined, { status } as any);
+      if (mock.kind === 'timeout') throw new AxiosError(`timeout of ${timeoutMs}ms exceeded (test response)`, 'ECONNABORTED');
+      if (mock.kind === 'networkError') throw new AxiosError('connect ECONNREFUSED (test response)', 'ECONNREFUSED');
+      if (storeAs) {
+        let stored: unknown = mock.body ?? '';
+        try { stored = JSON.parse(stored as string); } catch { /* not JSON: kept as text, like a real answer */ }
+        ctx.setTemp(storeAs, stored);
+      }
+      return;
+    }
     if (storeAs) {
       trace.simulating = true;
       ctx.setTemp(storeAs, '');

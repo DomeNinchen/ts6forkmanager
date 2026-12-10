@@ -150,10 +150,10 @@ export function normalizeFlowData(raw: any): FlowDefinition {
       data = { actionType: 'webquery', label, command: config.command || '', params: config.params || {}, storeAs: config.storeAs || undefined };
     } else if (nodeType === 'action_webhook') {
       type = 'action';
-      data = { actionType: 'webhook', label, url: config.url || '', method: config.method || 'POST', headers: config.headers, body: config.body, storeAs: config.storeAs || undefined };
+      data = { actionType: 'webhook', label, url: config.url || '', method: config.method || 'POST', headers: config.headers, body: config.body, storeAs: config.storeAs || undefined, ...(n.testResponse ? { testResponse: n.testResponse } : {}) };
     } else if (nodeType === 'action_httpRequest') {
       type = 'action';
-      data = { actionType: 'httpRequest', label, url: config.url || '', method: config.method || 'GET', headers: config.headers, body: config.body, storeAs: config.storeAs || undefined };
+      data = { actionType: 'httpRequest', label, url: config.url || '', method: config.method || 'GET', headers: config.headers, body: config.body, storeAs: config.storeAs || undefined, ...(n.testResponse ? { testResponse: n.testResponse } : {}) };
     } else if (nodeType === 'action_afkMover') {
       type = 'action';
       data = { actionType: 'afkMover', label, afkChannelId: config.afkChannelId || '', idleThresholdSeconds: parseInt(config.idleThresholdSeconds) || 300, exemptGroupIds: config.exemptGroupIds || '', exemptChannelIds: config.exemptChannelIds || '',
