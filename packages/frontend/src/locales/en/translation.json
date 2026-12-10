@@ -508,7 +508,11 @@
       "kindSubflow": "Subflow (called by other flows)",
       "subflowHint": "A subflow has no trigger and is never switched on: flows of the same virtual server call it with the Call Subflow node.",
       "subflowBadge": "Subflow v{{version}}",
-      "subflowInUse": "Not deleted: the subflow is still called by {{names}}."
+      "subflowInUse": "Not deleted: the subflow is still called by {{names}}.",
+      "approveSubflow": "Approve",
+      "subflowApproved": "Subflow approved",
+      "subflowApprovalHint": "Imported subflow: flows can call it only after an admin approved it.",
+      "subflowNotApproved": "Not switched on: an admin has to approve these imported subflows first: {{names}}"
     },
     "instance": {
       "updated": "Instance settings updated",
@@ -3883,12 +3887,14 @@
         "summary": "Steps: {{steps}} · changes not made: {{writes}} · empty placeholders: {{empty}} · reads: {{reads}}",
         "steps": "Steps",
         "stepTitle": "Go to node {{label}}",
+        "inSubflow": "Subflow: {{name}}",
         "iteration": "loop #{{n}}",
         "branch": {
           "true": "true",
           "false": "false",
           "error": "error branch",
           "case": "case {{n}}",
+          "exit": "exit {{name}}",
           "else": "else"
         },
         "conditionError": "Expression failed (counts as false): {{error}}",
@@ -5452,7 +5458,11 @@
       "secretMapHint": "Assign each to a secret of this virtual server. One left unassigned keeps the flow switched off until a secret with that name exists.",
       "secretNotAssigned": "Not assigned",
       "secretsUnassigned": "Not assigned yet: {{names}}. The flow can be switched on once these secrets exist on the Secrets card.",
-      "exportSubflowsLater": "Subflows and flows that call one cannot be exported yet."
+      "isSubflow": "This file is a subflow.",
+      "subflowsIncluded_one": "Brings along 1 subflow: {{names}}",
+      "subflowsIncluded_other": "Brings along {{count}} subflows: {{names}}",
+      "subflowsImported_one": "Also imported 1 subflow ({{names}}). An admin approves it on the Bot Flows page before the flow can be switched on.",
+      "subflowsImported_other": "Also imported {{count}} subflows ({{names}}). An admin approves each on the Bot Flows page before the flow can be switched on."
     },
     "onlineCountFilter": {
       "title": {

@@ -10,10 +10,12 @@ export const botsApi = {
   /** confirmDeletes: the admin confirmed a flow that really deletes (409 CONFIRM_DELETES otherwise). */
   enable: (id: number, confirmDeletes?: boolean) => api.post(`/bots/${id}/enable`, confirmDeletes ? { confirmDeletes } : {}).then((r) => r.data),
   disable: (id: number) => api.post(`/bots/${id}/disable`).then((r) => r.data),
+  /** Admin: approves an imported subflow (a flow is approved by switching it on). */
+  approve: (id: number) => api.post(`/bots/${id}/approve`).then((r) => r.data),
   exportTemplate: (id: number): Promise<{ template: FlowTemplateFile; warnings: FlowTemplateWarning[] }> => api.get(`/bots/${id}/export`).then((r) => r.data),
   previewImport: (data: { file: string; serverConfigId: number; virtualServerId: number }): Promise<{ updates: FlowTemplateUpdate[] }> =>
     api.post('/bots/import/preview', data).then((r) => r.data),
-  importTemplate: (data: { file: string; serverConfigId: number; virtualServerId: number; values?: Record<string, string>; secretMap?: Record<string, string>; name?: string }): Promise<{ id: number; name: string; secrets: FlowTemplateTarget[]; missingSecrets: string[]; warnings: FlowTemplateWarning[] }> =>
+  importTemplate: (data: { file: string; serverConfigId: number; virtualServerId: number; values?: Record<string, string>; secretMap?: Record<string, string>; name?: string }): Promise<{ id: number; name: string; subflows: { id: number; name: string }[]; secrets: FlowTemplateTarget[]; missingSecrets: string[]; warnings: FlowTemplateWarning[] }> =>
     api.post('/bots/import', data).then((r) => r.data),
   executions: (id: number) => api.get(`/bots/${id}/executions`).then((r) => r.data),
   executionLogs: (botId: number, execId: number) =>

@@ -70,6 +70,9 @@ export function runtimeExceeded(startedAt: number, now: number, limitMs: number)
   return limitMs > 0 && now - startedAt > limitMs;
 }
 
+/** A test's forced branch for this node; only for the tested flow's own nodes (a subflow's may have the same ids). */
+const forcedBranch = (ctx: ExecutionContext, nodeId: string) => (ctx.depth === 0 ? ctx.trace?.forceBranches.get(nodeId) : undefined);
+
 const SUBFLOW_TIME_LIMIT = 'Time limit of the subflow call reached';
 export const FLOW_OFF_WHILE_WAITING ='Cancelled: the flow was switched off while this execution waited';
 
@@ -474,7 +477,7 @@ export class FlowRunner {
     visitNode: VisitNode,
     tail: boolean,
   ): Promise<void> {
-    const step = ctx.trace?.begin(node);
+    const step = ctx.trace?.begin(node, ctx.depth ? { subflow: ctx.subflowName ?? '', depth: ctx.depth } : undefined);
     if (!step) await this.log(ctx, node, 'debug', `Processing node '${node.data.label}' (type=${node.type})`);
 
     switch (node.type) {
@@ -497,7 +500,7 @@ export class FlowRunner {
         const evaluated = await ctx.evaluateCondition(condData.expression);
         await this.log(ctx, node, 'info', `Condition '${condData.expression}' → ${evaluated}`);
         // A test can force a branch (still evaluated above, so an expression error is shown either way).
-        const f = ctx.trace?.forceBranches.get(node.id);
+        const f = forcedBranch(ctx, node.id);
         const forced = typeof f === 'boolean' ? f : undefined;
         const result = forced ?? evaluated;
         if (step && forced !== undefined) step.forced = true;
@@ -516,7 +519,7 @@ export class FlowRunner {
           if (await ctx.evaluateCondition(cases[i])) { evaluated = `case_${i + 1}`; break; }
         }
         await this.log(ctx, node, 'info', `Switch → ${evaluated === 'else' ? 'no case true, else' : evaluated.replace('_', ' ')}`);
-        const forced = ctx.trace?.forceBranches.get(node.id);
+        const forced = forcedBranch(ctx, node.id);
         // A test can force an output the node has (still evaluated above, so expression errors show either way).
         const usable = typeof forced === 'string' && (forced === 'else' || Number(forced.slice(5)) <= cases.length) ? forced : undefined;
         const handle = usable ?? evaluated;
@@ -532,7 +535,7 @@ export class FlowRunner {
         const key = (await ctx.resolveTemplate(rl.key || '')).trim();
         // A test answers from the real counters but adds nothing to them.
         const { allowed, count } = this.rateLimiter.check(`${ctx.flowId}:${node.id}:${key}`, limit, windowSeconds * 1000, Date.now(), !ctx.trace);
-        const f = ctx.trace?.forceBranches.get(node.id);
+        const f = forcedBranch(ctx, node.id);
         const forced = typeof f === 'boolean' ? f : undefined;
         const result = forced ?? allowed;
         if (step && forced !== undefined) step.forced = true;
@@ -668,10 +671,13 @@ export class FlowRunner {
 
       case 'subflowExit': {
         const exit = node.data as SubflowExitNodeData;
-        // Only a called subflow has somewhere to return to; anywhere else the branch just ends here.
-        if (ctx.depth === 0) break;
         const values: Record<string, string> = {};
         for (const v of exit.values ?? []) values[v.name] = await ctx.resolveTemplate(v.value);
+        // Only a called subflow has somewhere to return to; a subflow tested on its own says where it ended.
+        if (ctx.depth === 0) {
+          if (ctx.trace) await this.log(ctx, node, 'info', `Ends at exit '${exit.name || node.data.label}'${Object.keys(values).length ? ` with ${JSON.stringify(values)}` : ''}`);
+          break;
+        }
         throw new SubflowExit(node.id, exit.name || node.data.label, values);
       }
 
@@ -691,7 +697,7 @@ export class FlowRunner {
           break;
         }
         ctx.setTemp(call.storeAs || 'subflow', { ...exit.values, exit: exit.name });
-        if (step) step.branch = exit.exitId;
+        if (step) { step.branch = exit.exitId; step.exit = exit.name; }
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, exit.exitId), flowDef, tail, visitNode);
         break;
       }
@@ -751,7 +757,8 @@ export class FlowRunner {
     if (!row || row.kind !== 'subflow') throw new Error(`Subflow ${call.subflowId || '(none chosen)'} does not exist`);
     if (row.serverConfigId !== ctx.configId || row.virtualServerId !== ctx.sid) throw new Error(`Subflow '${row.name}' belongs to another virtual server`);
     const raw = JSON.parse(row.flowData);
-    if (raw?.imported && !row.approvedAt) throw new Error(`Subflow '${row.name}' is imported and not approved by an admin yet`);
+    // A test writes nothing, so it may run an imported subflow before the admin approved it.
+    if (raw?.imported && !row.approvedAt && !ctx.trace) throw new Error(`Subflow '${row.name}' is imported and not approved by an admin yet`);
     const def = normalizeFlowData(raw);
     const start = def.nodes.find((n) => n.type === 'subflowStart');
     if (!start) throw new Error(`Subflow '${row.name}' has no Start node`);
@@ -765,7 +772,7 @@ export class FlowRunner {
     }
 
     await this.log(ctx, null, 'info', `Calling subflow '${row.name}' (version ${row.version})`);
-    const sub = ctx.forSubflow(row.id, params, Date.now() + call.timeoutSeconds * 1000);
+    const sub = ctx.forSubflow(row.id, row.name, params, Date.now() + call.timeoutSeconds * 1000);
     try {
       // Never tail: the caller goes on after it, so a Delay inside cannot survive a restart.
       await this.visitor(sub, client)(start, def, false);

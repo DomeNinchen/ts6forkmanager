@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/lib/i18n';
 import { AlertTriangle, Ban, CheckCircle2, CircleSlash, Hourglass, Loader2, X, XCircle } from 'lucide-react';
 import { botsApi } from '@/api/bots.api';
+import { useBots } from '@/hooks/use-bots';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -24,6 +25,8 @@ interface Execution {
 
 interface ExecutionLog {
   id: number;
+  /** Another flow's id: the line comes from a subflow this execution called. */
+  flowId: number;
   nodeName: string | null;
   level: string;
   message: string;
@@ -66,6 +69,8 @@ function droppedCount(execution: Execution): number {
 export function ExecutionsPanel({ botId, onClose }: { botId: number; onClose: () => void }) {
   const { t } = useTranslation();
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const { data: bots } = useBots();
+  const subflowName = (id: number) => bots?.find((b: { id: number; name: string }) => b.id === id)?.name ?? `#${id}`;
 
   const { data: executions, isLoading } = useQuery<Execution[]>({
     queryKey: ['bot-executions', botId],
@@ -163,6 +168,9 @@ export function ExecutionsPanel({ botId, onClose }: { botId: number; onClose: ()
                       {new Date(l.timestamp).toLocaleTimeString(i18n.language)}
                     </span>
                     <Badge variant={LEVEL_VARIANT[l.level] ?? 'secondary'} className="px-1 py-0 text-[9px]">{l.level}</Badge>
+                    {l.flowId !== botId && (
+                      <Badge variant="outline" className="max-w-[45%] truncate px-1 py-0 text-[9px]">{t('pages.botEditor.test.inSubflow', { name: subflowName(l.flowId) })}</Badge>
+                    )}
                     {l.nodeName && <span className="truncate text-muted-foreground">{l.nodeName}</span>}
                   </div>
                   <p className="break-words">{l.message}</p>

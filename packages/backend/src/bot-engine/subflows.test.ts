@@ -46,7 +46,7 @@ function rig(subflows: Record<number, any>) {
       updateMany: async () => ({ count: 0 }),
     },
     botExecutionLog: { create: async ({ data }: any) => { logs.push(data); } },
-    botVariable: { findMany: async () => [] },
+    botVariable: { findMany: async () => [], findFirst: async () => null },
     botFlow: {
       findUnique: async ({ where }: any) => {
         const s = subflows[where.id];
@@ -60,7 +60,10 @@ function rig(subflows: Record<number, any>) {
     await runner.execute({ id: 1, name: 'caller', serverConfigId: 1, virtualServerId: 1, flowData: normalizeFlowData(flowData) }, 't', 'webhook', event);
     return { execution: executions.at(-1), messages: logs.filter((l) => l.executionId === executions.at(-1).id && l.level !== 'debug' && l.nodeName?.startsWith('log_')).map((l) => l.message) };
   };
-  return { run, logs, posts, executions };
+  /** A flow test (FlowRunner.test) of `flowData` from node `from`; nothing is written. */
+  const trial = (flowData: any, event: Record<string, string>, from = 't', force: Record<string, boolean | string> = {}) =>
+    runner.test({ id: 1, name: 'caller', serverConfigId: 1, virtualServerId: 1, flowData: normalizeFlowData(flowData) }, from, from === 't' ? 'webhook' : 'subflow', event, undefined, new Map(Object.entries(force)));
+  return { run, trial, logs, posts, executions };
 }
 
 test('parameters go in as event.*, the exit reached picks the output, its values come back in temp', async () => {
@@ -161,7 +164,7 @@ test('positive control: a flow without subflows still runs as before', async () 
 // --- The checks on save (utils/subflows.ts) ---
 
 const flow = (id: number, kind: string, calls: number[], extra: Partial<CallGraphFlow> = {}): CallGraphFlow =>
-  ({ id, name: `F${id}`, kind, enabled: false, approvedAt: null, flowData: {}, calls, ...extra });
+  ({ id, name: `F${id}`, description: null, kind, enabled: false, approvedAt: null, flowData: {}, calls, ...extra });
 const graphOf = (...flows: CallGraphFlow[]) => new Map(flows.map((f) => [f.id, f]));
 const calling = (...ids: number[]) => ({ nodes: ids.map((id, i) => n(`c${i}`, 'subflow_call', { subflowId: id })), edges: [] });
 
@@ -193,4 +196,69 @@ test('a change to a subflow\'s parameters, exits or call counts as a change of w
   assert.notEqual(key(call), key(caller({ subflowId: 11 })));
   // Positive control: moving a node is no change.
   assert.ok(!changed((f) => { f.nodes[1].x = 500; }));
+});
+
+// --- Stage 2: tests across calls ---
+
+test('a test marks the subflow\'s steps with its name and depth; forcing a branch only reaches the tested flow', async () => {
+  const { trial } = rig({ 10: { flowData: checkGroup } });
+  // The caller has a condition with the same id as the subflow's ("cond"): forcing it must leave the subflow alone.
+  const flow = caller({});
+  flow.nodes.splice(1, 0, n('cond', 'condition', { expression: '1 == 1' }));
+  flow.edges = [e('t', 'cond'), e('cond', 'call', 'true'), ...flow.edges.filter((x) => x.source !== 't')];
+  const report = await trial(flow, { clid: '7', groups: '8' }, 't', { cond: true });
+  const inSub = report.steps.filter((s) => s.subflow);
+  assert.deepEqual(inSub.map((s) => [s.nodeId, s.subflow, s.depth]), [['start', 'Sub 10', 1], ['cond', 'Sub 10', 1], ['deny', 'Sub 10', 1]]);
+  assert.ok(report.steps.filter((s) => !s.subflow).every((s) => s.depth === undefined));
+  assert.equal(inSub[1].forced, undefined, 'the subflow\'s own condition was evaluated, not forced');
+  assert.equal(report.steps.find((s) => !s.subflow && s.nodeId === 'cond')?.forced, true);
+});
+
+test('a test keeps the subflow\'s variables apart from the caller\'s, even with the same name', async () => {
+  const counting = (who: string) => n(`v_${who}`, 'variable', { operation: 'set', name: 'count', value: who });
+  const sub = {
+    nodes: [n('start', 'subflow_start', { params: [] }), counting('sub'), n('done', 'subflow_exit', { name: 'Done', values: [] })],
+    edges: [e('start', 'v_sub'), e('v_sub', 'done')],
+  };
+  const flow = {
+    nodes: [n('t', 'trigger_webhook', { path: 'x' }), counting('caller'), n('call', 'subflow_call', { subflowId: 10, params: {} }), n('read', 'log', { message: 'caller sees {{var.count}}' })],
+    edges: [e('t', 'v_caller'), e('v_caller', 'call'), e('call', 'read', 'done')],
+  };
+  const report = await rig({ 10: { flowData: sub } }).trial(flow, {});
+  assert.deepEqual(report.variables.map((v) => [v.name, v.after]).sort(), [['Sub 10 › count', 'sub'], ['count', 'caller']]);
+  assert.ok(report.steps.some((s) => s.logs.some((l) => l.message === 'caller sees caller')));
+});
+
+test('a subflow tested on its own starts at its Start node and says which exit it ended at', async () => {
+  const { trial } = rig({});
+  const report = await trial(checkGroup, { clid: '7', groups: '6' }, 'start');
+  assert.equal(report.status, 'completed');
+  const last = report.steps.at(-1)!;
+  assert.equal(last.nodeId, 'allow');
+  assert.ok(last.logs.some((l) => l.message === `Ends at exit 'Allowed' with {"reason":"group 6 of 7"}`), JSON.stringify(last.logs));
+});
+
+test('a test may run an imported subflow an admin has not approved yet; a real run may not', async () => {
+  const { trial, run } = rig({ 10: { flowData: { ...checkGroup, imported: { id: 'x', version: '1.0.0', name: 'x', subflow: 'sf1' } } } });
+  const report = await trial(caller({}), { clid: '7', groups: '6' });
+  assert.ok(report.steps.some((s) => s.nodeId === 'log_allow'), 'the test went through the subflow');
+  assert.match((await run(caller({}))).messages[0], /^error Subflow 'Sub 10' is imported and not approved/);
+});
+
+test('a test goes through two nested subflows and on at the caller', async () => {
+  const exit = (id: string, value: string) => n(id, 'subflow_exit', { name: 'Done', values: [{ name: 'greeting', value }] });
+  const inner = { nodes: [n('s', 'subflow_start', { params: [{ name: 'name', type: 'text' }] }), exit('x', 'Hi {{event.name}}')], edges: [e('s', 'x')] };
+  const outer = {
+    nodes: [n('s', 'subflow_start', { params: [{ name: 'name', type: 'text' }] }), n('c', 'subflow_call', { subflowId: 11, params: { name: '{{event.name}}' }, storeAs: 'in' }), exit('x', '{{temp.in.greeting}}!')],
+    edges: [e('s', 'c'), e('c', 'x', 'x')],
+  };
+  const flow = {
+    nodes: [n('t', 'trigger_webhook', { path: 'x' }), n('c', 'subflow_call', { subflowId: 10, params: { name: 'Dome' }, storeAs: 'out' }), n('log_x', 'log', { message: 'got {{temp.out.greeting}}' })],
+    edges: [e('t', 'c'), e('c', 'log_x', 'x')],
+  };
+  const { trial, run } = rig({ 10: { flowData: outer }, 11: { flowData: inner } });
+  assert.deepEqual((await run(flow)).messages, ['got Hi Dome!'], 'positive control: a real run');
+  const report = await trial(flow, {});
+  assert.equal(report.status, 'completed', JSON.stringify(report.steps.map((s) => [s.nodeId, s.subflow, s.error, s.logs])));
+  assert.ok(report.steps.some((s) => s.nodeId === 'log_x' && s.logs.some((l) => l.message === 'got Hi Dome!')));
 });

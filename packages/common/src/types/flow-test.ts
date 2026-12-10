@@ -39,8 +39,13 @@ export interface FlowTestStep {
   label: string;
   /** Handle this node continued on: 'true'/'false' (condition), 'case_N'/'else' (switch), 'error' (failed action with an error branch). */
   branch?: string;
+  /** Call Subflow: the name of the exit the subflow ended at (`branch` holds the exit node's id). */
+  exit?: string;
   /** Loop iteration (0-based) of the innermost loop this step ran in. */
   iteration?: number;
+  /** Set for a node of a called subflow: its name, and how deep the call is (1 = called by the tested flow). */
+  subflow?: string;
+  depth?: number;
   placeholders: FlowTestPlaceholder[];
   effects: FlowTestEffect[];
   logs: { level: string; message: string }[];

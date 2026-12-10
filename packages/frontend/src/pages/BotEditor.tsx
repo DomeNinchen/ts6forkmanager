@@ -1233,6 +1233,7 @@ export default function BotEditor() {
           >
             <History className="h-4 w-4 mr-1" /> {t('pages.botEditor.executions.button')}
           </Button>
+          </>)}
           <Button
             variant={showTest ? 'secondary' : 'outline'}
             size="sm"
@@ -1242,7 +1243,6 @@ export default function BotEditor() {
           >
             <FlaskConical className="h-4 w-4 mr-1" /> {t('pages.botEditor.test.button')}
           </Button>
-          </>)}
           <Button
             variant="ghost"
             size="icon"
@@ -2623,7 +2623,7 @@ export default function BotEditor() {
                           <Select value={chosen ? String(chosen) : ''} onValueChange={choose}>
                             <SelectTrigger className="h-7 text-xs mt-1"><SelectValue placeholder={t('pages.botEditor.config.subflow.choose')} /></SelectTrigger>
                             <SelectContent>
-                              {subflows.map((sf: any) => <SelectItem key={sf.id} value={String(sf.id)}>{sf.name}</SelectItem>)}
+                              {subflows.map((sf: any) => <SelectItem key={sf.id} value={String(sf.id)}>{sf.name} · v{sf.version ?? 1}</SelectItem>)}
                             </SelectContent>
                           </Select>
                           {subflows.length === 0 && <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.subflow.noneYet')}</p>}
