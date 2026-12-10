@@ -434,7 +434,7 @@
         "deleted": "Usunięto tajny klucz",
         "saveFailed": "Nie udało się zapisać tajnego klucza",
         "unreadable": "Nie można odszyfrować za pomocą bieżącego klucza: ustaw jego wartość ponownie.",
-        "fieldNotAllowed": "Tajny klucz ({{{example}}}) może znajdować się wyłącznie w adresie, nagłówkach lub treści węzła Żądanie HTTP (HTTP Request) lub Webhook. Znaleziono w: {{places}}",
+        "fieldNotAllowed": "Tajny klucz ({{example}}) może znajdować się wyłącznie w adresie, nagłówkach lub treści węzła Żądanie HTTP lub Webhook. Znaleziono w: {{places}}",
         "missing": "Przepływ używa tajnych kluczy, których ten serwer wirtualny nie posiada: {{names}}. Utwórz je najpierw na karcie Tajne klucze na stronie Przepływy botów."
       },
       "selectServerFirst": "Wybierz najpierw serwer",
