@@ -31,6 +31,7 @@ export function useUpdateBot() {
     onSuccess: (_, { id }) => {
       qc.invalidateQueries({ queryKey: ['bots'] });
       qc.invalidateQueries({ queryKey: ['bot', id] });
+      qc.invalidateQueries({ queryKey: ['bot-versions', id] });
     },
   });
 }

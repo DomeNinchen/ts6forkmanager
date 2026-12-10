@@ -21,9 +21,10 @@ import {
   Bell, PenLine, FolderPlus, FolderMinus, Users, Globe, Send,
   Moon, Timer, Megaphone, Award, Gift, Shield, Maximize2, AlertTriangle,
   Music, Volume2, LogIn, LogOut, Pause, SkipForward, Navigation, Mic, Sparkles, Repeat, ListChecks,
-  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot, Gauge, Split, Hourglass, Workflow, Flag, Play,
+  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot, Gauge, Split, Hourglass, Workflow, Flag, Play, GitCompare,
 } from 'lucide-react';
 import { ExecutionsPanel } from '@/components/bots/ExecutionsPanel';
+import { VersionsPanel } from '@/components/bots/VersionsPanel';
 import { TestPanel, stepProblem } from '@/components/bots/TestPanel';
 import { secretErrorMessage } from '@/components/bots/BotSecretsCard';
 import type { FlowTestReport } from '@ts6/common';
@@ -825,6 +826,7 @@ export default function BotEditor() {
   const [showTemplateConfig, setShowTemplateConfig] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showExecutions, setShowExecutions] = useState(false);
+  const [showVersions, setShowVersions] = useState(false);
   const [showTest, setShowTest] = useState(false);
   // Below md the node palette is an overlay opened from the toolbar; on wider screens it is always shown.
   const [showPalette, setShowPalette] = useState(false);
@@ -1228,7 +1230,7 @@ export default function BotEditor() {
             variant={showExecutions ? 'secondary' : 'outline'}
             size="sm"
             className="h-8"
-            onClick={() => { setShowExecutions((v) => !v); setShowTest(false); }}
+            onClick={() => { setShowExecutions((v) => !v); setShowTest(false); setShowVersions(false); }}
             aria-pressed={showExecutions}
           >
             <History className="h-4 w-4 mr-1" /> {t('pages.botEditor.executions.button')}
@@ -1238,10 +1240,19 @@ export default function BotEditor() {
             variant={showTest ? 'secondary' : 'outline'}
             size="sm"
             className="h-8"
-            onClick={() => { setShowTest((v) => !v); setShowExecutions(false); }}
+            onClick={() => { setShowTest((v) => !v); setShowExecutions(false); setShowVersions(false); }}
             aria-pressed={showTest}
           >
             <FlaskConical className="h-4 w-4 mr-1" /> {t('pages.botEditor.test.button')}
+          </Button>
+          <Button
+            variant={showVersions ? 'secondary' : 'outline'}
+            size="sm"
+            className="h-8"
+            onClick={() => { setShowVersions((v) => !v); setShowExecutions(false); setShowTest(false); }}
+            aria-pressed={showVersions}
+          >
+            <GitCompare className="h-4 w-4 mr-1" /> {t('pages.botEditor.versions.button')}
           </Button>
           <Button
             variant="ghost"
@@ -3120,6 +3131,9 @@ export default function BotEditor() {
 
         {showExecutions && botId && (
           <ExecutionsPanel key={botId} botId={parseInt(botId)} onClose={() => setShowExecutions(false)} />
+        )}
+        {showVersions && botId && (
+          <VersionsPanel key={botId} botId={parseInt(botId)} onClose={() => setShowVersions(false)} />
         )}
         {showTest && botId && (
           <TestPanel

@@ -90,12 +90,13 @@ function TargetList({ template, items, icon: Icon, title }: { template: FlowTemp
   );
 }
 
-function DiffView({ diff, title }: { diff: FlowDiff; title: string }) {
+/** What changes from one flow to another; also the version comparison of the editor (#48), shown open there. */
+export function DiffView({ diff, title, open }: { diff: FlowDiff; title: string; open?: boolean }) {
   const { t } = useTranslation();
   const name = (n: { label?: string; type: string }) => n.label || n.type;
   const count = diff.added.length + diff.removed.length + diff.changed.length + diff.edgesAdded + diff.edgesRemoved;
   return (
-    <details className="rounded-md border p-2">
+    <details className="rounded-md border p-2" open={open}>
       <summary className="cursor-pointer font-medium">
         {t('components.flowTemplates.diffHeading', { title, summary: count ? t('components.flowTemplates.diffSummary', { added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length }) : t('components.flowTemplates.diffNone') })}
       </summary>

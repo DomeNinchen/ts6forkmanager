@@ -1,4 +1,4 @@
-import type { CustomRoleKey, FlowTemplateFile, FlowTemplateTarget, FlowTemplateUpdate, FlowTemplateWarning, FlowTestReport, UserPermission, UserRole } from '@ts6/common';
+import type { CustomRoleKey, FlowVersionSummary, FlowTemplateFile, FlowTemplateTarget, FlowTemplateUpdate, FlowTemplateWarning, FlowTestReport, UserPermission, UserRole } from '@ts6/common';
 import api from './client';
 
 export const botsApi = {
@@ -20,6 +20,13 @@ export const botsApi = {
   executions: (id: number) => api.get(`/bots/${id}/executions`).then((r) => r.data),
   executionLogs: (botId: number, execId: number) =>
     api.get(`/bots/${botId}/executions/${execId}/logs`).then((r) => r.data),
+  /** Saved versions of the flow, newest first (#48). */
+  versions: (id: number): Promise<FlowVersionSummary[]> => api.get(`/bots/${id}/versions`).then((r) => r.data),
+  version: (id: number, versionId: number): Promise<FlowVersionSummary & { flowData: unknown }> => api.get(`/bots/${id}/versions/${versionId}`).then((r) => r.data),
+  setVersionNote: (id: number, versionId: number, note: string): Promise<FlowVersionSummary> => api.patch(`/bots/${id}/versions/${versionId}`, { note }).then((r) => r.data),
+  /** Puts an older version back as the newest one (409 CONFIRM_DELETES like a save). */
+  restoreVersion: (id: number, versionId: number, confirmDeletes?: boolean) =>
+    api.post(`/bots/${id}/versions/${versionId}/restore`, confirmDeletes ? { confirmDeletes } : {}).then((r) => r.data),
   /** A test run of the flow (stored, or the editor's unsaved graph as flowData); changes nothing. */
   test: (id: number, body: { flowData?: unknown; triggerNodeId?: string; event?: Record<string, string>; forceBranches?: Record<string, boolean | string> }): Promise<FlowTestReport> =>
     api.post(`/bots/${id}/test`, body).then((r) => r.data),
