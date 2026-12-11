@@ -4,6 +4,11 @@ import { channelParents } from '@/lib/search';
 import { useTranslation } from 'react-i18next';
 import { useChannels, useCreateChannel, useDeleteChannel, useEditChannel, useMoveChannel } from '@/hooks/use-channels';
 import { useClients } from '@/hooks/use-clients';
+import { useServerGroups } from '@/hooks/use-groups';
+import { useUserSettings, useSaveUserSetting } from '@/hooks/use-user-settings';
+import { CHANNEL_TREE_IDLE_MINUTES_DEFAULT } from '@ts6/common';
+import { ClientTreeEntry, toTreeClient, toTreeGroups, type TreeClient, type TreeGroup } from '@/components/channels/ClientTreeEntry';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { channelsApi } from '@/api/channels.api';
 import { useServerStore } from '@/stores/server.store';
 import { useAuthStore } from '@/stores/auth.store';
@@ -30,7 +35,7 @@ import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
-import { Hash, Plus, Trash2, Pencil, ChevronRight, ChevronDown, Users, Lock, Volume2, Terminal, Copy, X, ListChecks } from 'lucide-react';
+import { Hash, Plus, Trash2, Pencil, ChevronRight, ChevronDown, Users, Lock, Volume2, Copy, X, ListChecks } from 'lucide-react';
 import { toast } from 'sonner';
 import { tsErrorMessage } from '@/lib/ts-errors';
 import { reportBulk, settledOutcomes } from '@/components/shared/BulkResultDialog';
@@ -45,15 +50,6 @@ interface ChannelNode {
   channel_flag_password: number;
   channel_codec_quality: number;
   children: ChannelNode[];
-}
-
-interface ClientInfo {
-  clid: number;
-  cid: number;
-  client_nickname: string;
-  client_type: string;
-  client_away: number;
-  client_input_muted: number;
 }
 
 function buildTree(channels: any[]): ChannelNode[] {
@@ -78,36 +74,13 @@ function buildTree(channels: any[]): ChannelNode[] {
   return roots;
 }
 
-function ClientEntry({ client, depth }: { client: ClientInfo; depth: number }) {
-  const { t } = useTranslation();
-  const isQuery = client.client_type === '1';
-  return (
-    <div
-      className="flex items-center gap-1.5 py-0.5 px-2 text-xs text-muted-foreground"
-      style={{ paddingLeft: `${depth * 16 + 28}px` }}
-    >
-      {isQuery ? (
-        <div className="h-4 w-4 rounded-full bg-muted flex items-center justify-center shrink-0">
-          <Terminal className="h-2.5 w-2.5 text-muted-foreground" />
-        </div>
-      ) : (
-        <div className="h-4 w-4 rounded-full bg-primary/10 flex items-center justify-center text-[8px] font-mono-data text-primary shrink-0">
-          {client.client_nickname?.[0]?.toUpperCase() || '?'}
-        </div>
-      )}
-      <span className="truncate">{client.client_nickname}</span>
-      {isQuery && <Badge variant="outline" className="text-[8px] px-1 py-0 h-3.5">{t('pages.channels.query')}</Badge>}
-      {client.client_away === 1 && <Badge variant="warning" className="text-[8px] px-1 py-0 h-3.5">{t('pages.channels.away')}</Badge>}
-      {client.client_input_muted === 1 && !client.client_away && <Badge variant="secondary" className="text-[8px] px-1 py-0 h-3.5">{t('pages.channels.muted')}</Badge>}
-    </div>
-  );
-}
-
 interface TreeNodeProps {
   node: ChannelNode;
   depth?: number;
   canEdit: boolean;
-  clientsByChannel: Map<number, ClientInfo[]>;
+  clientsByChannel: Map<number, TreeClient[]>;
+  idleAfterMs: number;
+  groups: Map<number, TreeGroup>;
   onDelete: (cid: number, name: string) => void;
   onEdit: (node: ChannelNode) => void;
   onDuplicate: (node: ChannelNode) => void;
@@ -120,7 +93,7 @@ interface TreeNodeProps {
   openCids: Set<number>;
 }
 
-function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, onDelete, onEdit, onDuplicate, onDrop, draggedCid, setDraggedCid, selected, onToggleSelect, openCids }: TreeNodeProps) {
+function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfterMs, groups, onDelete, onEdit, onDuplicate, onDrop, draggedCid, setDraggedCid, selected, onToggleSelect, openCids }: TreeNodeProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   useEffect(() => { if (openCids.has(node.cid)) setExpanded(true); }, [openCids, node.cid]);
@@ -246,7 +219,7 @@ function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, onDelete,
       {expanded && (
         <>
           {clients.map((client) => (
-            <ClientEntry key={client.clid} client={client} depth={depth + 1} />
+            <ClientTreeEntry key={client.clid} client={client} depth={depth + 1} idleAfterMs={idleAfterMs} groups={groups} />
           ))}
           {node.children.map((child) => (
             <ChannelTreeNode
@@ -255,6 +228,8 @@ function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, onDelete,
               depth={depth + 1}
               canEdit={canEdit}
               clientsByChannel={clientsByChannel}
+              idleAfterMs={idleAfterMs}
+              groups={groups}
               onDelete={onDelete}
               onEdit={onEdit}
               onDuplicate={onDuplicate}
@@ -278,6 +253,13 @@ export default function Channels() {
   const canEdit = useAuthStore((s) => s.can('channels.edit'));
   const { data: channelData, isLoading: channelsLoading } = useChannels();
   const { data: clientData } = useClients();
+  // Without groups.view nothing is asked for: the tree just shows no group icons.
+  const canViewGroups = useAuthStore((s) => s.can('groups.view'));
+  const { data: groupData } = useServerGroups(canViewGroups);
+  const groups = useMemo(() => (canViewGroups ? toTreeGroups(groupData) : new Map<number, TreeGroup>()), [canViewGroups, groupData]);
+  const { data: userSettings } = useUserSettings();
+  const saveIdleMinutes = useSaveUserSetting('channelTreeIdleMinutes');
+  const idleMinutes = userSettings?.channelTreeIdleMinutes ?? CHANNEL_TREE_IDLE_MINUTES_DEFAULT;
   const createChannel = useCreateChannel();
   const deleteChannel = useDeleteChannel();
   const editChannel = useEditChannel();
@@ -331,18 +313,11 @@ export default function Channels() {
   });
 
   const clientsByChannel = useMemo(() => {
-    const map = new Map<number, ClientInfo[]>();
+    const map = new Map<number, TreeClient[]>();
     if (!clientData || !Array.isArray(clientData)) return map;
     for (const c of clientData) {
-      const cid = Number(c.cid);
-      const entry: ClientInfo = {
-        clid: Number(c.clid),
-        cid,
-        client_nickname: c.client_nickname || '?',
-        client_type: String(c.client_type),
-        client_away: Number(c.client_away) || 0,
-        client_input_muted: Number(c.client_input_muted) || 0,
-      };
+      const entry = toTreeClient(c);
+      const cid = entry.cid;
       if (!map.has(cid)) map.set(cid, []);
       map.get(cid)!.push(entry);
     }
@@ -466,6 +441,7 @@ export default function Channels() {
     : 0;
 
   return (
+    <TooltipProvider delayDuration={300}>
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
@@ -496,10 +472,23 @@ export default function Channels() {
 
       <Card className="card-hero">
         <CardHeader className="pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
             <Volume2 className="h-4 w-4 text-primary" />
             {t('pages.channels.channelTree')}
           </CardTitle>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            {t('pages.channels.idleAfter')}
+            <Select value={String(idleMinutes)} onValueChange={(v) => saveIdleMinutes.mutate(Number(v), { onError: () => toast.error(t('pages.channels.idleAfterSaveFailed')) })}>
+              <SelectTrigger className="h-7 w-[90px] text-xs" aria-label={t('pages.channels.idleAfter')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {[...new Set([1, 2, 5, 10, 15, 30, 60, idleMinutes])].sort((a, b) => a - b).map((m) => (
+                  <SelectItem key={m} value={String(m)}>{t('pages.channels.minutes', { count: m })}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+        </div>
         </CardHeader>
         <CardContent>
           <ScrollArea className="h-[600px]">
@@ -510,6 +499,8 @@ export default function Channels() {
                   node={node}
                   canEdit={canEdit}
                   clientsByChannel={clientsByChannel}
+                  idleAfterMs={idleMinutes * 60_000}
+                  groups={groups}
                   onDelete={(cid, name) => setDeleteTarget({ cid, name })}
                   onEdit={handleEditOpen}
                   onDuplicate={(node) => { setDuplicateSource(node); setDuplicateName(''); }}
@@ -643,5 +634,6 @@ export default function Channels() {
         <BackupStep step={deleteBackup} disabled={deleteChannel.isPending} />
       </ConfirmDialog>
     </div>
+    </TooltipProvider>
   );
 }
