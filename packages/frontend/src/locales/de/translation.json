@@ -4324,7 +4324,14 @@
           "songIdLabel": "Song-ID",
           "songIdPlaceholder": "Abzuspielende Song-ID",
           "playlistIdLabel": "Playlist-ID (Alternative)",
-          "playlistIdPlaceholder": "Stattdessen Playlist laden"
+          "playlistIdPlaceholder": "Stattdessen Playlist laden",
+          "radioStationIdLabel": "Radiosender-ID (Alternative)",
+          "radioStationIdPlaceholder": "Stattdessen einen Sender spielen",
+          "modeLabel": "Modus",
+          "modeAppend": "An die Warteschlange anhängen",
+          "modeSwitch": "Umschalten (Musik-Zeitplan)",
+          "modeAppendHint": "Lied und Playlist kommen in die Warteschlange; ein Radiosender startet sofort.",
+          "modeSwitchHint": "Für einen Musik-Zeitplan: Die Titel der vorigen Umschaltung verlassen die Warteschlange, Wünsche bleiben. Ein laufendes Lied spielt zu Ende, ein Sender wird sofort ersetzt. Ein Sender als Ziel startet, sobald die Wünsche gespielt sind."
         },
         "actionVoiceVolume": {
           "volumeLabel": "Lautstärke (0-100)"
@@ -6659,6 +6666,18 @@
             },
             "message": {
               "label": "Text zum Anstupsen (max. 100 Zeichen)"
+            }
+          }
+        },
+        "musicSchedule": {
+          "name": "Musik-Zeitplan",
+          "description": "Schaltet einen Musikbot zu festen Uhrzeiten zwischen Playlists und Radiosendern um. Wünsche in der Warteschlange bleiben, ein laufendes Lied spielt zu Ende.",
+          "fields": {
+            "botId": {
+              "label": "Musikbot-ID"
+            },
+            "entries": {
+              "label": "Umschaltzeiten, eine pro Zeile: HH:MM playlist <ID> oder HH:MM radio <ID> (max. 12)"
             }
           }
         },
