@@ -21,9 +21,11 @@ export interface DashboardLayoutSetting {
 
 export interface UserSettings {
   dashboardLayout?: DashboardLayoutSetting;
+  /** Minutes without input after which the channel tree shows a client as idle. */
+  channelTreeIdleMinutes?: number;
 }
 
-export const USER_SETTING_KEYS = ['dashboardLayout'] as const satisfies readonly (keyof UserSettings)[];
+export const USER_SETTING_KEYS = ['dashboardLayout', 'channelTreeIdleMinutes'] as const satisfies readonly (keyof UserSettings)[];
 export type UserSettingKey = (typeof USER_SETTING_KEYS)[number];
 
 export function isUserSettingKey(key: string): key is UserSettingKey {
@@ -53,8 +55,16 @@ function parseDashboardLayout(raw: unknown): DashboardLayoutSetting | null {
   return { tiles };
 }
 
+/** The channel tree's idle threshold when the user has not picked one. */
+export const CHANNEL_TREE_IDLE_MINUTES_DEFAULT = 5;
+/** A whole number of minutes from 1 to a day. */
+function parseIdleMinutes(raw: unknown): number | null {
+  return Number.isInteger(raw) && (raw as number) >= 1 && (raw as number) <= 1440 ? (raw as number) : null;
+}
+
 const PARSERS: { [K in UserSettingKey]: (raw: unknown) => UserSettings[K] | null } = {
   dashboardLayout: parseDashboardLayout,
+  channelTreeIdleMinutes: parseIdleMinutes,
 };
 
 /** The cleaned value for `key` (unknown fields dropped), or null when `raw` is not a valid one. */
