@@ -3013,7 +3013,8 @@
         "empty-segment": "The path contains an empty folder name.",
         "dot-segment": "\".\" and \"..\" aren't valid names.",
         "name-too-long": "The name is too long (at most 255 bytes).",
-        "path-too-long": "The path is too long."
+        "path-too-long": "The path is too long.",
+        "windows-name": "TeamSpeak 6 does not allow this name: no : * ? \" < > |, no dot or space at the end, and no device name such as CON, NUL, COM1 or LPT1 (with or without an extension)."
       },
       "errors": {
         "network": "The server could not be reached, or the connection dropped during the transfer.",
@@ -3021,7 +3022,7 @@
         "notFound": "The file no longer exists.",
         "nonAscii": "The TeamSpeak server refused this file name. Some TS6 servers on Linux cannot store names with umlauts or other non-ASCII characters - rename the file and try again.",
         "io": "The TeamSpeak server could not write the file (file input/output error). Check the free space and the file permissions on the server.",
-        "invalidPath": "The TeamSpeak server rejected the path (for example because the folder does not exist).",
+        "invalidPath": "The TeamSpeak server rejected the path (for example because the folder does not exist, or because TeamSpeak 6 does not allow the name).",
         "invalidName": "The TeamSpeak server rejected the file name.",
         "tooLarge": "The file is larger than the maximum upload size of this app.",
         "tooLargeFor": "The file is larger than the maximum upload size ({{size}}).",
