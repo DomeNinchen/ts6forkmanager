@@ -214,3 +214,35 @@ test('fair + shuffle: each requester only shuffles among their own, rounds stay 
     assert.deepEqual(q.getAll().map((i) => i.id).sort(), ['a0', 'a1', 'a2', 'a3', 'b1', 'b2', 'c1']);
   }
 });
+
+// --- Music schedule ---
+const sched = (id: string) => ({ ...track(id), scheduled: true });
+
+test('schedule switch: the previous entry\'s tracks leave, requests and the current track stay', () => {
+  const q = new PlayQueue();
+  q.addMany([sched('p1'), sched('p2')]);
+  q.next(); // p1 playing
+  q.add(A('wish'));
+  q.add(sched('p3'));
+  q.removeScheduled();
+  assert.deepEqual(order(q), ['p1', 'wish']); // p1 plays to its end
+  q.addMany([sched('n1'), sched('n2')]);
+  assert.deepEqual(order(q), ['p1', 'wish', 'n1', 'n2']);
+});
+
+test('schedule switch with nothing scheduled leaves the queue as it is', () => {
+  const q = queueOf('a', 'b');
+  let changes = 0;
+  q.on('lengthChange', () => changes++);
+  q.removeScheduled();
+  assert.deepEqual(order(q), ['a', 'b']);
+  assert.equal(changes, 0);
+});
+
+test('schedule tracks in a fair queue take the bot\'s turn among the requests', () => {
+  const q = fairQueue();
+  q.add(A('a1')); q.next();
+  q.add(A('a2'));
+  q.addMany([sched('s1'), sched('s2')]);
+  assert.deepEqual(order(q), ['a1', 's1', 'a2', 's2']);
+});

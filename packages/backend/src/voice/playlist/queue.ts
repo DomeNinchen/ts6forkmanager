@@ -15,6 +15,7 @@ export interface QueueItem {
   thumbnail?: string; // live only: preview picture on the platform's CDN, handed out through the backend
   liveInfoAt?: number; // live only: when title and thumbnail were last looked up (ms epoch)
   requestedBy?: Requester; // who asked for it; none = the bot itself (flow, autoplay, ...)
+  scheduled?: boolean; // put there by a music schedule switch; the next switch takes it out again
 }
 
 /** key is "ts:<client uid>" or "web:<user id>" - the name alone is not unique. */
@@ -169,6 +170,15 @@ export class PlayQueue extends EventEmitter {
     this.hasCurrent = true;
     this.changed();
     return item;
+  }
+
+  /** Drops the upcoming tracks an earlier schedule switch added; requests and the current track stay. */
+  removeScheduled(): void {
+    const start = this.firstUpcoming;
+    const kept = this.items.filter((item, i) => i < start || !item.scheduled);
+    if (kept.length === this.items.length) return;
+    this.items = kept;
+    this.changed();
   }
 
   removeAt(index: number): QueueItem | null {

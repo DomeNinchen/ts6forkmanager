@@ -4309,7 +4309,14 @@
           "songIdLabel": "Song ID",
           "songIdPlaceholder": "Song ID to play",
           "playlistIdLabel": "Playlist ID (alternative)",
-          "playlistIdPlaceholder": "Load playlist instead"
+          "playlistIdPlaceholder": "Load playlist instead",
+          "radioStationIdLabel": "Radio station ID (alternative)",
+          "radioStationIdPlaceholder": "Play a station instead",
+          "modeLabel": "Mode",
+          "modeAppend": "Add to the queue",
+          "modeSwitch": "Switch (music schedule)",
+          "modeAppendHint": "Song and playlist join the queue; a radio station starts right away.",
+          "modeSwitchHint": "For a music schedule: the tracks of the previous switch leave the queue, requests stay. A running song plays to its end; a station is replaced right away. A station target starts once the queued requests have played."
         },
         "actionVoiceVolume": {
           "volumeLabel": "Volume (0-100)"
@@ -6668,6 +6675,18 @@
             },
             "message": {
               "label": "Poke text (max. 100 characters)"
+            }
+          }
+        },
+        "musicSchedule": {
+          "name": "Music Schedule",
+          "description": "Switches a music bot between playlists and radio stations at set times of day. Requests in the queue stay; a running song plays to its end.",
+          "fields": {
+            "botId": {
+              "label": "Music bot ID"
+            },
+            "entries": {
+              "label": "Switch times, one per line: HH:MM playlist <ID> or HH:MM radio <ID> (max. 12)"
             }
           }
         },
