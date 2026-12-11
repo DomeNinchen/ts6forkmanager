@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.160.0 · frontend 3.185.0 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.160.1 · frontend 3.185.2 · sidecar 2.6.2**
 
 ### New Features
 
@@ -38,6 +38,7 @@ Versions at the end of the month: **backend 2.160.0 · frontend 3.185.0 · sidec
 
 ### Improvements
 
+- **Query console knows TeamSpeak 6.0.0-beta15** — Autocomplete and parameter help now follow the beta15 server documentation: `ftgetchannelfilehttptoken` (removed from the server) is gone, `ftinitupload` and `ftrenamefile` list the delete permission they now also need, `clientaddservergroup` and `clientdelservergroup` are no longer marked hidden (SSH query only; WebQuery uses `servergroupaddclient`/`servergroupdelclient`), and the property names offered for `serveredit`, `channeledit` and `instanceedit` match beta15. *frontend 3.185.2* [#523](https://github.com/DomeNinchen/ts6forkmanager/pull/523)
 - **Polish, Portuguese and Chinese translations updated** — The community's newest translations from [Crowdin](https://crowdin.com/project/ts6forkmanager) bring the self-service portal, its admin page, the rank system and the new bot-flow templates and nodes to Polish and Portuguese, and later to Chinese too; Polish also got the bot secrets, the typed variables and most other texts added this month, Portuguese the Rate Limit node and the Anti-Flood template. French has no translations for these parts yet. Texts not translated yet show in English. The Polish error for a bot secret used outside an HTTP Request or Webhook node now shows the secret's name correctly. *frontend 3.173.1–3.181.2* [#497](https://github.com/DomeNinchen/ts6forkmanager/pull/497), [#496](https://github.com/DomeNinchen/ts6forkmanager/pull/496), [#515](https://github.com/DomeNinchen/ts6forkmanager/pull/515), [#514](https://github.com/DomeNinchen/ts6forkmanager/pull/514), [#517](https://github.com/DomeNinchen/ts6forkmanager/pull/517), [#516](https://github.com/DomeNinchen/ts6forkmanager/pull/516)
 - **Video sidecar on `pion/webrtc` 4.2.29** — The WebRTC library behind video streams moves from 4.2.20 to 4.2.29 (with `pion/ice` 4.4.9 and `pion/srtp` 3.1.3), which brings the upstream fixes and hardening of the last nine releases for connection setup, ICE and SRTP. What viewers receive stays the same: the sidecar keeps offering streams without RTP header encryption (Cryptex), which the new version would otherwise offer by default. *sidecar 2.6.2* [#484](https://github.com/DomeNinchen/ts6forkmanager/pull/484)
 
@@ -52,6 +53,7 @@ Versions at the end of the month: **backend 2.160.0 · frontend 3.185.0 · sidec
 
 ### Bug Fixes
 
+- Fixed uploads and new folders on the **Files** page with names TeamSpeak 6.0.0-beta15 no longer accepts (`: * ? " < > |`, a dot or space at the end, device names such as `CON`, `NUL`, `COM1` or `LPT1`, also with an extension): such a name is now refused with an explanation before the upload starts, instead of a misleading "path rejected" after all bytes were sent. *backend 2.160.1, frontend 3.185.1* [#522](https://github.com/DomeNinchen/ts6forkmanager/pull/522)
 - Fixed the Telegram bot offering only the first 60 server groups or channels to choose from; long lists now have pages with **<** and **>**. *backend 2.154.1* [#511](https://github.com/DomeNinchen/ts6forkmanager/pull/511), reported in [#506](https://github.com/DomeNinchen/ts6forkmanager/issues/506)
 - Fixed bot-flow variables losing counts when several runs changed them at the same moment (Increment, Append, List Membership): each change now waits for the one before it, so three clients joining at once count three. *backend 2.150.0* [#503](https://github.com/DomeNinchen/ts6forkmanager/pull/503)
 - Fixed a time correction on the **Rank System** page getting lost when it was saved at the very moment the rank system added the counted time of its interval. *backend 2.145.0* [#493](https://github.com/DomeNinchen/ts6forkmanager/pull/493)

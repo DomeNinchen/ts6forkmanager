@@ -3013,7 +3013,8 @@
         "empty-segment": "Der Pfad enthält einen leeren Ordnernamen.",
         "dot-segment": "\".\" und \"..\" sind keine gültigen Namen.",
         "name-too-long": "Der Name ist zu lang (höchstens 255 Bytes).",
-        "path-too-long": "Der Pfad ist zu lang."
+        "path-too-long": "Der Pfad ist zu lang.",
+        "windows-name": "TeamSpeak 6 erlaubt diesen Namen nicht: kein : * ? \" < > |, kein Punkt oder Leerzeichen am Ende und kein Gerätename wie CON, NUL, COM1 oder LPT1 (mit oder ohne Endung)."
       },
       "errors": {
         "network": "Der Server war nicht erreichbar, oder die Verbindung ist während der Übertragung abgebrochen.",
@@ -3021,7 +3022,7 @@
         "notFound": "Die Datei existiert nicht mehr.",
         "nonAscii": "Der TeamSpeak-Server hat diesen Dateinamen abgelehnt. Manche TS6-Server unter Linux können keine Namen mit Umlauten oder anderen Nicht-ASCII-Zeichen speichern - benenne die Datei um und versuche es erneut.",
         "io": "Der TeamSpeak-Server konnte die Datei nicht schreiben (Datei-Ein-/Ausgabefehler). Prüfe den freien Speicher und die Dateirechte auf dem Server.",
-        "invalidPath": "Der TeamSpeak-Server hat den Pfad abgelehnt (etwa weil der Ordner nicht existiert).",
+        "invalidPath": "Der TeamSpeak-Server hat den Pfad abgelehnt (etwa weil der Ordner nicht existiert oder TeamSpeak 6 den Namen nicht erlaubt).",
         "invalidName": "Der TeamSpeak-Server hat den Dateinamen abgelehnt.",
         "tooLarge": "Die Datei ist größer als die maximale Upload-Größe dieser App.",
         "tooLargeFor": "Die Datei ist größer als die maximale Upload-Größe ({{size}}).",
