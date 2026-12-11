@@ -6075,6 +6075,30 @@
         "intro": "Extra placeholders specific templates from the Template Gallery resolve automatically, beyond the general ones above."
       }
     },
+    "channelPerms": {
+      "title": "Additional parameters",
+      "hint": "Channel permissions set on the channel itself. An empty field is not set; emptying a field that was set removes the permission.",
+      "notSet": "not set",
+      "filledCount_one": "{{count}} set",
+      "filledCount_other": "{{count}} set",
+      "wholeNumbers": "Only whole numbers from -2147483647 to 2147483647 are allowed.",
+      "loadFailed": "The channel's permissions could not be loaded.",
+      "saveFailed": "The other changes were saved, but these permissions could not be set: {{list}}",
+      "createdButFailed": "Channel created, but these permissions could not be set: {{list}}",
+      "cidUnknown": "the new channel's ID could not be found",
+      "perms": {
+        "i_channel_needed_join_power": "Needed power: join",
+        "i_channel_needed_subscribe_power": "Needed power: subscribe",
+        "i_channel_description_view_power": "Power: view description",
+        "i_channel_needed_modify_power": "Needed power: modify",
+        "i_channel_needed_delete_power": "Needed power: delete",
+        "i_ft_needed_file_browse_power": "Needed power: browse files",
+        "i_ft_needed_file_download_power": "Needed power: download files",
+        "i_ft_needed_file_upload_power": "Needed power: upload files",
+        "i_ft_needed_file_rename_power": "Needed power: rename files",
+        "i_ft_needed_directory_create_power": "Needed power: create folders"
+      }
+    },
     "editChannelDialog": {
       "title": "Edit Channel",
       "loadFailed": "Failed to load full channel settings",
