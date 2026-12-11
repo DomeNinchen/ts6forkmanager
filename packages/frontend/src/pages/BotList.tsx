@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { useBots, useCreateBot, useToggleBot } from '@/hooks/use-bots';
+import { useBots, useCreateBot, useToggleBot, useFlowApprovals } from '@/hooks/use-bots';
 import { useServerStore } from '@/stores/server.store';
 import { botsApi } from '@/api/bots.api';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Bot, Plus, Pencil, Trash2, Play, Clock, AlertTriangle, LayoutTemplate, Download, FileUp, ShieldAlert, ShieldCheck, Workflow } from 'lucide-react';
+import { Bot, Plus, Pencil, Trash2, Play, Clock, AlertTriangle, LayoutTemplate, Download, FileUp, ShieldAlert, ShieldCheck, Workflow, ClipboardCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { TemplateGallery } from '@/components/bots/TemplateGallery';
@@ -34,6 +34,8 @@ export default function BotList() {
   const { selectedConfigId, selectedSid } = useServerStore();
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin');
   const maySecrets = useAuthStore((s) => s.can('secrets.manage'));
+  const mayApprove = useAuthStore((s) => s.can('bots.approve'));
+  const pendingApprovals = useFlowApprovals(mayApprove).data?.pending.length ?? 0;
   const { data, isLoading } = useBots();
   const createBot = useCreateBot();
   const toggleBot = useToggleBot();
@@ -96,6 +98,12 @@ export default function BotList() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{t('nav.items.botFlows')}</h1>
         <div className="flex flex-wrap items-center gap-2">
+          {mayApprove && (
+            <Button variant="outline" size="sm" onClick={() => navigate('/bots/approvals')}>
+              <ClipboardCheck className="h-4 w-4 mr-1" /> {t('nav.items.flowApprovals')}
+              {pendingApprovals > 0 && <Badge variant="warning" className="ml-1.5 px-1.5">{pendingApprovals}</Badge>}
+            </Button>
+          )}
           {isAdmin && <Button variant="outline" size="sm" onClick={() => setShowImport(true)}><FileUp className="h-4 w-4 mr-1" /> {t('components.flowTemplates.import')}</Button>}
           <Button variant="outline" size="sm" onClick={() => setShowTemplates(true)}><LayoutTemplate className="h-4 w-4 mr-1" /> {t('pages.botList.fromTemplate')}</Button>
           <Button size="sm" onClick={() => setShowCreate(true)}><Plus className="h-4 w-4 mr-1" /> {t('pages.botList.newBot')}</Button>

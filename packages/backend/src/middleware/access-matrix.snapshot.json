@@ -3131,6 +3131,24 @@
     "moderator": "403",
     "moderator (no grant)": "403"
   },
+  "GET /api/bots/approvals": {
+    "portal": "401",
+    "admin": "ok",
+    "viewer": "403",
+    "bot-operator": "403",
+    "music-operator": "403",
+    "server-admin": "ok",
+    "moderator": "ok"
+  },
+  "POST /api/bots/approvals/:id/decide": {
+    "portal": "401",
+    "admin": "ok",
+    "viewer": "403",
+    "bot-operator": "403",
+    "music-operator": "403",
+    "server-admin": "ok",
+    "moderator": "ok"
+  },
   "GET /api/bots": {
     "portal": "401",
     "admin": "ok",

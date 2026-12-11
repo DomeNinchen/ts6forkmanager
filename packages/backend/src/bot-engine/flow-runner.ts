@@ -15,7 +15,7 @@ import type {
   CountOnlineInGroupsActionData, ListMembershipActionData, SupportEnqueueActionData,
   ExclusiveGroupsActionData, ServerNameActionData, InactiveChannelsActionData, InactiveClientsActionData, RankBonusActionData, ChannelPoolActionData,
   ConditionNodeData, DelayNodeData, VariableNodeData, LogNodeData, LoopNodeData, RateLimitNodeData, SwitchNodeData, DebounceNodeData,
-  SubflowCallNodeData, SubflowExitNodeData, SubflowStartNodeData,
+  SubflowCallNodeData, SubflowExitNodeData, SubflowStartNodeData, ApprovalNodeData, ApprovalOutcome, FlowApprovalContext,
 } from '@ts6/common';
 import axios, { AxiosError } from 'axios';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
@@ -74,6 +74,10 @@ export function runtimeExceeded(startedAt: number, now: number, limitMs: number)
 const forcedBranch = (ctx: ExecutionContext, nodeId: string) => (ctx.depth === 0 ? ctx.trace?.forceBranches.get(nodeId) : undefined);
 
 const SUBFLOW_TIME_LIMIT = 'Time limit of the subflow call reached';
+/** Approval node (#49): where it may not stand, and the most characters of one value it shows. */
+export const APPROVAL_NOT_TAIL = 'An Approval node must be the last thing the execution waits on: not inside a Loop, a Subflow, after a Channel Create that moved the bot, or on a branch with another branch still to run';
+const APPROVAL_FIELD_MAX = 500;
+const POKE_MAX = 100; // TeamSpeak refuses a longer poke (1541, measured)
 export const FLOW_OFF_WHILE_WAITING ='Cancelled: the flow was switched off while this execution waited';
 
 /** The two WebQuery calls the flow actions make - what they get instead of a client, see FlowRunner.execute. */
@@ -443,9 +447,116 @@ export class FlowRunner {
     await this.visitEdges(this.getOutgoingEdges(nodeId, def), def, tail, visitNode);
   }
 
+  /**
+   * Parks the execution at an Approval node: stores its state, records what is asked, tells the
+   * chosen server groups, and ends this walk. BotEngine.decideApproval goes on with it later.
+   */
+  private async requestApproval(node: FlowNode, data: ApprovalNodeData, flowDef: FlowDefinition, ctx: ExecutionContext, client: FlowQueryClient): Promise<never> {
+    const expiresAt = new Date(Date.now() + data.timeoutMinutes * 60_000);
+    const context: FlowApprovalContext = {
+      text: (await ctx.resolveTemplate(data.text || '')).slice(0, APPROVAL_FIELD_MAX),
+      eventData: ctx.eventData,
+      actions: await this.approvalActions(node.id, flowDef, ctx),
+    };
+    const [, approval] = await this.prisma.$transaction([
+      this.prisma.botExecution.update({
+        where: { id: ctx.executionId },
+        data: { status: 'awaiting_approval', resumeNodeId: node.id, resumeAt: expiresAt, state: ctx.saveState() },
+      }),
+      this.prisma.flowApproval.create({
+        data: {
+          flowId: ctx.rootFlowId, executionId: ctx.executionId, nodeId: node.id, flowName: this.getFlow(ctx.rootFlowId)?.name ?? '',
+          triggeredBy: ctx.triggerType, context: JSON.stringify(context), approverRoles: data.approverRoles.trim(), expiresAt,
+        },
+      }),
+    ]);
+    await this.log(ctx, node, 'info', `Waiting for approval #${approval.id} (expires ${expiresAt.toISOString()})`);
+    if (data.notifyGroupIds.trim()) {
+      const text = `Approval #${approval.id} waiting: ${approval.flowName}${context.text ? ` - ${context.text}` : ''}`;
+      try {
+        const told = await this.notifyGroups(ctx, client, data.notifyGroupIds, data.notifyMode, text);
+        await this.log(ctx, node, 'info', `Approval #${approval.id}: told ${told} online client(s) by ${data.notifyMode === 'poke' ? 'poke' : 'private message'}`);
+      } catch (err: any) {
+        await this.log(ctx, node, 'warn', `Approval #${approval.id}: could not tell the server groups: ${err.message}`);
+      }
+    }
+    throw new ExecutionEnded('Waiting for approval');
+  }
+
+  /** The actions directly behind an Approval node's 'approved' output, their settings filled in for this execution. */
+  private async approvalActions(nodeId: string, flowDef: FlowDefinition, ctx: ExecutionContext): Promise<FlowApprovalContext['actions']> {
+    const out: FlowApprovalContext['actions'] = [];
+    for (const edge of this.getOutgoingEdges(nodeId, flowDef, 'approved')) {
+      const target = this.findNode(edge.target, flowDef);
+      if (target?.type !== 'action') continue;
+      const { label, actionType, nodeType: _n, testResponse: _t, retryAttempts: _r, ...rest } = target.data as any;
+      const fields: Record<string, string> = {};
+      for (const [key, value] of Object.entries(rest)) {
+        if (typeof value === 'string') { if (value) fields[key] = (await ctx.resolveTemplate(value)).slice(0, APPROVAL_FIELD_MAX); }
+        else if (typeof value === 'number' || typeof value === 'boolean') fields[key] = String(value);
+      }
+      out.push({ label: String(label ?? ''), actionType: String(actionType ?? ''), fields });
+    }
+    return out;
+  }
+
+  /** Sends text to every online voice client in these server groups (comma list), each once; returns how many. */
+  private async notifyGroups(ctx: ExecutionContext, client: FlowQueryClient, groupIds: string, mode: 'message' | 'poke', text: string): Promise<number> {
+    const cldbids = new Set<string>();
+    for (const sgid of groupIds.split(',').map((s) => s.trim()).filter(Boolean)) {
+      const rows = await client.executePost(ctx.sid, 'servergroupclientlist', { sgid });
+      for (const r of Array.isArray(rows) ? rows : []) cldbids.add(String(r.cldbid));
+    }
+    if (cldbids.size === 0) return 0;
+    const online = await client.executePost(ctx.sid, 'clientlist', {});
+    let told = 0;
+    for (const cl of Array.isArray(online) ? online : []) {
+      if (String(cl.client_type) !== '0' || !cldbids.has(String(cl.client_database_id))) continue;
+      try {
+        if (mode === 'poke') await client.executePost(ctx.sid, 'clientpoke', { clid: cl.clid, msg: text.slice(0, POKE_MAX) });
+        else await client.executePost(ctx.sid, 'sendtextmessage', { targetmode: 1, target: cl.clid, msg: text });
+        told++;
+      } catch { /* one unreachable client does not stop the others */ }
+    }
+    return told;
+  }
+
+  /**
+   * Goes on with an execution parked at an Approval node, on the output the decision names. The
+   * caller (BotEngine.decideApproval) has already marked the approval decided, only once.
+   * waitedMs is how long it waited, not counted against the time limit.
+   */
+  async continueAfterApproval(flow: FlowInfo, row: WaitingExecution, outcome: ApprovalOutcome, decidedBy: string, waitedMs: number): Promise<void> {
+    this.working++;
+    try {
+      let state: any;
+      try { state = JSON.parse(row.state!); } catch { /* handled below */ }
+      const nodeId = row.resumeNodeId;
+      const gone = !state || !nodeId ? 'Interrupted: its saved state could not be read'
+        : !flow.flowData.nodes.some((n) => n.id === nodeId) ? 'Interrupted: the flow was changed while this execution waited, and its Approval node is gone' : null;
+      if (gone) {
+        await this.prisma.botExecution.updateMany({ where: { id: row.id, status: 'awaiting_approval' }, data: { status: 'interrupted', endedAt: new Date(), error: gone, state: null } });
+        return;
+      }
+      // Written before the next node runs: a crash from here on interrupts the execution, it never repeats an action.
+      const claimed = await this.prisma.botExecution.updateMany({ where: { id: row.id, status: 'awaiting_approval' }, data: { status: 'running', state: null } });
+      if (claimed.count === 0) return;
+      const ctx = new ExecutionContext(this.prisma, flow.id, row.id, flow.serverConfigId, flow.virtualServerId,
+        row.triggeredBy, JSON.parse(row.triggerData || '{}'), state.timezone);
+      ctx.restoreState(state);
+      ctx.pausedMs += Math.max(0, waitedMs);
+      ctx.startedAt = row.startedAt.getTime();
+      await this.log(ctx, null, 'info', `Approval ${outcome}${outcome === 'expired' ? '' : ` by ${decidedBy}`}, going on at '${outcome}'`);
+      await this.drive(flow, ctx, (visit) => this.visitEdges(this.getOutgoingEdges(nodeId!, flow.flowData, outcome), flow.flowData, true, visit));
+    } finally {
+      this.working--;
+    }
+  }
+
   /** Ends the execution as failed once it has run longer than maxRuntimeMs in total (never in a flow test). */
   private async checkRuntime(ctx: ExecutionContext): Promise<void> {
-    if (ctx.trace || !runtimeExceeded(ctx.startedAt, Date.now(), this.maxRuntimeMs)) return;
+    // Time spent waiting for an approval does not count (#49 decision 8).
+    if (ctx.trace || !runtimeExceeded(ctx.startedAt + ctx.pausedMs, Date.now(), this.maxRuntimeMs)) return;
     const error = `Time limit: the execution ran longer than ${this.maxRuntimeMs / 60_000} min in total (limit set under Bot Flows → Executions)`;
     this.broadcast('bot:execution:failed', { flowId: ctx.flowId, executionId: ctx.executionId, error }, ctx.configId, ctx.sid);
     await this.endEarly(ctx, 'failed', error);
@@ -592,6 +703,20 @@ export class FlowRunner {
           break;
         }
         await this.visitEdges(this.getOutgoingEdges(node.id, flowDef), flowDef, tail, visitNode);
+        break;
+      }
+
+      case 'approval': {
+        if (ctx.trace) {
+          // A test asks nobody; it goes on as if the action had been approved.
+          ctx.trace.effect({ kind: 'note', code: 'approvalSimulated' });
+          if (step) step.branch = 'approved';
+          await this.visitEdges(this.getOutgoingEdges(node.id, flowDef, 'approved'), flowDef, tail, visitNode);
+          break;
+        }
+        // The execution leaves memory while it waits, so nothing else of it may wait on the call stack (#49 decision 7).
+        if (!tail || ctx.depth > 0 || ctx.createdChannels.length > 0) throw new Error(APPROVAL_NOT_TAIL);
+        await this.requestApproval(node, node.data as ApprovalNodeData, flowDef, ctx, client);
         break;
       }
 

@@ -107,6 +107,8 @@ export class ExecutionContext {
   nodeVisits = 0;
   /** When the execution started (its row's startedAt, also after a restart), against FlowRunner.maxRuntimeMs. */
   startedAt = Date.now();
+  /** Time spent waiting for Approval decisions (#49): not counted against maxRuntimeMs; carried over a restart. */
+  pausedMs = 0;
   /** 0 in the flow the execution belongs to; 1 .. SUBFLOW_MAX_DEPTH inside the subflows it called (#41). */
   depth = 0;
   /** The flow the execution belongs to; a subflow's nodes run under it (it switched off -> the execution is cancelled). */
@@ -397,12 +399,13 @@ export class ExecutionContext {
   saveState(): string {
     // undefined would come back as null; left out, it stays undefined.
     const temp = [...this.tempVars].filter(([, value]) => value !== undefined);
-    return JSON.stringify({ temp, nodeVisits: this.nodeVisits, timezone: this.timezone });
+    return JSON.stringify({ temp, nodeVisits: this.nodeVisits, timezone: this.timezone, pausedMs: this.pausedMs });
   }
 
-  restoreState(state: { temp?: [string, any][]; nodeVisits?: number }): void {
+  restoreState(state: { temp?: [string, any][]; nodeVisits?: number; pausedMs?: number }): void {
     this.tempVars = new Map(state.temp ?? []);
     this.nodeVisits = state.nodeVisits ?? 0;
+    this.pausedMs = state.pausedMs ?? 0;
   }
 
   private async buildExpressionScope(withGlobals: boolean): Promise<Record<string, any>> {

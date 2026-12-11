@@ -22,9 +22,9 @@ export interface FlowEdge {
   label?: string;
 }
 
-export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit' | 'switch' | 'debounce' | 'subflowStart' | 'subflowExit' | 'subflowCall';
+export type NodeType = 'trigger' | 'action' | 'condition' | 'delay' | 'variable' | 'log' | 'loop' | 'rateLimit' | 'switch' | 'debounce' | 'approval' | 'subflowStart' | 'subflowExit' | 'subflowCall';
 
-export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData | SwitchNodeData | DebounceNodeData | SubflowStartNodeData | SubflowExitNodeData | SubflowCallNodeData;
+export type NodeData = TriggerNodeData | ActionNodeData | ConditionNodeData | DelayNodeData | VariableNodeData | LogNodeData | LoopNodeData | RateLimitNodeData | SwitchNodeData | DebounceNodeData | ApprovalNodeData | SubflowStartNodeData | SubflowExitNodeData | SubflowCallNodeData;
 
 // --- Trigger Types ---
 export type TriggerNodeData =
@@ -480,6 +480,61 @@ export interface DebounceNodeData {
   label: string;
   key: string;
   waitSeconds: number;
+}
+
+// --- Approval (#49) ---
+/** How long an Approval node waits for a decision when none is set, and the bounds, in minutes. */
+export const APPROVAL_DEFAULT_MINUTES = 60;
+export const APPROVAL_MIN_MINUTES = 1;
+export const APPROVAL_MAX_MINUTES = 1440;
+/** The outputs of an Approval node. */
+export const APPROVAL_OUTPUTS = ['approved', 'rejected', 'expired'] as const;
+export type ApprovalOutcome = (typeof APPROVAL_OUTPUTS)[number];
+
+/**
+ * Stops the execution until a person with bots.approve decides in the web UI, or `timeoutMinutes`
+ * pass; it then goes on at 'approved', 'rejected' or 'expired'. The execution waits in the
+ * database (status 'awaiting_approval'), so a backend restart does not lose it. Only allowed where
+ * nothing else of the execution waits behind it (no loop, no sibling branch, no subflow).
+ */
+export interface ApprovalNodeData {
+  nodeType: 'approval';
+  label: string;
+  /** Shown to whoever decides; a template. */
+  text: string;
+  timeoutMinutes: number;
+  /** Comma list of role keys that may decide (empty = everyone with bots.approve); the admin always may. */
+  approverRoles: string;
+  /** Comma list of server group ids whose online members are told; empty = nobody. */
+  notifyGroupIds: string;
+  notifyMode: 'message' | 'poke';
+}
+
+export type FlowApprovalStatus = 'pending' | ApprovalOutcome | 'cancelled';
+
+/** What the person deciding sees: the node's text, the trigger's data and the actions on the 'approved' output, values filled in. */
+export interface FlowApprovalContext {
+  text: string;
+  eventData: Record<string, string>;
+  actions: { label: string; actionType: string; fields: Record<string, string> }[];
+}
+
+export interface FlowApprovalItem {
+  id: number;
+  flowId: number;
+  flowName: string;
+  serverConfigId: number;
+  virtualServerId: number;
+  executionId: number;
+  triggeredBy: string;
+  status: FlowApprovalStatus;
+  context: FlowApprovalContext;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+  decidedBy: string | null;
+  /** Whether the caller may decide this one (pending, and the node allows the caller's role). */
+  mayDecide: boolean;
 }
 
 // --- Subflows (#41) ---

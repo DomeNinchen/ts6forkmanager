@@ -43,12 +43,14 @@ test('comparing two versions names added, removed and changed nodes and connecti
 
 // --- Routes against a real database ----------------------------------------------------------
 
-function freshDatabase(file: string, withoutLast = false): DatabaseSync {
+/** `before`: apply only the migrations before the first one whose name matches it. */
+function freshDatabase(file: string, before?: RegExp): DatabaseSync {
   const db = new DatabaseSync(file);
   const dir = path.resolve('prisma/migrations');
   db.exec('CREATE TABLE _prisma_migrations (migration_name TEXT, finished_at TEXT, rolled_back_at TEXT)');
   const names = migrationNames();
-  for (const m of withoutLast ? names.slice(0, -1) : names) {
+  const stop = before ? names.findIndex((n) => before.test(n)) : -1;
+  for (const m of stop >= 0 ? names.slice(0, stop) : names) {
     db.exec(fs.readFileSync(path.join(dir, m, 'migration.sql'), 'utf8'));
     db.prepare("INSERT INTO _prisma_migrations VALUES (?, '2026-01-01', NULL)").run(m);
   }
@@ -60,12 +62,12 @@ function freshDatabase(file: string, withoutLast = false): DatabaseSync {
 
 test('the migration gives every existing flow a start version with its current flowData', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts6-versions-mig-'));
-  const db = freshDatabase(path.join(dir, 'ts6webui.db'), true);
+  const db = freshDatabase(path.join(dir, 'ts6webui.db'), /_flow_versions$/);
   try {
     const names = migrationNames();
-    assert.match(names[names.length - 1], /_flow_versions$/, 'the last migration is the one under test');
+    const under = names.find((n) => /_flow_versions$/.test(n))!;
     db.prepare("INSERT INTO BotFlow (id, name, flowData, serverConfigId, updatedAt) VALUES (7, 'Old', ?, 1, '2026-11-01T10:00:00.000+00:00')").run(JSON.stringify(flow('https://old.example')));
-    db.exec(fs.readFileSync(path.resolve('prisma/migrations', names[names.length - 1], 'migration.sql'), 'utf8'));
+    db.exec(fs.readFileSync(path.resolve('prisma/migrations', under, 'migration.sql'), 'utf8'));
     const rows = db.prepare('SELECT flowId, flowData, source, createdBy, createdAt FROM BotFlowVersion').all() as any[];
     assert.equal(rows.length, 1);
     assert.deepEqual({ ...rows[0] }, { flowId: 7, flowData: JSON.stringify(flow('https://old.example')), source: 'initial', createdBy: null, createdAt: '2026-11-01T10:00:00.000+00:00' });

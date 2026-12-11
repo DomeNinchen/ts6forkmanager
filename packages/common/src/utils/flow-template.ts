@@ -15,7 +15,7 @@ import {
 /** Every node type the flow editor can place (BotEditor NODE_TYPES); anything else in a file is refused. */
 export const FLOW_EDITOR_NODE_TYPES: readonly string[] = [
   'trigger_event', 'trigger_cron', 'trigger_webhook', 'trigger_command', 'trigger_support', 'trigger_recording',
-  'condition', 'delay', 'variable', 'log', 'loop', 'rateLimit', 'switch', 'debounce',
+  'condition', 'delay', 'variable', 'log', 'loop', 'rateLimit', 'switch', 'debounce', 'approval',
   'action_message', 'action_poke', 'action_kick', 'action_ban', 'action_move',
   'action_channelCreate', 'action_channelEdit', 'action_channelDelete', 'action_groupAdd', 'action_groupRemove',
   'action_webquery', 'action_webhook', 'action_httpRequest',
@@ -44,6 +44,7 @@ const ID_FIELDS: Record<string, IdField[]> = {
   action_groupAdd: [GROUP('groupId')],
   action_groupRemove: [GROUP('groupId')],
   action_pokeGroup: [GROUP('groupId')],
+  approval: [GROUP('notifyGroupIds', true)],
   action_afkMover: [CHANNEL('afkChannelId'), GROUP('exemptGroupIds', true), CHANNEL('exemptChannelIds', true)],
   action_idleKicker: [GROUP('exemptGroupIds', true)],
   action_rankCheck: [GROUP('excludeGroupIds', true)],

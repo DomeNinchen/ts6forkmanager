@@ -39,6 +39,7 @@ import { instanceRoutes } from './routes/instance.routes.js';
 import { dashboardRoutes } from './routes/dashboard.routes.js';
 import { statisticsRoutes } from './routes/statistics.routes.js';
 import { botRoutes } from './routes/bots.routes.js';
+import { flowApprovalRoutes } from './routes/flow-approvals.routes.js';
 import { userRoutes } from './routes/users.routes.js';
 import { userSettingsRoutes } from './routes/user-settings.routes.js';
 import { telegramRoutes } from './routes/telegram.routes.js';
@@ -316,6 +317,11 @@ export function createApp(): Express {
   serverScoped('radio-stations', radioStationRoutes, [{ method: '*', path: '/*', permission: 'music.manage' }]);
   serverScoped('music-requests', musicRequestRoutes, [{ method: 'GET', path: '/', permission: 'music.manage' }]);
 
+  // Approvals flows ask for (#49): bots.approve, not bots.manage - whoever decides need not edit flows. Before /api/bots, whose /:botId would take the path.
+  app.use('/api/bots/approvals', adminExcept([
+    { method: 'GET', path: '/', permission: 'bots.approve' },
+    { method: 'POST', path: '/:id/decide', permission: 'bots.approve' },
+  ]), flowApprovalRoutes);
   // Not under :configId, same rule: admin-only except what is listed.
   app.use('/api/bots', adminExcept([
     { method: 'GET', path: '/', permission: 'server.view' }, // the flow list on the Dashboard
