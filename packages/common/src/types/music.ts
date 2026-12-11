@@ -55,6 +55,8 @@ export interface MusicBotSummary {
   voteSkipMinVotes: number;
   /** Posts a short !voteskip reminder to the channel on every new track. */
   voteSkipHint: boolean;
+  /** Fair queue: requests take turns per requester instead of first come, first served. */
+  fairQueue: boolean;
   hasAvatar: boolean;
   /** The bot's TeamSpeak unique ID (client_unique_identifier); null when it has no stored identity. */
   uid: string | null;
@@ -88,6 +90,7 @@ export interface CreateMusicBotRequest {
   voteSkipPercent?: number;
   voteSkipMinVotes?: number;
   voteSkipHint?: boolean;
+  fairQueue?: boolean;
 }
 
 export interface UpdateMusicBotRequest {
@@ -108,6 +111,7 @@ export interface UpdateMusicBotRequest {
   voteSkipPercent?: number;
   voteSkipMinVotes?: number;
   voteSkipHint?: boolean;
+  fairQueue?: boolean;
 }
 
 // === Song Types ===

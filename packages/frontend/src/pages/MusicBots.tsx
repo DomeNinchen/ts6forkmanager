@@ -683,7 +683,7 @@ function BotsTab() {
   const [form, setForm] = useState({
     name: '', serverConfigId: '', nickname: 'MusicBot', serverPassword: '', defaultChannel: '', channelPassword: '', voicePort: 9987, volume: 50, autoStart: false, descriptionTemplate: '',
     autoplayMode: 'none' as 'none' | 'song' | 'radio', autoplaySongId: '', autoplayRadioStationId: '', idlePauseEnabled: false, idlePauseMinutes: 5,
-    voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false,
+    voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false, fairQueue: false,
   });
 
   const bots = Array.isArray(data) ? data : [];
@@ -726,6 +726,7 @@ function BotsTab() {
       voteSkipPercent: Number(form.voteSkipPercent),
       voteSkipMinVotes: Number(form.voteSkipMinVotes),
       voteSkipHint: form.voteSkipHint,
+      fairQueue: form.fairQueue,
     }, {
       onSuccess: (result: { id: number }) => {
         toast.success(t('pages.musicBots.botsTab.botCreated'));
@@ -761,6 +762,7 @@ function BotsTab() {
       voteSkipPercent: Number(form.voteSkipPercent),
       voteSkipMinVotes: Number(form.voteSkipMinVotes),
       voteSkipHint: form.voteSkipHint,
+      fairQueue: form.fairQueue,
     }}, {
       onSuccess: () => {
         toast.success(t('pages.musicBots.botsTab.botUpdated'));
@@ -780,7 +782,7 @@ function BotsTab() {
     setForm({
       name: '', serverConfigId: '', nickname: 'MusicBot', serverPassword: '', defaultChannel: '', channelPassword: '', voicePort: 9987, volume: 50, autoStart: false, descriptionTemplate: '',
       autoplayMode: 'none', autoplaySongId: '', autoplayRadioStationId: '', idlePauseEnabled: false, idlePauseMinutes: 5,
-      voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false,
+      voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false, fairQueue: false,
     });
     setAvatarFile(null);
     setAvatarRemoved(false);
@@ -825,6 +827,7 @@ function BotsTab() {
                   voteSkipPercent: String(bot.voteSkipPercent),
                   voteSkipMinVotes: String(bot.voteSkipMinVotes),
                   voteSkipHint: bot.voteSkipHint,
+                  fairQueue: bot.fairQueue ?? false,
                 });
                 setAvatarFile(null);
                 setAvatarRemoved(false);
@@ -1001,6 +1004,13 @@ function BotsTab() {
                   />
                 </div>
               )}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <Switch id="bot-fair-queue" checked={form.fairQueue} onCheckedChange={(v) => setForm({ ...form, fairQueue: v })} />
+                <Label className="text-xs" htmlFor="bot-fair-queue">{t('pages.musicBots.botsTab.fairQueueLabel')}</Label>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1">{t('pages.musicBots.botsTab.fairQueueHint')}</p>
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -2284,6 +2294,7 @@ function QueueTab() {
                 <Play className="h-3 w-3 mr-1" /> {t('pages.musicBots.queueTab.playQueue')}
               </Button>
             )}
+            {state?.fair && <Badge variant="outline" className="text-[10px]">{t('pages.musicBots.queueTab.fairBadge')}</Badge>}
             <Badge variant="secondary" className="text-[10px]">{t('pages.musicBots.queueTab.tracksCount', { count: queue.length })}</Badge>
             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => selectedBot && clearQueue.mutate(selectedBot)}>
               <Trash2 className="h-3 w-3 mr-1" /> {t('pages.musicBots.queueTab.clear')}
@@ -2338,6 +2349,7 @@ function QueueTab() {
                         {item.title}
                       </button>
                       {item.artist && <p className="text-[10px] text-muted-foreground truncate">{item.artist}</p>}
+                      {item.requestedBy && <p className="text-[10px] text-muted-foreground truncate">{t('pages.musicBots.queueTab.requestedBy', { name: item.requestedBy.name })}</p>}
                     </div>
                     <div className="text-[11px] text-muted-foreground text-right font-mono-data">
                       {item.source === 'live' ? <LiveBadge /> : item.duration ? formatTime(item.duration) : '—'}
