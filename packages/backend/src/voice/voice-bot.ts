@@ -156,6 +156,8 @@ export class VoiceBot extends EventEmitter {
   private _idlePaused = false;
   /** A radio stream that was paused: it has no position to keep, so resuming plays the station again. */
   private _pausedStream: QueueItem | null = null;
+  /** A schedule switched to this station while requests were still queued: it starts once the queue has run out. */
+  private pendingStation: QueueItem | null = null;
 
   // Streaming state (radio)
   private _isStreaming: boolean = false;
@@ -702,6 +704,7 @@ export class VoiceBot extends EventEmitter {
 
   async stop(): Promise<void> {
     this._manuallyStopped = true;
+    this.pendingStation = null;
     this.stopIcyPolling();
     this.resetNickname();
     this.resetDescription();
@@ -948,9 +951,7 @@ export class VoiceBot extends EventEmitter {
     this.emit('statusChange', this._status);
     this.emit('liveEnded', item, reason);
     this.emit('trackEnd', item);
-    const next = this.queue.next();
-    if (next) this.playItem(next).catch((err) => this.emit('error', err));
-    else { this.resetNickname(); this.resetDescription(); }
+    this.playNextInQueue();
   }
 
   pause(): void {
@@ -1018,12 +1019,41 @@ export class VoiceBot extends EventEmitter {
     this._status = 'connected';
     this.emit('statusChange', this._status);
 
+    this.playNextInQueue();
+  }
+
+  /** The current track is over: next one in the queue, else a station a schedule left waiting, else idle. */
+  private playNextInQueue(): void {
     const next = this.queue.next();
     if (next) {
       this.playItem(next).catch((err) => this.emit('error', err));
+    } else if (this.pendingStation) {
+      const station = this.pendingStation;
+      this.pendingStation = null;
+      this.playStream(station).catch((err) => this.emit('error', err));
     } else {
       this.resetNickname();
       this.resetDescription();
+    }
+  }
+
+  /**
+   * Music schedule switch (flow action "Voice Play" in switch mode). The tracks of
+   * the previous schedule entry leave the queue, requests stay. A track that is
+   * playing ends first; a station never ends by itself, so it is replaced right away.
+   * A station target waits behind the requests still queued.
+   */
+  switchSchedule(target: { tracks: QueueItem[] } | { station: QueueItem }): void {
+    this.queue.removeScheduled();
+    this.pendingStation = 'station' in target ? target.station : null;
+    if ('tracks' in target) this.queue.addMany(target.tracks.map((t) => ({ ...t, scheduled: true })));
+    if (this._status === 'playing' && this._nowPlaying?.source === 'radio') {
+      this.skip();
+    } else if (this._status === 'connected') {
+      // An idle bot may hold a stopped track as current: that one is still to be heard
+      const stopped = this.queue.current;
+      if (stopped) this.playItem(stopped).catch((err) => this.emit('error', err));
+      else this.playNextInQueue();
     }
   }
 
@@ -1044,6 +1074,7 @@ export class VoiceBot extends EventEmitter {
   }
 
   stopAudio(): void {
+    this.pendingStation = null;
     this.stopIcyPolling();
     this.stopPlayback();
     this.client.sendVoiceStop();
@@ -1179,9 +1210,7 @@ export class VoiceBot extends EventEmitter {
           return;
         }
 
-        const next = this.queue.next();
-        if (next) this.playItem(next).catch((err) => this.emit('error', err));
-        else { this.resetNickname(); this.resetDescription(); }
+        this.playNextInQueue();
         return;
       }
 
