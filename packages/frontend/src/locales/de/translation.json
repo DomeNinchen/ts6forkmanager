@@ -6097,6 +6097,30 @@
         "intro": "Zusätzliche Platzhalter, die bestimmte Vorlagen aus der Vorlagen-Galerie automatisch auflösen, über die allgemeinen oben hinaus."
       }
     },
+    "channelPerms": {
+      "title": "Zusätzliche Parameter",
+      "hint": "Channel-Rechte, die direkt am Channel gesetzt werden. Ein leeres Feld wird nicht gesetzt; wird ein gesetztes Feld geleert, wird das Recht entfernt.",
+      "notSet": "nicht gesetzt",
+      "filledCount_one": "{{count}} gesetzt",
+      "filledCount_other": "{{count}} gesetzt",
+      "wholeNumbers": "Nur ganze Zahlen von -2147483647 bis 2147483647 sind erlaubt.",
+      "loadFailed": "Die Rechte des Channels konnten nicht geladen werden.",
+      "saveFailed": "Die übrigen Änderungen wurden gespeichert, aber diese Rechte konnten nicht gesetzt werden: {{list}}",
+      "createdButFailed": "Channel erstellt, aber diese Rechte konnten nicht gesetzt werden: {{list}}",
+      "cidUnknown": "die ID des neuen Channels wurde nicht gefunden",
+      "perms": {
+        "i_channel_needed_join_power": "Benötigte Power: Betreten",
+        "i_channel_needed_subscribe_power": "Benötigte Power: Abonnieren",
+        "i_channel_description_view_power": "Power: Beschreibung ansehen",
+        "i_channel_needed_modify_power": "Benötigte Power: Bearbeiten",
+        "i_channel_needed_delete_power": "Benötigte Power: Löschen",
+        "i_ft_needed_file_browse_power": "Benötigte Power: Dateien durchsuchen",
+        "i_ft_needed_file_download_power": "Benötigte Power: Dateien herunterladen",
+        "i_ft_needed_file_upload_power": "Benötigte Power: Dateien hochladen",
+        "i_ft_needed_file_rename_power": "Benötigte Power: Dateien umbenennen",
+        "i_ft_needed_directory_create_power": "Benötigte Power: Ordner anlegen"
+      }
+    },
     "editChannelDialog": {
       "title": "Channel bearbeiten",
       "loadFailed": "Vollständige Channel-Einstellungen konnten nicht geladen werden",

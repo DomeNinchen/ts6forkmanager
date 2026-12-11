@@ -26,6 +26,11 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { BackupStep, useBackupStep } from '@/components/shared/BackupStep';
 import { useRestoreLink } from '@/components/snapshot/use-restore-link';
 import { EditChannelDialog } from '@/components/channels/EditChannelDialog';
+import {
+  CHANNEL_EXTRA_PERMS, ChannelPermsSection, channelPermFailureText, channelPermsValid, invalidateChannelPermQueries,
+  writeChannelPerms, type ChannelPermValues,
+} from '@/components/channels/ChannelPermsSection';
+import { useQueryClient } from '@tanstack/react-query';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -266,6 +271,11 @@ export default function Channels() {
   const restoreLink = useRestoreLink();
   const [editTarget, setEditTarget] = useState<ChannelNode | null>(null);
   const [newNames, setNewNames] = useState('');
+  // The create dialog's extra channel permissions (#526), applied to every new channel
+  const canPerms = useAuthStore((s) => s.can('permissions.edit'));
+  const [newPerms, setNewPerms] = useState<ChannelPermValues>({});
+  const [createPending, setCreatePending] = useState(false);
+  const qc = useQueryClient();
   const [draggedCid, setDraggedCid] = useState<number | null>(null);
 
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -321,15 +331,40 @@ export default function Channels() {
 
   const handleCreate = async () => {
     const names = newNames.split('\n').map((n) => n.trim()).filter(Boolean);
-    if (names.length === 0) return;
+    if (names.length === 0 || !channelPermsValid(newPerms)) return;
+    const withPerms = canPerms && CHANNEL_EXTRA_PERMS.some((p) => newPerms[p]?.trim());
+    setCreatePending(true);
     const results = await Promise.allSettled(
       names.map((channel_name) => createChannel.mutateAsync({ channel_name, channel_flag_permanent: 1 })),
     );
     // A new channel has no id yet: its line number keeps the rows apart.
-    reportBulk(t('pages.channels.createChannel'), t('pages.channels.channelsCreated', { count: names.length }),
-      settledOutcomes(names.map((name, i) => ({ id: i + 1, name })), results, errorText));
+    const outcomes = settledOutcomes(names.map((name, i) => ({ id: i + 1, name })), results, errorText);
+    if (withPerms) {
+      // channelcreate has answered a bare ok without cid (seen up to beta14): find the new
+      // top-level channel by its name then, which was free or the create would have failed.
+      const cidOf = (v: any) => Number((Array.isArray(v) ? v[0] : v)?.cid) || 0;
+      const needLookup = results.some((r) => r.status === 'fulfilled' && !cidOf(r.value));
+      const list: any[] = needLookup ? await channelsApi.list(selectedConfigId, selectedSid).catch(() => []) : [];
+      await Promise.all(outcomes.map(async (o, i) => {
+        const r = results[i];
+        if (r.status !== 'fulfilled') return;
+        const cid = cidOf(r.value)
+          || Number(list.find((ch) => ch.channel_name === o.name && Number(ch.pid) === 0)?.cid);
+        // A refused permission does not undo the channel, it is only reported
+        const failed = cid
+          ? await writeChannelPerms(selectedConfigId, selectedSid, cid, newPerms, {}, t)
+          : [{ permsid: '-', reason: t('components.channelPerms.cidUnknown') }];
+        if (failed.length > 0) {
+          outcomes[i] = { ...o, status: 'failed', message: t('components.channelPerms.createdButFailed', { list: channelPermFailureText(failed) }) };
+        }
+      }));
+      invalidateChannelPermQueries(qc, selectedConfigId, selectedSid);
+    }
+    setCreatePending(false);
+    reportBulk(t('pages.channels.createChannel'), t('pages.channels.channelsCreated', { count: names.length }), outcomes);
     setShowCreate(false);
     setNewNames('');
+    setNewPerms({});
   };
 
   const handleBulkEditSave = async () => {
@@ -484,7 +519,7 @@ export default function Channels() {
 
       {/* Create Dialog */}
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t('pages.channels.createChannel')}</DialogTitle>
           </DialogHeader>
@@ -499,10 +534,11 @@ export default function Channels() {
                 autoFocus
               />
             </div>
+            {canPerms && <ChannelPermsSection values={newPerms} onChange={setNewPerms} disabled={createPending} />}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowCreate(false)}>{t('common.cancel')}</Button>
-            <Button onClick={handleCreate} disabled={!newNames.trim() || createChannel.isPending}>{t('common.create')}</Button>
+            <Button onClick={handleCreate} disabled={!newNames.trim() || createPending || !channelPermsValid(newPerms)}>{t('common.create')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
