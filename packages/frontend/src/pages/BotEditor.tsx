@@ -5,7 +5,7 @@ import { useQueries } from '@tanstack/react-query';
 import { botsApi } from '@/api/bots.api';
 import { useServers, serverCapabilities } from '@/hooks/use-servers';
 import { SupportQueuePicker } from '@/components/bots/SupportQueuePicker';
-import { DEBOUNCE_MAX_SECONDS, RECORDING_TRIGGER_FIELDS, VARIABLE_TYPES, RETRY_EDITOR_TYPES, RETRY_MAX_ATTEMPTS, SUPPORT_TRIGGER_FIELDS, SWITCH_MAX_CASES, SUBFLOW_DEFAULT_TIMEOUT_SECONDS, SUBFLOW_MAX_TIMEOUT_SECONDS } from '@ts6/common';
+import { APPROVAL_DEFAULT_MINUTES, APPROVAL_MAX_MINUTES, APPROVAL_MIN_MINUTES, APPROVAL_OUTPUTS, EDITABLE_ROLES, DEBOUNCE_MAX_SECONDS, RECORDING_TRIGGER_FIELDS, VARIABLE_TYPES, RETRY_EDITOR_TYPES, RETRY_MAX_ATTEMPTS, SUPPORT_TRIGGER_FIELDS, SWITCH_MAX_CASES, SUBFLOW_DEFAULT_TIMEOUT_SECONDS, SUBFLOW_MAX_TIMEOUT_SECONDS } from '@ts6/common';
 import { PageLoader } from '@/components/shared/LoadingSpinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,8 +21,9 @@ import {
   Bell, PenLine, FolderPlus, FolderMinus, Users, Globe, Send,
   Moon, Timer, Megaphone, Award, Gift, Shield, Maximize2, AlertTriangle,
   Music, Volume2, LogIn, LogOut, Pause, SkipForward, Navigation, Mic, Sparkles, Repeat, ListChecks,
-  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot, Gauge, Split, Hourglass, Workflow, Flag, Play, GitCompare,
+  BookOpen, Info, SlidersHorizontal, History, FlaskConical, X, Headset, CircleDot, Gauge, Split, Hourglass, Workflow, Flag, Play, GitCompare, ShieldCheck,
 } from 'lucide-react';
+import { roleLabel } from '@/lib/roles';
 import { ExecutionsPanel } from '@/components/bots/ExecutionsPanel';
 import { VersionsPanel } from '@/components/bots/VersionsPanel';
 import { TestResponseFields } from '@/components/bots/TestResponseFields';
@@ -169,6 +170,7 @@ function getLogicNodes(t: TFunction): NodeTypeDef[] {
     { type: 'switch', label: l('switch'), icon: Split, color: 'bg-purple-500/20 text-purple-400 border-purple-500/30', handles: { inputs: ['in'], outputs: ['case_1', 'case_2', 'else'] } },
     { type: 'rateLimit', label: l('rateLimit'), icon: Gauge, color: 'bg-purple-500/20 text-purple-400 border-purple-500/30', handles: { inputs: ['in'], outputs: ['true', 'false'] } },
     { type: 'debounce', label: l('debounce'), icon: Hourglass, color: 'bg-purple-500/20 text-purple-400 border-purple-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
+    { type: 'approval', label: l('approval'), icon: ShieldCheck, color: 'bg-amber-500/20 text-amber-400 border-amber-500/30', handles: { inputs: ['in'], outputs: [...APPROVAL_OUTPUTS] } },
     { type: 'loop', label: l('loop'), icon: Repeat, color: 'bg-fuchsia-500/20 text-fuchsia-400 border-fuchsia-500/30', handles: { inputs: ['in'], outputs: ['body', 'after'] } },
     { type: 'delay', label: l('delay'), icon: Clock, color: 'bg-zinc-500/20 text-zinc-400 border-zinc-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
     { type: 'variable', label: l('variable'), icon: Variable, color: 'bg-teal-500/20 text-teal-400 border-teal-500/30', handles: { inputs: ['in'], outputs: ['out'] } },
@@ -213,6 +215,31 @@ function getNodeCategories(t: TFunction, isSubflow = false) {
   ];
 }
 
+/**
+ * Approval nodes (#49) that a run may reach while something else of it still waits: inside a Loop
+ * body, behind a node with more than one connection on the same output, or in a subflow. The
+ * backend ends such a run with an error; this only warns. Labels of the nodes found.
+ */
+function misplacedApprovals(nodes: { id: string; type: string; label: string }[], edges: { source: string; sourcePort: string; target: string }[], isSubflow: boolean): string[] {
+  const approvals = nodes.filter((n) => n.type === 'approval');
+  if (isSubflow) return approvals.map((n) => n.label);
+  const type = new Map(nodes.map((n) => [n.id, n.type]));
+  const parents = new Map<string, typeof edges>();
+  for (const e of edges) parents.set(e.target, [...(parents.get(e.target) ?? []), e]);
+  const forks = (e: (typeof edges)[number]) => edges.filter((x) => x.source === e.source && x.sourcePort === e.sourcePort).length > 1;
+  return approvals.filter((a) => {
+    const seen = new Set<string>();
+    const stack = [a.id];
+    while (stack.length) {
+      for (const e of parents.get(stack.pop()!) ?? []) {
+        if ((type.get(e.source) === 'loop' && e.sourcePort === 'body') || forks(e)) return true;
+        if (!seen.has(e.source)) { seen.add(e.source); stack.push(e.source); }
+      }
+    }
+    return false;
+  }).map((n) => n.label);
+}
+
 /** A Switch node's cases (expressions); a new or broken one counts as two empty cases. */
 function switchCases(config: Record<string, any> | undefined): string[] {
   return Array.isArray(config?.cases) && config.cases.length > 0 ? config.cases : ['', ''];
@@ -224,6 +251,9 @@ function getNodeMeta(type: string, t: TFunction, config?: Record<string, any>): 
   if (!meta) return meta;
   if (type === 'switch') {
     return { ...meta, handles: { ...meta.handles, outputs: [...switchCases(config).map((_, i) => `case_${i + 1}`), 'else'] } };
+  }
+  if (type === 'approval') {
+    return { ...meta, portLabels: Object.fromEntries(APPROVAL_OUTPUTS.map((p) => [p, t(`pages.botEditor.config.approval.out_${p}`)])) };
   }
   if (type === 'subflow_call') {
     // One output per exit of the chosen subflow (named by the exit node's id), then 'error'.
@@ -926,6 +956,8 @@ export default function BotEditor() {
         setConfirmDeletesOpen(false);
         if (res?.approvalRevoked) toast.warning(t('pages.botEditor.approvalRevoked'));
         else toast.success(t('pages.botEditor.flowSaved'));
+        const misplaced = misplacedApprovals(nodes, edges, isSubflow);
+        if (misplaced.length) toast.warning(t('pages.botEditor.config.approval.misplaced', { names: misplaced.join(', ') }), { duration: 10_000 });
         // A non-admin changed a subflow: the approved imported flows using it are off until an admin approves them again.
         if (res?.callersApprovalRevoked?.length) toast.warning(t('pages.botEditor.subflow.callersApprovalRevoked', { names: res.callersApprovalRevoked.join(', ') }));
       },
@@ -946,7 +978,8 @@ export default function BotEditor() {
       : type === 'subflow_start' ? { params: [] }
         : type === 'subflow_exit' ? { name: label, values: [] }
           : type === 'subflow_call' ? { params: {}, storeAs: 'subflow', timeoutSeconds: SUBFLOW_DEFAULT_TIMEOUT_SECONDS }
-            : {};
+            : type === 'approval' ? { text: '', timeoutMinutes: APPROVAL_DEFAULT_MINUTES, approverRoles: '', notifyGroupIds: '', notifyMode: 'message' }
+              : {};
     setNodes((prev) => [...prev, { id, type, label, config, x: 220 + Math.random() * 200, y: 80 + prev.length * 90 }]);
     setSelectedNode(id);
     setShowPalette(false);
@@ -1558,8 +1591,8 @@ export default function BotEditor() {
                 {/* Output handle(s) - right side */}
                 {outputs.map((port, i) => {
                   const pos = getOutputHandlePos(node, i, outputs.length);
-                  const isTrue = port === 'true';
-                  const isFalse = port === 'false';
+                  const isTrue = port === 'true' || port === 'approved';
+                  const isFalse = port === 'false' || port === 'rejected';
                   const isError = port === 'error';
                   return (
                     <div
@@ -2668,6 +2701,53 @@ export default function BotEditor() {
                           <Input type="number" min={1} max={SUBFLOW_MAX_TIMEOUT_SECONDS} className="h-7 text-xs mt-1 font-mono-data" placeholder={String(SUBFLOW_DEFAULT_TIMEOUT_SECONDS)} value={cfg.timeoutSeconds ?? ''} onChange={(e) => setCfg('timeoutSeconds', e.target.value)} />
                         </div>
                         <p className="text-[9px] text-muted-foreground">{t('pages.botEditor.config.subflow.callHint', { storeAs: cfg.storeAs || 'subflow' })}</p>
+                      </div>
+                    );
+                  })()}
+
+                  {selectedNodeData.type === 'approval' && (() => {
+                    const setCfg = (key: string, value: unknown) => setNodes((prev) => prev.map((n) => n.id === selectedNode ? { ...n, config: { ...n.config, [key]: value } } : n));
+                    const cfg = selectedNodeData.config;
+                    const roles = String(cfg.approverRoles ?? '').split(',').map((r) => r.trim()).filter(Boolean);
+                    const toggleRole = (role: string) => setCfg('approverRoles', (roles.includes(role) ? roles.filter((r) => r !== role) : [...roles, role]).join(','));
+                    return (
+                      <div className="space-y-2">
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.approval.textLabel')}</Label>
+                          <Textarea className="text-xs mt-1 min-h-14" placeholder={t('pages.botEditor.config.approval.textPlaceholder')} value={cfg.text || ''} onChange={(e) => setCfg('text', e.target.value)} />
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.approval.timeoutLabel')}</Label>
+                          <Input type="number" min={APPROVAL_MIN_MINUTES} max={APPROVAL_MAX_MINUTES} className="h-7 text-xs mt-1 font-mono-data" placeholder={String(APPROVAL_DEFAULT_MINUTES)} value={cfg.timeoutMinutes ?? ''} onChange={(e) => setCfg('timeoutMinutes', e.target.value)} />
+                          <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.approval.timeoutHint', { min: APPROVAL_MIN_MINUTES, max: APPROVAL_MAX_MINUTES })}</p>
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.approval.rolesLabel')}</Label>
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {EDITABLE_ROLES.map((role) => (
+                              <Button key={role} type="button" size="sm" variant={roles.includes(role) ? 'default' : 'outline'} className="h-6 px-2 text-[10px]" aria-pressed={roles.includes(role)} onClick={() => toggleRole(role)}>
+                                {roleLabel(t, role)}
+                              </Button>
+                            ))}
+                          </div>
+                          <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.approval.rolesHint')}</p>
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.approval.notifyGroupsLabel')}</Label>
+                          <Input className="h-7 text-xs mt-1 font-mono-data" placeholder="6, 9" value={cfg.notifyGroupIds || ''} onChange={(e) => setCfg('notifyGroupIds', e.target.value)} />
+                          <p className="text-[9px] text-muted-foreground mt-1">{t('pages.botEditor.config.approval.notifyGroupsHint')}</p>
+                        </div>
+                        <div>
+                          <Label className="text-[10px] text-muted-foreground">{t('pages.botEditor.config.approval.notifyModeLabel')}</Label>
+                          <Select value={cfg.notifyMode === 'poke' ? 'poke' : 'message'} onValueChange={(v) => setCfg('notifyMode', v)}>
+                            <SelectTrigger className="h-7 text-xs mt-1"><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="message">{t('pages.botEditor.config.approval.notifyMessage')}</SelectItem>
+                              <SelectItem value="poke">{t('pages.botEditor.config.approval.notifyPoke')}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <p className="text-[9px] text-muted-foreground">{t('pages.botEditor.config.approval.hint')}</p>
                       </div>
                     );
                   })()}

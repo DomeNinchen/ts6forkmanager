@@ -344,6 +344,27 @@ test('a Debounce node survives export and import with its key and quiet time', (
   assert.deepEqual(templateToFlowData(check.template, {}).flowData.nodes[1].config, { key: '{{event.clid}}', waitSeconds: '30' });
 });
 
+test('an Approval node survives export and import; its notified server groups become an input', () => {
+  const flow = {
+    nodes: [
+      { id: 'n1', type: 'trigger_webhook', label: 'Hook', config: { path: 'h' }, x: 0, y: 0 },
+      { id: 'n2', type: 'approval', label: 'Ask', config: { text: 'Kick?', timeoutMinutes: 30, approverRoles: 'moderator', notifyGroupIds: '6,9', notifyMode: 'poke' }, x: 200, y: 0 },
+      { id: 'n3', type: 'action_kick', label: 'Kick', config: {}, x: 400, y: 0 },
+    ],
+    edges: [
+      { id: 'e1', source: 'n1', sourcePort: 'out', target: 'n2', targetPort: 'in' },
+      { id: 'e2', source: 'n2', sourcePort: 'approved', target: 'n3', targetPort: 'in' },
+    ],
+  };
+  const { template } = flowToTemplate(flow, { name: 'Approval' });
+  assert.deepEqual(template.inputs.map((i) => i.type), ['servergroup']);
+  const check = parseFlowTemplate(JSON.stringify(template));
+  assert.ok(check.ok, check.ok ? '' : check.errors.join('\n'));
+  const { flowData } = templateToFlowData(check.template, { [template.inputs[0].key]: '12' });
+  assert.deepEqual(flowData.nodes[1].config, { text: 'Kick?', timeoutMinutes: 30, approverRoles: 'moderator', notifyGroupIds: '12', notifyMode: 'poke' });
+  assert.deepEqual(flowData.edges.map((e: any) => e.sourcePort), ['out', 'approved']);
+});
+
 // --- Subflows (#41, stage 2): a file carries the subflows the flow reaches ---
 
 const sfNode = (id: string, type: string, config: any = {}) => ({ id, type, label: id, config, x: 0, y: 0 });

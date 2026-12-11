@@ -152,7 +152,8 @@
       "musicRequestHistory": "Music Request History",
       "botFlows": "Bot Flows",
       "musicBots": "Music Bots",
-      "rankSystem": "Rank System"
+      "rankSystem": "Rank System",
+      "flowApprovals": "Approvals"
     }
   },
   "layout": {},
@@ -2613,7 +2614,8 @@
             "bots_manage": "Bot flows",
             "secrets_manage": "Secrets for bot flows",
             "ranks_manage": "Rank system",
-            "telegram_use": "Use the Telegram bot"
+            "telegram_use": "Use the Telegram bot",
+            "bots_approve": "Approve flow actions"
           }
         },
         "editUserTitle": "Edit User"
@@ -3923,7 +3925,8 @@
           "rankCheckCapped": "The test checked only the first 20 clients.",
           "responseUnknown": "The answer is unknown (not sent); its placeholder stays empty.",
           "debounceNotWaited": "A real run would wait here for the quiet time and go on only if no other run with the same key came meanwhile; the test goes on at once with temp.debounceCount = 1.",
-          "retryNotRun": "This error is one a real run would try again (Retry setting); the test does not wait or retry."
+          "retryNotRun": "This error is one a real run would try again (Retry setting); the test does not wait or retry.",
+          "approvalSimulated": "A real run would stop here and wait for someone to approve or reject in the web interface (Bot Flows → Approvals). The test goes on as if it had been approved."
         },
         "commands": {
           "clientkick": "kick",
@@ -3982,7 +3985,8 @@
           "failed": "Failed",
           "dropped": "Dropped",
           "interrupted": "Interrupted",
-          "cancelled": "Cancelled"
+          "cancelled": "Cancelled",
+          "awaiting_approval": "Awaiting approval"
         },
         "waitingUntil": "until {{time}}",
         "droppedRow_one": "{{count}} {{trigger}} trigger dropped",
@@ -4069,7 +4073,8 @@
         "action_rankBonus": "Give Rank Time",
         "subflow_start": "Subflow Start",
         "subflow_exit": "Subflow Exit",
-        "subflow_call": "Call Subflow"
+        "subflow_call": "Call Subflow",
+        "approval": "Ask for approval"
       },
       "categories": {
         "triggers": "Triggers",
@@ -4503,6 +4508,24 @@
           "status": "Status code",
           "body": "Body (stored like a real answer)",
           "hint": "What the test pretends the address answered, to try the next nodes and the error output. Saved with the flow; a real run always sends the request, and a template export leaves it out."
+        },
+        "approval": {
+          "out_approved": "approved",
+          "out_rejected": "rejected",
+          "out_expired": "expired",
+          "textLabel": "Text for whoever decides (optional)",
+          "textPlaceholder": "Kick {{event.client_nickname}}? Reason: {{temp.reason}}",
+          "timeoutLabel": "Wait at most (minutes)",
+          "timeoutHint": "{{min}} to {{max}} minutes. Without a decision by then, the flow goes on at \"expired\".",
+          "rolesLabel": "Who may decide (optional)",
+          "rolesHint": "Nothing selected: everyone with the permission \"Approve flow actions\". The admin may always decide. A selected role still needs that permission.",
+          "notifyGroupsLabel": "Tell these server groups (optional)",
+          "notifyGroupsHint": "Server group IDs, separated by commas. Their members who are online get a message when the approval is asked.",
+          "notifyModeLabel": "Tell them by",
+          "notifyMessage": "Private message",
+          "notifyPoke": "Poke (at most 100 characters)",
+          "hint": "Stops the run until someone approves or rejects it under Bot Flows → Approvals, or the time is up. The waiting run survives a backend restart and does not count against the time limit or the concurrent executions. Put the critical action on \"approved\". Only allowed where nothing else of the run still waits: not inside a Loop, not in a subflow, not behind a node with several connections on one output.",
+          "misplaced": "Saved, but these Approval nodes stand where a run cannot wait for a decision (inside a Loop, in a subflow, or behind a node with several connections on one output): {{names}}. Such a run ends with an error there."
         }
       },
       "paletteButton": "Nodes",
@@ -5383,6 +5406,33 @@
       },
       "members_one": "{{count}} client with counted time",
       "members_other": "{{count}} clients with counted time"
+    },
+    "flowApprovals": {
+      "title": "Approvals",
+      "intro": "Bot flows ask here before a critical action. Approve or reject; without a decision the flow goes on at \"expired\" when the time is up.",
+      "until": "waits until {{time}}",
+      "asked": "Asked {{time}} · trigger: {{trigger}}",
+      "decided": "decided {{time}} by {{by}}",
+      "actions": "What runs when approved",
+      "eventData_one": "Trigger data ({{count}} value)",
+      "eventData_other": "Trigger data ({{count}} values)",
+      "approve": "Approve",
+      "reject": "Reject",
+      "otherRoles": "This flow lets other roles decide this approval.",
+      "noneTitle": "Nothing waiting",
+      "noneDescription": "No flow is waiting for an approval right now.",
+      "recent": "Recently decided",
+      "approvedToast": "Approved - the flow goes on.",
+      "rejectedToast": "Rejected - the flow goes on at \"rejected\".",
+      "gone": "Someone else decided this approval already, or it has expired.",
+      "flowOff": "The flow was switched off meanwhile; its run was cancelled.",
+      "decideFailed": "The decision could not be saved.",
+      "status": {
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      }
     }
   },
   "components": {

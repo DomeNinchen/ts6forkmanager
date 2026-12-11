@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/lib/i18n';
-import { AlertTriangle, Ban, CheckCircle2, CircleSlash, Hourglass, Loader2, X, XCircle } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, CircleSlash, ClipboardCheck, Hourglass, Loader2, X, XCircle } from 'lucide-react';
 import { botsApi } from '@/api/bots.api';
 import { useBots } from '@/hooks/use-bots';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +15,7 @@ interface Execution {
   id: number;
   triggeredBy: string;
   triggerData: string | null;
-  status: 'running' | 'waiting' | 'completed' | 'failed' | 'dropped' | 'interrupted' | 'cancelled' | string;
+  status: 'running' | 'waiting' | 'awaiting_approval' | 'completed' | 'failed' | 'dropped' | 'interrupted' | 'cancelled' | string;
   startedAt: string;
   endedAt: string | null;
   error: string | null;
@@ -38,6 +38,7 @@ const POLL_MS = 5000;
 const STATUS_ICON: Record<string, { icon: typeof CheckCircle2; className: string }> = {
   running: { icon: Loader2, className: 'text-primary animate-spin' },
   waiting: { icon: Hourglass, className: 'text-sky-400' },
+  awaiting_approval: { icon: ClipboardCheck, className: 'text-amber-400' },
   completed: { icon: CheckCircle2, className: 'text-emerald-400' },
   failed: { icon: XCircle, className: 'text-destructive' },
   dropped: { icon: AlertTriangle, className: 'text-amber-400' },
@@ -83,7 +84,7 @@ export function ExecutionsPanel({ botId, onClose }: { botId: number; onClose: ()
     queryKey: ['bot-execution-logs', botId, selectedId],
     queryFn: () => botsApi.executionLogs(botId, selectedId!),
     enabled: !!selected && selected.status !== 'dropped',
-    refetchInterval: selected?.status === 'running' || selected?.status === 'waiting' ? POLL_MS : false,
+    refetchInterval: selected?.status === 'running' || selected?.status === 'waiting' || selected?.status === 'awaiting_approval' ? POLL_MS : false,
   });
 
   return (
@@ -126,7 +127,7 @@ export function ExecutionsPanel({ botId, onClose }: { botId: number; onClose: ()
                   </span>
                   <span className="block text-[10px] text-muted-foreground">
                     {t(`pages.botEditor.executions.status.${e.status}`, { defaultValue: e.status })}
-                    {e.status === 'waiting' && e.resumeAt && ` · ${t('pages.botEditor.executions.waitingUntil', { time: new Date(e.resumeAt).toLocaleTimeString(i18n.language) })}`}
+                    {(e.status === 'waiting' || e.status === 'awaiting_approval') && e.resumeAt && ` · ${t('pages.botEditor.executions.waitingUntil', { time: new Date(e.resumeAt).toLocaleTimeString(i18n.language) })}`}
                     {/* Only for these: an interrupted or cancelled row's endedAt can be the next start after a crash, not when it stopped. */}
                     {took && (e.status === 'completed' || e.status === 'failed') && ` · ${took}`}
                   </span>

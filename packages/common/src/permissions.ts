@@ -35,6 +35,7 @@ export const USER_PERMISSIONS = [
   'vserver.edit',       // virtual server settings, server-wide message, log entries
   'music.manage',       // music bots, library, playlists, radio stations, chat-command permissions
   'bots.manage',        // bot flows
+  'bots.approve',       // decide on what a flow's Approval node asks before a critical action (#49)
   'secrets.manage',     // the secrets bot flows send out ({{secret.name}}): create, replace, delete, never read back
   'ranks.manage',       // the rank system: settings, taking over old rank flows (it gives server groups)
   'telegram.use',       // control the server through the Telegram bot (each action still needs its own permission)
@@ -80,7 +81,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly UserPermission[]> = {
   'server-admin': USER_PERMISSIONS.filter((p) => p !== 'bots.manage' && p !== 'secrets.manage'),
   moderator: [
     'server.view', 'groups.view', 'clients.message', 'clients.move', 'clients.kick', 'clients.ban',
-    'bans.view', 'complaints.manage',
+    'bans.view', 'complaints.manage', 'bots.approve',
   ],
   'bot-operator': ['server.view', 'groups.view', 'music.manage', 'bots.manage'],
   'music-operator': ['server.view', 'groups.view', 'music.manage'],

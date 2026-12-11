@@ -152,7 +152,8 @@
       "musicRequestHistory": "Musikanfragen-Verlauf",
       "botFlows": "Bot-Flows",
       "musicBots": "Musik-Bots",
-      "rankSystem": "Rangsystem"
+      "rankSystem": "Rangsystem",
+      "flowApprovals": "Freigaben"
     }
   },
   "layout": {},
@@ -2613,7 +2614,8 @@
             "bots_manage": "Bot-Flows",
             "secrets_manage": "Secrets für Bot-Flows",
             "ranks_manage": "Rangsystem",
-            "telegram_use": "Telegram-Bot nutzen"
+            "telegram_use": "Telegram-Bot nutzen",
+            "bots_approve": "Flow-Aktionen freigeben"
           }
         },
         "editUserTitle": "Benutzer bearbeiten"
@@ -3923,7 +3925,8 @@
           "rankCheckCapped": "Der Test hat nur die ersten 20 Clients geprüft.",
           "responseUnknown": "Die Antwort ist unbekannt (nicht gesendet); ihr Platzhalter bleibt leer.",
           "debounceNotWaited": "Ein echter Lauf würde hier die Ruhezeit abwarten und nur weitergehen, wenn bis dahin kein anderer Lauf mit demselben Schlüssel kam; der Test geht sofort weiter, mit temp.debounceCount = 1.",
-          "retryNotRun": "Diesen Fehler würde ein echter Lauf erneut versuchen (Einstellung Wiederholen); der Test wartet nicht und wiederholt nicht."
+          "retryNotRun": "Diesen Fehler würde ein echter Lauf erneut versuchen (Einstellung Wiederholen); der Test wartet nicht und wiederholt nicht.",
+          "approvalSimulated": "Ein echter Lauf hält hier an und wartet, bis jemand in der Weboberfläche bestätigt oder ablehnt (Bot-Flows → Freigaben). Der Test geht weiter, als wäre bestätigt worden."
         },
         "commands": {
           "clientkick": "kicken",
@@ -3982,7 +3985,8 @@
           "failed": "Fehlgeschlagen",
           "dropped": "Verworfen",
           "interrupted": "Unterbrochen",
-          "cancelled": "Abgebrochen"
+          "cancelled": "Abgebrochen",
+          "awaiting_approval": "Wartet auf Freigabe"
         },
         "waitingUntil": "bis {{time}}",
         "droppedRow_one": "{{count}} {{trigger}}-Auslösung verworfen",
@@ -4069,7 +4073,8 @@
         "action_rankBonus": "Rangzeit vergeben",
         "subflow_start": "Subflow-Start",
         "subflow_exit": "Subflow-Ausgang",
-        "subflow_call": "Subflow aufrufen"
+        "subflow_call": "Subflow aufrufen",
+        "approval": "Freigabe einholen"
       },
       "categories": {
         "triggers": "Trigger",
@@ -4503,6 +4508,24 @@
           "status": "Statuscode",
           "body": "Body (wird wie eine echte Antwort gespeichert)",
           "hint": "Was der Test als Antwort der Adresse annimmt, um die folgenden Knoten und den Fehlerausgang zu testen. Wird mit dem Flow gespeichert; ein echter Lauf sendet immer die echte Anfrage, ein Vorlagen-Export lässt sie weg."
+        },
+        "approval": {
+          "out_approved": "bestätigt",
+          "out_rejected": "abgelehnt",
+          "out_expired": "abgelaufen",
+          "textLabel": "Text für den Freigebenden (optional)",
+          "textPlaceholder": "{{event.client_nickname}} kicken? Grund: {{temp.reason}}",
+          "timeoutLabel": "Höchstens warten (Minuten)",
+          "timeoutHint": "{{min}} bis {{max}} Minuten. Ohne Entscheidung bis dahin geht der Flow bei „abgelaufen“ weiter.",
+          "rolesLabel": "Wer darf entscheiden (optional)",
+          "rolesHint": "Nichts ausgewählt: alle mit dem Recht „Flow-Aktionen freigeben“. Der Admin darf immer. Eine ausgewählte Rolle braucht dieses Recht trotzdem.",
+          "notifyGroupsLabel": "Diese Server-Gruppen benachrichtigen (optional)",
+          "notifyGroupsHint": "Server-Gruppen-IDs, mit Komma getrennt. Ihre Mitglieder, die online sind, bekommen eine Nachricht, sobald die Freigabe angefragt wird.",
+          "notifyModeLabel": "Benachrichtigen per",
+          "notifyMessage": "Privatnachricht",
+          "notifyPoke": "Poke (höchstens 100 Zeichen)",
+          "hint": "Hält den Lauf an, bis jemand unter Bot-Flows → Freigaben bestätigt oder ablehnt oder die Zeit abläuft. Der wartende Lauf übersteht einen Backend-Neustart und zählt weder zum Laufzeitlimit noch zu den gleichzeitigen Ausführungen. Die kritische Aktion gehört an „bestätigt“. Nur erlaubt, wo sonst nichts vom Lauf mehr wartet: nicht in einer Schleife, nicht in einem Subflow, nicht hinter einem Knoten mit mehreren Verbindungen an einem Ausgang.",
+          "misplaced": "Gespeichert, aber diese Freigabe-Knoten stehen dort, wo ein Lauf nicht auf eine Entscheidung warten kann (in einer Schleife, in einem Subflow oder hinter einem Knoten mit mehreren Verbindungen an einem Ausgang): {{names}}. Ein solcher Lauf endet dort mit einem Fehler."
         }
       },
       "paletteButton": "Knoten",
@@ -5383,6 +5406,33 @@
       },
       "members_one": "{{count}} Client mit gezählter Zeit",
       "members_other": "{{count}} Clients mit gezählter Zeit"
+    },
+    "flowApprovals": {
+      "title": "Freigaben",
+      "intro": "Bot-Flows fragen hier vor einer kritischen Aktion nach. Bestätigen oder ablehnen; ohne Entscheidung geht der Flow nach Ablauf der Zeit bei „abgelaufen“ weiter.",
+      "until": "wartet bis {{time}}",
+      "asked": "Angefragt {{time}} · Auslöser: {{trigger}}",
+      "decided": "entschieden {{time}} von {{by}}",
+      "actions": "Was bei Bestätigung ausgeführt wird",
+      "eventData_one": "Daten des Auslösers ({{count}} Wert)",
+      "eventData_other": "Daten des Auslösers ({{count}} Werte)",
+      "approve": "Bestätigen",
+      "reject": "Ablehnen",
+      "otherRoles": "Dieser Flow lässt andere Rollen über diese Freigabe entscheiden.",
+      "noneTitle": "Nichts offen",
+      "noneDescription": "Gerade wartet kein Flow auf eine Freigabe.",
+      "recent": "Zuletzt entschieden",
+      "approvedToast": "Bestätigt - der Flow läuft weiter.",
+      "rejectedToast": "Abgelehnt - der Flow geht bei „abgelehnt“ weiter.",
+      "gone": "Jemand anderes hat diese Freigabe schon entschieden, oder sie ist abgelaufen.",
+      "flowOff": "Der Flow wurde inzwischen ausgeschaltet; sein Lauf wurde abgebrochen.",
+      "decideFailed": "Die Entscheidung konnte nicht gespeichert werden.",
+      "status": {
+        "approved": "Bestätigt",
+        "rejected": "Abgelehnt",
+        "expired": "Abgelaufen",
+        "cancelled": "Abgebrochen"
+      }
     }
   },
   "components": {

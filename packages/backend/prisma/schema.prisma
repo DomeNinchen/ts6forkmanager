@@ -411,6 +411,7 @@ model BotFlow {
   querySecretLastAt DateTime?
 
   executions BotExecution[]
+  approvals  FlowApproval[]
   variables  BotVariable[]
   versions   BotFlowVersion[]
 }
@@ -498,7 +499,34 @@ model BotExecution {
   // after a crash can get the query client out again (see markExecutionsInterrupted).
   createdChannels String?
 
-  logs BotExecutionLog[]
+  logs     BotExecutionLog[]
+  approval FlowApproval?
+}
+
+// What an Approval node (#49) asked: the execution waits as 'awaiting_approval' (state and
+// resumeNodeId on its row) until someone decides or expiresAt passes. Goes with its execution.
+model FlowApproval {
+  id          Int          @id @default(autoincrement())
+  flowId      Int
+  flow        BotFlow      @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  executionId Int          @unique
+  execution   BotExecution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  nodeId      String
+  flowName    String
+  triggeredBy String
+  // JSON FlowApprovalContext (text, trigger data, the actions behind 'approved' with their values)
+  context       String
+  // comma list of role keys that may decide; empty = everyone with bots.approve
+  approverRoles String   @default("")
+  // pending | approved | rejected | expired | cancelled
+  status      String    @default("pending")
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  decidedAt   DateTime?
+  decidedBy   String?
+
+  @@index([status, expiresAt])
+  @@index([flowId])
 }
 
 model BotExecutionLog {
