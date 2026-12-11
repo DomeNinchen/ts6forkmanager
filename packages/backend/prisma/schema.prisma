@@ -602,6 +602,8 @@ model MusicBot {
   voteSkipMinVotes       Int           @default(1)
   // Posts a short "!voteskip" reminder to the channel on every new track (only while vote skip is on)
   voteSkipHint           Boolean       @default(false)
+  // Fair queue: requests are dealt out round by round per requester instead of first come, first served
+  fairQueue              Boolean       @default(false)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

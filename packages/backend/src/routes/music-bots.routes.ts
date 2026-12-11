@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { requirePermission } from '../middleware/rbac.js';
 import { AppError } from '../middleware/error-handler.js';
 import type { VoiceBotManager } from '../voice/voice-bot-manager.js';
+import type { Requester } from '../voice/playlist/queue.js';
 import { downloadYouTube, liveOrDownloadedItem } from '../voice/audio/youtube.js';
 import { playerWidgetToken } from './widget-public.routes.js';
 import { MUSIC_DIR } from '../voice/audio/media-dirs.js';
@@ -60,6 +61,9 @@ function onCallersServers(req: Request) {
   return req.user!.role === 'admin' ? {} : { serverConfig: { userAccess: { some: { userId: req.user!.id } } } };
 }
 
+/** The web user who adds a track - their turn in a fair queue. */
+const webRequester = (req: Request): Requester => ({ key: `web:${req.user!.id}`, name: req.user!.username });
+
 // GET / — List all music bots
 musicBotRoutes.get('/', async (req: Request, res: Response, next) => {
   try {
@@ -101,6 +105,7 @@ musicBotRoutes.get('/', async (req: Request, res: Response, next) => {
         voteSkipPercent: b.voteSkipPercent,
         voteSkipMinVotes: b.voteSkipMinVotes,
         voteSkipHint: b.voteSkipHint,
+        fairQueue: b.fairQueue,
         hasAvatar: b.avatarData != null,
         uid: manager.getIdentityUid(b.id),
         status: runtime?.status ?? 'stopped',
@@ -148,10 +153,11 @@ musicBotRoutes.get('/:id', async (req: Request, res: Response, next) => {
 musicBotRoutes.post('/', async (req: Request, res: Response, next) => {
   try {
     const manager: VoiceBotManager = req.app.locals.voiceBotManager;
-    const { name, serverConfigId, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint } = req.body;
+    const { name, serverConfigId, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint, fairQueue } = req.body;
     if (!name || !serverConfigId) throw new AppError(400, 'name and serverConfigId are required');
     if (idlePauseMinutes != null) requireIdlePauseMinutes(idlePauseMinutes);
     requireVoteSkip(voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint);
+    if (fairQueue != null && typeof fairQueue !== 'boolean') throw new AppError(400, 'fairQueue must be true or false');
     // The ':id' check above cannot cover a bot that does not exist yet
     if (req.user!.role !== 'admin') {
       const target = { serverConfigId: parseInt(serverConfigId), voicePort: voicePort != null ? parseInt(voicePort) : 9987 }; // 9987: the schema default
@@ -179,6 +185,7 @@ musicBotRoutes.post('/', async (req: Request, res: Response, next) => {
       voteSkipPercent: voteSkipPercent ?? undefined,
       voteSkipMinVotes: voteSkipMinVotes ?? undefined,
       voteSkipHint: voteSkipHint ?? undefined,
+      fairQueue: fairQueue ?? undefined,
     });
 
     res.status(201).json(result);
@@ -191,9 +198,10 @@ musicBotRoutes.put('/:id', async (req: Request, res: Response, next) => {
     const prisma = req.app.locals.prisma;
     const manager: VoiceBotManager = req.app.locals.voiceBotManager;
     const id = parseInt(req.params.id as string);
-    const { name, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint } = req.body;
+    const { name, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint, fairQueue } = req.body;
     if (idlePauseMinutes != null) requireIdlePauseMinutes(idlePauseMinutes);
     requireVoteSkip(voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint);
+    if (fairQueue != null && typeof fairQueue !== 'boolean') throw new AppError(400, 'fairQueue must be true or false');
     if (voicePort != null && req.user!.role !== 'admin') {
       // A new port can put the bot on another virtual server; the grant must cover that one too.
       const current = await prisma.musicBot.findUnique({ where: { id }, select: { serverConfigId: true } });
@@ -218,6 +226,7 @@ musicBotRoutes.put('/:id', async (req: Request, res: Response, next) => {
         ...(voteSkipPercent != null && { voteSkipPercent }),
         ...(voteSkipMinVotes != null && { voteSkipMinVotes }),
         ...(voteSkipHint != null && { voteSkipHint }),
+        ...(fairQueue != null && { fairQueue }),
         ...(descriptionTemplate !== undefined && { descriptionTemplate: descriptionTemplate || null }),
         // The two ID fields are only ever meaningful together with the mode
         // that names them, so clear both whenever the mode changes away from
@@ -248,6 +257,7 @@ musicBotRoutes.put('/:id', async (req: Request, res: Response, next) => {
       // song-start or the periodic refresh timer - a template change should
       // apply live, the same way avatar changes already do.
       if (descriptionTemplate !== undefined) bot.refreshDescriptionNow();
+      if (fairQueue != null) bot.queue.setFair(fairQueue);
     }
 
     res.json({ success: true });
@@ -415,6 +425,7 @@ musicBotRoutes.post('/:id/play', async (req: Request, res: Response, next) => {
       filePath: song.filePath,
       source: song.source as 'local' | 'youtube' | 'url',
       sourceUrl: song.sourceUrl ?? undefined,
+      requestedBy: webRequester(req),
     };
 
     // Insert right after whatever's currently playing (or at the front if
@@ -450,7 +461,7 @@ musicBotRoutes.post('/:id/play-url', async (req: Request, res: Response, next) =
 
     const { filePath, info } = await downloadYouTube(url, MUSIC_DIR, { allowLive: true });
     // History replays exactly what was asked for, so sourceUrl stays the given url
-    const queueItem = { ...liveOrDownloadedItem(filePath, info), sourceUrl: url };
+    const queueItem = { ...liveOrDownloadedItem(filePath, info), sourceUrl: url, requestedBy: webRequester(req) };
 
     // Queueing into silence still starts playback, exactly as !play does -
     // otherwise the bot would sit idle with a track waiting in its queue.
@@ -616,6 +627,7 @@ musicBotRoutes.get('/:id/state', async (req: Request, res: Response, next) => {
       queue: bot.queue.getAll(),
       currentIndex: bot.queue.index,
       shuffle: bot.queue.shuffle,
+      fair: bot.queue.fair,
       repeat: bot.queue.repeat,
       isStreaming: bot.isStreaming,
       videoStream: bot.videoStreamStatus,
@@ -664,6 +676,7 @@ musicBotRoutes.get('/:id/queue', async (req: Request, res: Response, next) => {
     res.json({
       items: bot.queue.getAll(),
       shuffle: bot.queue.shuffle,
+      fair: bot.queue.fair,
       repeat: bot.queue.repeat,
     });
   } catch (err) { next(err); }
@@ -689,6 +702,7 @@ musicBotRoutes.post('/:id/queue', async (req: Request, res: Response, next) => {
       filePath: song.filePath,
       source: song.source as any,
       sourceUrl: song.sourceUrl ?? undefined,
+      requestedBy: webRequester(req),
     };
 
     // Queueing into silence starts playback, the same as play-url's 'queue'
@@ -731,6 +745,7 @@ musicBotRoutes.post('/:id/queue/playlist', async (req: Request, res: Response, n
       filePath: ps.song.filePath,
       source: ps.song.source as any,
       sourceUrl: ps.song.sourceUrl ?? undefined,
+      requestedBy: webRequester(req),
     }));
 
     bot.queue.addMany(items);

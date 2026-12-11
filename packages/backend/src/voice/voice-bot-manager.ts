@@ -162,6 +162,7 @@ export class VoiceBotManager extends EventEmitter {
 
       const bot = this.createBotInstance(config);
       this.bots.set(dbBot.id, bot);
+      bot.queue.setFair(dbBot.fairQueue);
 
       if (dbBot.autoStart) {
         bot.start().catch((err) => {
@@ -332,6 +333,7 @@ export class VoiceBotManager extends EventEmitter {
     voteSkipPercent?: number;
     voteSkipMinVotes?: number;
     voteSkipHint?: boolean;
+    fairQueue?: boolean;
   }): Promise<{ id: number }> {
     // Enforce bot limit
     const limitSetting = await this.prisma.appSetting.findUnique({ where: { key: 'max_music_bots' } });
@@ -374,6 +376,7 @@ export class VoiceBotManager extends EventEmitter {
         voteSkipPercent: data.voteSkipPercent,
         voteSkipMinVotes: data.voteSkipMinVotes,
         voteSkipHint: data.voteSkipHint,
+        fairQueue: data.fairQueue,
       },
     });
 
@@ -398,6 +401,7 @@ export class VoiceBotManager extends EventEmitter {
 
     const bot = this.createBotInstance(config);
     this.bots.set(dbBot.id, bot);
+    bot.queue.setFair(dbBot.fairQueue);
 
     return { id: dbBot.id };
   }
