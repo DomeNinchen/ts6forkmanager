@@ -89,10 +89,12 @@ interface ChannelPermsSectionProps {
   disabled?: boolean;
   /** Shown instead of the fields, e.g. when the current values could not be read. */
   error?: string | null;
+  /** Replaces the default hint, e.g. for several channels at once where a field cannot be removed. */
+  hint?: string;
 }
 
 /** The collapsible "Additional parameters" block; closed and empty it changes nothing. */
-export function ChannelPermsSection({ values, onChange, disabled, error }: ChannelPermsSectionProps) {
+export function ChannelPermsSection({ values, onChange, disabled, error, hint }: ChannelPermsSectionProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const filled = CHANNEL_EXTRA_PERMS.filter((p) => values[p]?.trim()).length;
@@ -111,7 +113,7 @@ export function ChannelPermsSection({ values, onChange, disabled, error }: Chann
       </button>
       {open && (
         <div className="space-y-2.5 border-t border-border/60 px-3 py-2.5">
-          <p className="text-[11px] text-muted-foreground">{t('components.channelPerms.hint')}</p>
+          <p className="text-[11px] text-muted-foreground">{hint ?? t('components.channelPerms.hint')}</p>
           {error ? <p className="text-xs text-destructive">{error}</p> : CHANNEL_EXTRA_PERMS.map((permsid) => {
             const value = values[permsid] ?? '';
             const invalid = !!value.trim() && !isInt(value);
