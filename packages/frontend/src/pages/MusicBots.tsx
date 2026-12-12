@@ -49,8 +49,8 @@ import { toast } from 'sonner';
 import { BotConnectionNotice, botFailureKindText } from '@/components/bots/BotConnectionNotice';
 import { formatBytes, fileBasename } from '@/lib/utils';
 import { settingsApi } from '@/api/settings.api';
-import { RESTRICTABLE_COMMANDS, OPEN_BY_DEFAULT_COMMANDS } from '@ts6/common';
-import type { MusicBotSummary, PlaybackState, SongInfo, PlaylistSummary, PlaylistDetail, YouTubeSearchResult, RadioStationInfo, RadioPreset, BotCommandPermissionInfo } from '@ts6/common';
+import { RESTRICTABLE_COMMANDS, OPEN_BY_DEFAULT_COMMANDS, CLIENT_PLATFORMS } from '@ts6/common';
+import type { MusicBotSummary, PlaybackState, SongInfo, PlaylistSummary, PlaylistDetail, YouTubeSearchResult, RadioStationInfo, RadioPreset, BotCommandPermissionInfo, ClientPlatform } from '@ts6/common';
 import { Checkbox } from '@/components/ui/checkbox';
 import { groupsApi } from '@/api/groups.api';
 import {
@@ -684,7 +684,7 @@ function BotsTab() {
     name: '', serverConfigId: '', nickname: 'MusicBot', serverPassword: '', defaultChannel: '', channelPassword: '', voicePort: 9987, volume: 50, autoStart: false, descriptionTemplate: '',
     autoplayMode: 'none' as 'none' | 'song' | 'radio', autoplaySongId: '', autoplayRadioStationId: '', idlePauseEnabled: false, idlePauseMinutes: 5,
     voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false, fairQueue: false,
-    normalizeLoudness: false, loudnessTargetLufs: '-16',
+    normalizeLoudness: false, loudnessTargetLufs: '-16', clientPlatform: 'Linux' as ClientPlatform,
   });
 
   const bots = Array.isArray(data) ? data : [];
@@ -732,6 +732,7 @@ function BotsTab() {
       fairQueue: form.fairQueue,
       normalizeLoudness: form.normalizeLoudness,
       loudnessTargetLufs: loudnessTargetValid ? Number(form.loudnessTargetLufs) : undefined,
+      clientPlatform: form.clientPlatform,
     }, {
       onSuccess: (result: { id: number }) => {
         toast.success(t('pages.musicBots.botsTab.botCreated'));
@@ -770,6 +771,7 @@ function BotsTab() {
       fairQueue: form.fairQueue,
       normalizeLoudness: form.normalizeLoudness,
       loudnessTargetLufs: loudnessTargetValid ? Number(form.loudnessTargetLufs) : undefined,
+      clientPlatform: form.clientPlatform,
     }}, {
       onSuccess: () => {
         toast.success(t('pages.musicBots.botsTab.botUpdated'));
@@ -790,7 +792,7 @@ function BotsTab() {
       name: '', serverConfigId: '', nickname: 'MusicBot', serverPassword: '', defaultChannel: '', channelPassword: '', voicePort: 9987, volume: 50, autoStart: false, descriptionTemplate: '',
       autoplayMode: 'none', autoplaySongId: '', autoplayRadioStationId: '', idlePauseEnabled: false, idlePauseMinutes: 5,
       voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false, fairQueue: false,
-    normalizeLoudness: false, loudnessTargetLufs: '-16',
+    normalizeLoudness: false, loudnessTargetLufs: '-16', clientPlatform: 'Linux',
     });
     setAvatarFile(null);
     setAvatarRemoved(false);
@@ -838,6 +840,7 @@ function BotsTab() {
                   fairQueue: bot.fairQueue ?? false,
                   normalizeLoudness: bot.normalizeLoudness ?? false,
                   loudnessTargetLufs: String(bot.loudnessTargetLufs ?? -16),
+                  clientPlatform: bot.clientPlatform ?? 'Linux',
                 });
                 setAvatarFile(null);
                 setAvatarRemoved(false);
@@ -895,6 +898,16 @@ function BotsTab() {
             <div>
               <Label className="text-xs">{t('pages.musicBots.botsTab.nicknameLabel')}</Label>
               <Input value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} placeholder="MusicBot" />
+            </div>
+            <div>
+              <Label className="text-xs" htmlFor="bot-client-platform">{t('pages.musicBots.botsTab.clientPlatformLabel')}</Label>
+              <Select value={form.clientPlatform} onValueChange={(v) => setForm({ ...form, clientPlatform: v as ClientPlatform })}>
+                <SelectTrigger id="bot-client-platform"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CLIENT_PLATFORMS.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground mt-1">{t('pages.musicBots.botsTab.clientPlatformHint')}</p>
             </div>
             {editBot && (
               <div>
