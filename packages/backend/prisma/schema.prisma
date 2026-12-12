@@ -608,6 +608,8 @@ model MusicBot {
   // measurement, a limiter catches the peaks). Off by default for every bot. Live streams are never changed.
   normalizeLoudness      Boolean       @default(false)
   loudnessTargetLufs     Float         @default(-16)
+  // Operating system the bot reports to the server ("Linux" | "Windows"), each with its own signed client version
+  clientPlatform         String        @default("Linux")
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

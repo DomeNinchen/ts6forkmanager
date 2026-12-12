@@ -11,6 +11,7 @@ import { DESCRIPTION_PLACEHOLDERS } from '../voice/description-template.js';
 import { getStreamDefaults } from '../utils/stream-defaults.js';
 import { LOUDNESS_TARGET_MIN, LOUDNESS_TARGET_MAX } from '../voice/audio/loudness.js';
 import { mayUseMusicBot } from '../utils/vs-access.js';
+import { CLIENT_PLATFORMS } from '@ts6/common';
 import { validateUrl, ssrfSafeAxiosOptions } from '../utils/url-validator.js';
 import axios from 'axios';
 import multer from 'multer';
@@ -109,6 +110,7 @@ musicBotRoutes.get('/', async (req: Request, res: Response, next) => {
         fairQueue: b.fairQueue,
         normalizeLoudness: b.normalizeLoudness,
         loudnessTargetLufs: b.loudnessTargetLufs,
+        clientPlatform: b.clientPlatform,
         hasAvatar: b.avatarData != null,
         uid: manager.getIdentityUid(b.id),
         status: runtime?.status ?? 'stopped',
@@ -162,12 +164,13 @@ musicBotRoutes.get('/:id', async (req: Request, res: Response, next) => {
 musicBotRoutes.post('/', async (req: Request, res: Response, next) => {
   try {
     const manager: VoiceBotManager = req.app.locals.voiceBotManager;
-    const { name, serverConfigId, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint, fairQueue, normalizeLoudness, loudnessTargetLufs } = req.body;
+    const { name, serverConfigId, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint, fairQueue, normalizeLoudness, loudnessTargetLufs, clientPlatform } = req.body;
     if (!name || !serverConfigId) throw new AppError(400, 'name and serverConfigId are required');
     if (idlePauseMinutes != null) requireIdlePauseMinutes(idlePauseMinutes);
     requireVoteSkip(voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint);
     if (fairQueue != null && typeof fairQueue !== 'boolean') throw new AppError(400, 'fairQueue must be true or false');
     requireLoudness(normalizeLoudness, loudnessTargetLufs);
+    if (clientPlatform != null && !CLIENT_PLATFORMS.includes(clientPlatform)) throw new AppError(400, `clientPlatform must be one of: ${CLIENT_PLATFORMS.join(", ")}`);
     // The ':id' check above cannot cover a bot that does not exist yet
     if (req.user!.role !== 'admin') {
       const target = { serverConfigId: parseInt(serverConfigId), voicePort: voicePort != null ? parseInt(voicePort) : 9987 }; // 9987: the schema default
@@ -198,6 +201,7 @@ musicBotRoutes.post('/', async (req: Request, res: Response, next) => {
       fairQueue: fairQueue ?? undefined,
       normalizeLoudness: normalizeLoudness ?? undefined,
       loudnessTargetLufs: loudnessTargetLufs ?? undefined,
+      clientPlatform: clientPlatform ?? undefined,
     });
     if (normalizeLoudness) manager.loudnessBackfill.start();
 
@@ -211,11 +215,12 @@ musicBotRoutes.put('/:id', async (req: Request, res: Response, next) => {
     const prisma = req.app.locals.prisma;
     const manager: VoiceBotManager = req.app.locals.voiceBotManager;
     const id = parseInt(req.params.id as string);
-    const { name, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint, fairQueue, normalizeLoudness, loudnessTargetLufs } = req.body;
+    const { name, nickname, serverPassword, defaultChannel, channelPassword, voicePort, volume, autoStart, descriptionTemplate, autoplayMode, autoplaySongId, autoplayRadioStationId, idlePauseMinutes, voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint, fairQueue, normalizeLoudness, loudnessTargetLufs, clientPlatform } = req.body;
     if (idlePauseMinutes != null) requireIdlePauseMinutes(idlePauseMinutes);
     requireVoteSkip(voteSkipEnabled, voteSkipPercent, voteSkipMinVotes, voteSkipHint);
     if (fairQueue != null && typeof fairQueue !== 'boolean') throw new AppError(400, 'fairQueue must be true or false');
     requireLoudness(normalizeLoudness, loudnessTargetLufs);
+    if (clientPlatform != null && !CLIENT_PLATFORMS.includes(clientPlatform)) throw new AppError(400, `clientPlatform must be one of: ${CLIENT_PLATFORMS.join(", ")}`);
     if (voicePort != null && req.user!.role !== 'admin') {
       // A new port can put the bot on another virtual server; the grant must cover that one too.
       const current = await prisma.musicBot.findUnique({ where: { id }, select: { serverConfigId: true } });
@@ -243,6 +248,7 @@ musicBotRoutes.put('/:id', async (req: Request, res: Response, next) => {
         ...(fairQueue != null && { fairQueue }),
         ...(normalizeLoudness != null && { normalizeLoudness }),
         ...(loudnessTargetLufs != null && { loudnessTargetLufs }),
+        ...(clientPlatform != null && { clientPlatform }),
         ...(descriptionTemplate !== undefined && { descriptionTemplate: descriptionTemplate || null }),
         // The two ID fields are only ever meaningful together with the mode
         // that names them, so clear both whenever the mode changes away from
@@ -271,6 +277,8 @@ musicBotRoutes.put('/:id', async (req: Request, res: Response, next) => {
         // Takes effect from the next track (or seek/resume), never in the middle of one
         ...(normalizeLoudness != null && { normalizeLoudness }),
         ...(loudnessTargetLufs != null && { loudnessTargetLufs }),
+        // Reported on connect, so a running bot shows it after its next (re)connect
+        ...(clientPlatform != null && { clientPlatform }),
       });
       // Push the new template right away instead of waiting for the next
       // song-start or the periodic refresh timer - a template change should

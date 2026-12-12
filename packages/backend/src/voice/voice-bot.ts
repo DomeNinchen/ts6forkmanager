@@ -12,7 +12,7 @@ import { STREAM_PRESETS, DEFAULT_PRESET, type VideoViewerInfo, type VideoStreamS
 import { downloadVideoForStream, safeUnlinkStreamTemp } from './streaming/video-download.js';
 import { isDebugEnabled } from '../utils/debug-flags.js';
 import type { WebQueryClient } from '../ts-client/webquery-client.js';
-import type { BotFailureKind } from '@ts6/common';
+import type { BotFailureKind, ClientPlatform } from '@ts6/common';
 import { ChannelOccupancy } from './channel-occupancy.js';
 import { DEFAULT_MAX_VIDEO_MINUTES } from '../utils/stream-defaults.js';
 import { AppError } from '../middleware/error-handler.js';
@@ -78,6 +78,8 @@ export interface VoiceBotConfig {
   // when there is none), so an edited API key, host or port reaches a running
   // bot without a restart, and the bot does not open a query connection of its own.
   getWebQuery?: () => WebQueryClient | null;
+  /** Operating system reported to the server on connect; Linux when unset. */
+  clientPlatform?: ClientPlatform;
   /**
    * Minutes the bot keeps playing while no real user is in its channel before it
    * pauses itself (and carries on when somebody comes back); 0 or unset = never.
@@ -685,6 +687,7 @@ export class VoiceBot extends EventEmitter {
       serverPassword: this.config.serverPassword,
       defaultChannel: this.config.defaultChannel,
       channelPassword: this.config.channelPassword,
+      platform: this.config.clientPlatform,
     };
 
     try {

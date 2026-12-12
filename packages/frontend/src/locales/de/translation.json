@@ -5144,6 +5144,8 @@
         "voteSkipHintHint": "Der Bot schreibt bei jedem neuen Titel eine kurze Zeile in den Channel-Chat, damit die Zuhörer wissen, dass sie ihn wegstimmen können.",
         "fairQueueLabel": "Faire Warteschlange",
         "fairQueueHint": "Wünsche mehrerer Leute kommen reihum dran: ein Titel pro Person und Runde, damit niemand hinter der langen Liste eines anderen wartet. Was der Bot selbst einreiht (Flows, Autoplay), zählt als eine Person. „Jetzt abspielen“ zieht weiterhin vor.",
+        "clientPlatformLabel": "Angezeigtes Betriebssystem",
+        "clientPlatformHint": "Erscheint in der Client-Info auf dem TeamSpeak-Server, zusammen mit einer echten TeamSpeak-6-Client-Version. Gilt ab der nächsten Verbindung des Bots.",
         "normalizeLoudnessLabel": "Lautstärke angleichen",
         "normalizeLoudnessHint": "Lieder, YouTube-Titel und Radiosender spielen etwa gleich laut. Jedes Lied wird vor dem ersten Abspielen einmal gemessen (etwa 0,3 s pro Minute Audio), ein Radiosender während seiner ersten Minute - bis dahin spielt er unverändert. Ein Limiter fängt nur Spitzen ab, deshalb pumpt nichts. Livestreams bleiben unverändert. Der Lautstärkeregler wirkt wie bisher. Änderungen gelten ab dem nächsten Titel.",
         "loudnessTargetLabel": "Ziel-Lautheit (LUFS)",
