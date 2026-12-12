@@ -57,6 +57,9 @@ export interface MusicBotSummary {
   voteSkipHint: boolean;
   /** Fair queue: requests take turns per requester instead of first come, first served. */
   fairQueue: boolean;
+  /** Loudness normalization: songs and radio play at about loudnessTargetLufs; live streams stay unchanged. */
+  normalizeLoudness: boolean;
+  loudnessTargetLufs: number;
   hasAvatar: boolean;
   /** The bot's TeamSpeak unique ID (client_unique_identifier); null when it has no stored identity. */
   uid: string | null;
@@ -91,6 +94,8 @@ export interface CreateMusicBotRequest {
   voteSkipMinVotes?: number;
   voteSkipHint?: boolean;
   fairQueue?: boolean;
+  normalizeLoudness?: boolean;
+  loudnessTargetLufs?: number;
 }
 
 export interface UpdateMusicBotRequest {
@@ -112,6 +117,8 @@ export interface UpdateMusicBotRequest {
   voteSkipMinVotes?: number;
   voteSkipHint?: boolean;
   fairQueue?: boolean;
+  normalizeLoudness?: boolean;
+  loudnessTargetLufs?: number;
 }
 
 // === Song Types ===

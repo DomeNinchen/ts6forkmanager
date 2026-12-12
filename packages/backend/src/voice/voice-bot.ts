@@ -92,6 +92,11 @@ export interface VoiceBotConfig {
   getMaxVideoMinutes?: () => Promise<number>;
   /** Live-stream rules from Settings -> Streaming, read at each live start. */
   getLiveSettings?: () => Promise<{ liveAudioEnabled: boolean; liveVideoEnabled: boolean; liveMaxMinutes: number }>;
+  /** Loudness normalization: every song and radio station plays at about loudnessTargetLufs. Off = unchanged signal. */
+  normalizeLoudness?: boolean;
+  loudnessTargetLufs?: number;
+  /** The ffmpeg filter for a track (null = play it unchanged); a file is measured first if it never was. */
+  getLoudnessFilter?: (item: QueueItem, targetLufs: number) => Promise<string | null>;
 }
 
 /** How often a live video stream asks the sidecar whether its source is still delivering. */
@@ -134,6 +139,7 @@ export class VoiceBot extends EventEmitter {
   private songDuration = 0;      // seconds, 0 if unknown
   private songOffset = 0;        // seconds into the song where the current decode started
   private songFramesSent = 0;    // frames sent since songOffset
+  private songFilter: string | null = null; // loudness filter of the current song, kept for resume and seek
   private loopEpoch: number = 0;
 
   private lastVoiceSendAt = 0;       // performance.now() timestamp
@@ -755,6 +761,9 @@ export class VoiceBot extends EventEmitter {
         ? item.duration
         : await getAudioDuration(item.filePath).catch(() => 0);
       if (epoch !== this.loopEpoch) return; // a newer play/stop took over while ffprobe ran
+      const filter = await this.loudnessFilterFor(item);
+      if (epoch !== this.loopEpoch) return; // ... or while the song was measured
+      this.songFilter = filter;
       this.songDuration = duration;
       await this.startSong(item.filePath, 0);
     } catch (err) {
@@ -808,7 +817,8 @@ export class VoiceBot extends EventEmitter {
     try {
       const source = isLive ? await resolveLiveAudio(item.sourceUrl ?? item.streamUrl) : item.streamUrl;
       if (before !== this.loopEpoch) return; // stopped or replaced while yt-dlp looked the stream up
-      const stream = await this.pipeline.toPcmStream(source);
+      // Live streams are never normalized; a radio station only once its stored value exists
+      const stream = await this.pipeline.toPcmStream(source, isLive ? null : await this.loudnessFilterFor(item));
       if (before !== this.loopEpoch) { stream.kill(); return; }
       this.streamKill = stream.kill;
       this.streamChunks = [];
@@ -1155,7 +1165,7 @@ export class VoiceBot extends EventEmitter {
     this.clearTimer();
     this.stopDecoder();
     const epoch = this.loopEpoch;
-    const stream = this.pipeline.fileToPcmStream(filePath, startSec);
+    const stream = this.pipeline.fileToPcmStream(filePath, startSec, this.songFilter);
     this.streamKill = stream.kill;
     this.songOffset = startSec;
     this.songFramesSent = 0;
@@ -1285,11 +1295,23 @@ export class VoiceBot extends EventEmitter {
     this.songDuration = 0;
     this.songOffset = 0;
     this.songFramesSent = 0;
+    this.songFilter = null;
     // Whatever was paused is over now (a new track, Stop, a disconnect): there is nothing left to resume
     this._pausedStream = null;
     this._idlePaused = false;
     this.stopDecoder();
     this._isStreaming = false;
+  }
+
+  /** The loudness filter for a track, or null when normalization is off or the track has no usable measurement. */
+  private async loudnessFilterFor(item: QueueItem): Promise<string | null> {
+    if (!this.config.normalizeLoudness || !this.config.getLoudnessFilter) return null;
+    try {
+      return await this.config.getLoudnessFilter(item, this.config.loudnessTargetLufs ?? -16);
+    } catch (err: any) {
+      console.warn(`[VoiceBot ${this.config.id}] Loudness lookup failed, playing unchanged: ${err?.message ?? err}`);
+      return null;
+    }
   }
 
   // ─── Pause when alone ───────────────────────────────────────
