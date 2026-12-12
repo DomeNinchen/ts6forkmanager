@@ -1932,7 +1932,9 @@
         "match": "Treffer bei",
         "status": "Status",
         "created": "Erstmals gesehen",
-        "loginName": "Login-Name"
+        "loginName": "Login-Name",
+        "clientVersion": "TeamSpeak-Version",
+        "clientPlatform": "Betriebssystem"
       },
       "actions": {
         "details": "Details",
@@ -2050,6 +2052,9 @@
         "identity": "Profil",
         "firstSeen": "Erstmals gesehen",
         "avatar": "Hat einen Avatar",
+        "clientSeenAt": "Version und Betriebssystem zuletzt gesehen am {{date}}.",
+        "clientNotRecorded": "Wird nicht erfasst",
+        "clientNotRecordedHint": "Nur bekannt, solange der Client verbunden ist, oder wenn das Verbindungsjournal diesen Server bei einem seiner Besuche beobachtet hat.",
         "onlineIn": "Gerade verbunden als Client {{clid}} in {{channel}}.",
         "traffic": "Datenverkehr",
         "monthUp": "Hochgeladen diesen Monat",
