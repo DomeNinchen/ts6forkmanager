@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { isBuiltinIconId, normalizeIconId } from '@ts6/common';
@@ -33,9 +33,15 @@ export function ClientServerGroupsDialog({ target, onClose }: { target: GroupsTa
   const [checked, setChecked] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
+  // Start over only when the dialog opens for a (different) client. The caller builds `target` anew on
+  // every render, and the channel tree re-renders whenever its client list refreshes: resetting on that
+  // threw the user's ticks away after a few seconds.
+  const openFor = target?.cldbid ?? null;
+  const [startedFor, setStartedFor] = useState<number | null>(null);
+  if (openFor !== startedFor) {
+    setStartedFor(openFor);
     if (target) { setChecked(new Set(target.servergroups)); setQuery(''); }
-  }, [target]);
+  }
 
   // Regular groups only: templates and query groups cannot hold a voice client.
   const groups = useMemo(() => (Array.isArray(data) ? data : [])

@@ -4,7 +4,7 @@ Every user-visible or behaviour-affecting change of this fork, grouped by the mo
 
 ## December 2026
 
-Versions at the end of the month: **backend 2.167.0 · frontend 3.195.0 · sidecar 2.6.2**
+Versions at the end of the month: **backend 2.167.0 · frontend 3.195.1 · sidecar 2.6.2**
 
 ### New Features
 
@@ -64,6 +64,7 @@ Versions at the end of the month: **backend 2.167.0 · frontend 3.195.0 · sidec
 
 ### Bug Fixes
 
+- Fixed the **Server groups** dialog of the channel tree forgetting what was ticked: every few seconds, when the tree refreshed its client list, the ticks jumped back to the client's current groups, so picking several groups at once hardly worked. The choice now stays until it is saved or the dialog is closed. *frontend 3.195.1* [#539](https://github.com/DomeNinchen/ts6forkmanager/pull/539), reported in [#527](https://github.com/DomeNinchen/ts6forkmanager/issues/527)
 - Fixed uploads and new folders on the **Files** page with names TeamSpeak 6.0.0-beta15 no longer accepts (`: * ? " < > |`, a dot or space at the end, device names such as `CON`, `NUL`, `COM1` or `LPT1`, also with an extension): such a name is now refused with an explanation before the upload starts, instead of a misleading "path rejected" after all bytes were sent. *backend 2.160.1, frontend 3.185.1* [#522](https://github.com/DomeNinchen/ts6forkmanager/pull/522)
 - Fixed the Telegram bot offering only the first 60 server groups or channels to choose from; long lists now have pages with **<** and **>**. *backend 2.154.1* [#511](https://github.com/DomeNinchen/ts6forkmanager/pull/511), reported in [#506](https://github.com/DomeNinchen/ts6forkmanager/issues/506)
 - Fixed bot-flow variables losing counts when several runs changed them at the same moment (Increment, Append, List Membership): each change now waits for the one before it, so three clients joining at once count three. *backend 2.150.0* [#503](https://github.com/DomeNinchen/ts6forkmanager/pull/503)
