@@ -3150,6 +3150,18 @@
       "serverVersion": "Serverversion",
       "platform": "Plattform",
       "botFlows": "Bot-Flows",
+      "onlineGroups": {
+        "title": "Online nach Gruppe",
+        "choose": "Gruppen wählen",
+        "empty": "Wähle die Servergruppen, deren verbundene Mitglieder du hier sehen willst.",
+        "nobody": "Niemand online",
+        "more_one": "+{{count}} weiterer",
+        "more_other": "+{{count}} weitere",
+        "editHint": "Hake die Gruppen an, die angezeigt werden sollen, und wie viele Mitglieder jede auflistet (1-{{max}}). Die Auswahl wird in deinem Konto für diesen virtuellen Server gespeichert.",
+        "limitFor": "Wie viele Mitglieder von {{name}}",
+        "saved": "Gruppen gespeichert",
+        "saveFailed": "Die Gruppen konnten nicht gespeichert werden"
+      },
       "supportQueue": {
         "title": "Support",
         "waiting": "Wartend",
@@ -3176,6 +3188,7 @@
         "width3": "Ganz",
         "botFlowsHint": "Erscheint nur, wenn dieser Server Bot-Flows hat.",
         "supportQueueHint": "Erscheint nur, wenn auf diesem virtuellen Server eine Support-Warteschlange eingeschaltet ist.",
+        "onlineGroupsHint": "Die verbundenen Mitglieder der Servergruppen, die du auswählst, mit ihrem Channel. Nur für Rollen, die Servergruppen sehen dürfen.",
         "saved": "Dashboard-Layout gespeichert",
         "saveFailed": "Das Layout konnte nicht gespeichert werden",
         "dnd": {
