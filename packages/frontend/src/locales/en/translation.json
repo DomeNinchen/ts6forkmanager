@@ -1932,7 +1932,9 @@
         "match": "Matched on",
         "status": "Status",
         "created": "First seen",
-        "loginName": "Login name"
+        "loginName": "Login name",
+        "clientVersion": "TeamSpeak version",
+        "clientPlatform": "Operating system"
       },
       "actions": {
         "details": "Details",
@@ -2050,6 +2052,9 @@
         "identity": "Profile",
         "firstSeen": "First seen",
         "avatar": "Has an avatar",
+        "clientSeenAt": "Version and operating system last seen on {{date}}.",
+        "clientNotRecorded": "Not recorded",
+        "clientNotRecordedHint": "Only known while the client is connected, or when the connection journal watched this server during one of its visits.",
         "onlineIn": "Connected right now as client {{clid}} in {{channel}}.",
         "traffic": "Traffic",
         "monthUp": "Uploaded this month",

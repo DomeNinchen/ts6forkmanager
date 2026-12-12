@@ -99,7 +99,21 @@ export function ClientDbDetailDialog({ cldbid, banIndex, channels, channelGroups
                 <Field label={t('pages.clientDatabase.columns.lastIp')}><span className="font-mono-data">{profile.lastIp || '-'}</span></Field>
                 <Field label={t('pages.clientDatabase.columns.description')}>{profile.description || '-'}</Field>
                 <Field label={t('pages.clientDatabase.detail.avatar')}>{data.avatarHash ? t('common.yes') : t('common.no')}</Field>
+                <Field label={t('pages.clientDatabase.columns.clientVersion')}>
+                  {profile.client ? (profile.client.version || '-') : t('pages.clientDatabase.detail.clientNotRecorded')}
+                </Field>
+                <Field label={t('pages.clientDatabase.columns.clientPlatform')}>
+                  {profile.client ? (profile.client.platform || '-') : t('pages.clientDatabase.detail.clientNotRecorded')}
+                </Field>
               </dl>
+              {profile.client === null && (
+                <p className="text-xs text-muted-foreground">{t('pages.clientDatabase.detail.clientNotRecordedHint')}</p>
+              )}
+              {profile.client?.seenAt != null && (
+                <p className="text-xs text-muted-foreground">
+                  {t('pages.clientDatabase.detail.clientSeenAt', { date: formatDateTime(profile.client.seenAt) })}
+                </p>
+              )}
               {data.online && (
                 <p className="text-sm text-muted-foreground">
                   {t('pages.clientDatabase.detail.onlineIn', { clid: data.online.clid, channel: channelName(data.online.cid) })}
