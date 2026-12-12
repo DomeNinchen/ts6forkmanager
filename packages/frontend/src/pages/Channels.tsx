@@ -84,6 +84,7 @@ interface TreeNodeProps {
   node: ChannelNode;
   depth?: number;
   canEdit: boolean;
+  canDelete: boolean;
   clientsByChannel: Map<number, TreeClient[]>;
   idleAfterMs: number;
   onDelete: (cid: number, name: string) => void;
@@ -98,7 +99,7 @@ interface TreeNodeProps {
   openCids: Set<number>;
 }
 
-function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfterMs, onDelete, onEdit, onDuplicate, onDrop, draggedCid, setDraggedCid, selected, onToggleSelect, openCids }: TreeNodeProps) {
+function ChannelTreeNode({ node, depth = 0, canEdit, canDelete, clientsByChannel, idleAfterMs, onDelete, onEdit, onDuplicate, onDrop, draggedCid, setDraggedCid, selected, onToggleSelect, openCids }: TreeNodeProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   useEffect(() => { if (openCids.has(node.cid)) setExpanded(true); }, [openCids, node.cid]);
@@ -187,26 +188,34 @@ function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfter
         <span className="text-[10px] font-mono-data text-muted-foreground/50 shrink-0">#{node.cid}</span>
 
         {canEdit && (
-          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+          // Hover only hid them from keyboard and touch users: focus and hover-less screens show them too
+          <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
             <button
               onClick={() => onDuplicate(node)}
               title={t('pages.channels.useAsTemplate')}
+              aria-label={t('pages.channels.useAsTemplate')}
               className="p-1 rounded-xs hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             >
               <Copy className="h-3 w-3" />
             </button>
             <button
               onClick={() => onEdit(node)}
+              title={t('common.edit')}
+              aria-label={t('common.edit')}
               className="p-1 rounded-xs hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
             >
               <Pencil className="h-3 w-3" />
             </button>
-            <button
-              onClick={() => onDelete(node.cid, node.channel_name)}
-              className="p-1 rounded-xs hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors"
-            >
-              <Trash2 className="h-3 w-3" />
-            </button>
+            {canDelete && (
+              <button
+                onClick={() => onDelete(node.cid, node.channel_name)}
+                title={t('common.delete')}
+                aria-label={t('common.delete')}
+                className="p-1 rounded-xs hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-colors"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            )}
           </div>
         )}
 
@@ -232,6 +241,7 @@ function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfter
               node={child}
               depth={depth + 1}
               canEdit={canEdit}
+              canDelete={canDelete}
               clientsByChannel={clientsByChannel}
               idleAfterMs={idleAfterMs}
               onDelete={onDelete}
@@ -255,6 +265,8 @@ export default function Channels() {
   const { t } = useTranslation();
   const { selectedConfigId, selectedSid } = useServerStore();
   const canEdit = useAuthStore((s) => s.can('channels.edit'));
+  // The delete route checks channels.delete, not channels.edit
+  const canDelete = useAuthStore((s) => s.can('channels.edit') && s.can('channels.delete'));
   const { data: channelData, isLoading: channelsLoading } = useChannels();
   const { data: clientData } = useClients();
   // Without groups.view nothing is asked for: the tree just shows no group icons.
@@ -278,7 +290,9 @@ export default function Channels() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ cid: number; name: string } | null>(null);
-  const deleteBackup = useBackupStep('channels', 1, !!deleteTarget);
+  const [showBulkDelete, setShowBulkDelete] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const deleteBackup = useBackupStep('channels', 1, !!deleteTarget || showBulkDelete);
   const restoreLink = useRestoreLink();
   const [editTarget, setEditTarget] = useState<ChannelNode | null>(null);
   const [newNames, setNewNames] = useState('');
@@ -304,6 +318,8 @@ export default function Channels() {
     permanent: { apply: false, value: true },
   });
   const [bulkEditPending, setBulkEditPending] = useState(false);
+  // Extra channel permissions for the selected channels (#526): filled fields are written to each
+  const [bulkPerms, setBulkPerms] = useState<ChannelPermValues>({});
 
   const [duplicateSource, setDuplicateSource] = useState<ChannelNode | null>(null);
   const [duplicateName, setDuplicateName] = useState('');
@@ -384,15 +400,55 @@ export default function Channels() {
     if (bulkEdit.codecQuality.apply) data.channel_codec_quality = Number(bulkEdit.codecQuality.value);
     if (bulkEdit.talkPower.apply) data.channel_needed_talk_power = Number(bulkEdit.talkPower.value);
     if (bulkEdit.permanent.apply) data.channel_flag_permanent = bulkEdit.permanent.value ? 1 : 0;
-    if (Object.keys(data).length === 0) { setShowBulkEdit(false); return; }
+    const withPerms = canPerms && CHANNEL_EXTRA_PERMS.some((p) => bulkPerms[p]?.trim());
+    if (!channelPermsValid(bulkPerms)) return;
+    if (Object.keys(data).length === 0 && !withPerms) { setShowBulkEdit(false); return; }
 
     setBulkEditPending(true);
     const targets = Array.from(selected).map((cid) => ({ id: cid, name: (Array.isArray(channelData) ? channelData : []).find((ch: any) => Number(ch.cid) === cid)?.channel_name ?? `#${cid}` }));
-    const results = await Promise.allSettled(targets.map(({ id }) => editChannel.mutateAsync({ cid: id, data })));
+    const results = Object.keys(data).length > 0
+      ? await Promise.allSettled(targets.map(({ id }) => editChannel.mutateAsync({ cid: id, data })))
+      : targets.map(() => ({ status: 'fulfilled', value: undefined }) as PromiseSettledResult<unknown>);
+    const outcomes = settledOutcomes(targets, results, errorText);
+    if (withPerms) {
+      // Only filled fields are written (original = {}): with several channels nothing is removed
+      await Promise.all(outcomes.map(async (o, i) => {
+        if (results[i].status !== 'fulfilled') return;
+        const failed = await writeChannelPerms(selectedConfigId, selectedSid, targets[i].id, bulkPerms, {}, t);
+        if (failed.length > 0) outcomes[i] = { ...o, status: 'failed', message: t('components.channelPerms.saveFailed', { list: channelPermFailureText(failed) }) };
+      }));
+      invalidateChannelPermQueries(qc, selectedConfigId, selectedSid);
+    }
     setBulkEditPending(false);
-    reportBulk(t('pages.channels.editCountTitle', { count: selected.size }), t('pages.channels.bulkUpdatedCount', { count: selected.size }),
-      settledOutcomes(targets, results, errorText));
+    reportBulk(t('pages.channels.editCountTitle', { count: selected.size }), t('pages.channels.bulkUpdatedCount', { count: selected.size }), outcomes);
     setShowBulkEdit(false);
+    setBulkPerms({});
+    setSelected(new Set());
+  };
+
+  // A selected sub-channel goes with its selected parent (channeldelete force=1), so only the
+  // topmost selected channels are deleted; deleting the child as well would fail as "invalid ID".
+  const bulkDeleteTargets = () => {
+    const list: any[] = Array.isArray(channelData) ? channelData : [];
+    const parentOf = new Map(list.map((ch) => [Number(ch.cid), Number(ch.pid)]));
+    const covered = (cid: number) => {
+      for (let p = parentOf.get(cid) ?? 0; p; p = parentOf.get(p) ?? 0) if (selected.has(p)) return true;
+      return false;
+    };
+    return Array.from(selected).filter((cid) => !covered(cid)).map((cid) => ({
+      id: cid, name: list.find((ch) => Number(ch.cid) === cid)?.channel_name ?? `#${cid}`,
+    }));
+  };
+
+  const runBulkDelete = async (skipBackup: boolean) => {
+    setBulkDeleting(true);
+    const targets = bulkDeleteTargets();
+    const results = await Promise.allSettled(targets.map((ch) => deleteChannel.mutateAsync({ cid: ch.id, skipBackup })));
+    setBulkDeleting(false);
+    setShowBulkDelete(false);
+    reportBulk(t('pages.channels.deleteSelected'), t('pages.channels.bulkDeleteSuccess', { count: targets.length }),
+      settledOutcomes(targets, results, errorText),
+      restoreLink(results.map((r) => (r.status === 'fulfilled' ? r.value : undefined)), targets.map((ch) => `channel:${ch.id}`)));
     setSelected(new Set());
   };
 
@@ -470,12 +526,17 @@ export default function Channels() {
       </div>
 
       {canEdit && selected.size > 0 && (
-        <div className="card-hero flex items-center gap-3 rounded-md border border-primary/30 bg-primary/5 px-4 py-2.5">
+        <div className="card-hero flex flex-wrap items-center gap-3 rounded-md border border-primary/30 bg-primary/5 px-4 py-2.5">
           <span className="text-sm font-medium">{t('pages.channels.selectedCount', { count: selected.size })}</span>
           <div className="flex-1" />
           <Button size="sm" variant="outline" onClick={() => setShowBulkEdit(true)}>
             <ListChecks className="h-3.5 w-3.5 mr-1.5" /> {t('pages.channels.editSelected')}
           </Button>
+          {canDelete && (
+            <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => setShowBulkDelete(true)}>
+              <Trash2 className="h-3.5 w-3.5 mr-1.5" /> {t('pages.channels.deleteSelected')}
+            </Button>
+          )}
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             <X className="h-3.5 w-3.5 mr-1.5" /> {t('common.clear')}
           </Button>
@@ -510,6 +571,7 @@ export default function Channels() {
                   key={node.cid}
                   node={node}
                   canEdit={canEdit}
+                  canDelete={canDelete}
                   clientsByChannel={clientsByChannel}
                   idleAfterMs={idleMinutes * 60_000}
                   onDelete={(cid, name) => setDeleteTarget({ cid, name })}
@@ -556,7 +618,7 @@ export default function Channels() {
 
       {/* Bulk Edit Dialog */}
       <Dialog open={showBulkEdit} onOpenChange={(v) => !v && setShowBulkEdit(false)}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t('pages.channels.editCountTitle', { count: selected.size })}</DialogTitle>
           </DialogHeader>
@@ -590,12 +652,17 @@ export default function Channels() {
               <Label className="text-xs w-28">{t('pages.channels.permanent')}</Label>
               <Switch checked={bulkEdit.permanent.value} onCheckedChange={(v) => setBulkEdit({ ...bulkEdit, permanent: { ...bulkEdit.permanent, value: v } })} disabled={!bulkEdit.permanent.apply} />
             </div>
+            {canPerms && (
+              <ChannelPermsSection values={bulkPerms} onChange={setBulkPerms} disabled={bulkEditPending}
+                hint={t('components.channelPerms.bulkHint')} />
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowBulkEdit(false)}>{t('common.cancel')}</Button>
             <Button
               onClick={handleBulkEditSave}
-              disabled={bulkEditPending || !(bulkEdit.codec.apply || bulkEdit.codecQuality.apply || bulkEdit.talkPower.apply || bulkEdit.permanent.apply)}
+              disabled={bulkEditPending || !channelPermsValid(bulkPerms) || !(bulkEdit.codec.apply || bulkEdit.codecQuality.apply || bulkEdit.talkPower.apply || bulkEdit.permanent.apply
+                || (canPerms && CHANNEL_EXTRA_PERMS.some((p) => bulkPerms[p]?.trim())))}
             >
               {t('common.save')}
             </Button>
@@ -643,6 +710,24 @@ export default function Channels() {
         confirmDisabled={deleteBackup.canSkip}
       >
         <BackupStep step={deleteBackup} disabled={deleteChannel.isPending} />
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={showBulkDelete}
+        onOpenChange={(open) => { setShowBulkDelete(open); deleteBackup.reset(); }}
+        title={t('pages.channels.deleteSelected')}
+        description={t('pages.channels.bulkDeleteDescription', { count: showBulkDelete ? bulkDeleteTargets().length : 0 })}
+        confirmLabel={t('common.delete')}
+        destructive
+        onConfirm={() => void deleteBackup.guard((skip) => void runBulkDelete(skip))}
+        loading={bulkDeleting || deleteBackup.busy}
+        confirmDisabled={deleteBackup.canSkip}
+      >
+        {showBulkDelete && (
+          <ul className="max-h-40 overflow-y-auto rounded-md border border-border px-3 py-2 text-sm">
+            {bulkDeleteTargets().map((ch) => <li key={ch.id} className="truncate">{ch.name} <span className="font-mono-data text-[10px] text-muted-foreground">#{ch.id}</span></li>)}
+          </ul>
+        )}
+        <BackupStep step={deleteBackup} disabled={bulkDeleting} />
       </ConfirmDialog>
       <ClientActionDialog
         kind={clientAction && clientAction.kind !== 'groups' && clientAction.kind !== 'profile' ? clientAction.kind as ClientDialogKind : null}
