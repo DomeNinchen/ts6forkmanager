@@ -9,6 +9,12 @@ import { useUserSettings, useSaveUserSetting } from '@/hooks/use-user-settings';
 import { CHANNEL_TREE_IDLE_MINUTES_DEFAULT } from '@ts6/common';
 import { ClientTreeEntry, toTreeClient, toTreeGroups, type TreeClient, type TreeGroup } from '@/components/channels/ClientTreeEntry';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { ClientTreeContext, type ClientTreeContextValue, type TreeActionKind } from '@/components/channels/ClientTreeCard';
+import { ClientActionDialog, type ClientDialogKind } from '@/components/clients/ClientActionDialog';
+import { ClientServerGroupsDialog } from '@/components/clients/ClientServerGroupsDialog';
+import { ClientDbDetailDialog } from '@/components/client-database/ClientDbDetailDialog';
+import { useClientDbBanIndex } from '@/hooks/use-client-database';
+import { useChannelGroups } from '@/hooks/use-groups';
 import { channelsApi } from '@/api/channels.api';
 import { useServerStore } from '@/stores/server.store';
 import { useAuthStore } from '@/stores/auth.store';
@@ -80,7 +86,6 @@ interface TreeNodeProps {
   canEdit: boolean;
   clientsByChannel: Map<number, TreeClient[]>;
   idleAfterMs: number;
-  groups: Map<number, TreeGroup>;
   onDelete: (cid: number, name: string) => void;
   onEdit: (node: ChannelNode) => void;
   onDuplicate: (node: ChannelNode) => void;
@@ -93,7 +98,7 @@ interface TreeNodeProps {
   openCids: Set<number>;
 }
 
-function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfterMs, groups, onDelete, onEdit, onDuplicate, onDrop, draggedCid, setDraggedCid, selected, onToggleSelect, openCids }: TreeNodeProps) {
+function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfterMs, onDelete, onEdit, onDuplicate, onDrop, draggedCid, setDraggedCid, selected, onToggleSelect, openCids }: TreeNodeProps) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(true);
   useEffect(() => { if (openCids.has(node.cid)) setExpanded(true); }, [openCids, node.cid]);
@@ -219,7 +224,7 @@ function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfter
       {expanded && (
         <>
           {clients.map((client) => (
-            <ClientTreeEntry key={client.clid} client={client} depth={depth + 1} idleAfterMs={idleAfterMs} groups={groups} />
+            <ClientTreeEntry key={client.clid} client={client} depth={depth + 1} idleAfterMs={idleAfterMs} />
           ))}
           {node.children.map((child) => (
             <ChannelTreeNode
@@ -229,7 +234,6 @@ function ChannelTreeNode({ node, depth = 0, canEdit, clientsByChannel, idleAfter
               canEdit={canEdit}
               clientsByChannel={clientsByChannel}
               idleAfterMs={idleAfterMs}
-              groups={groups}
               onDelete={onDelete}
               onEdit={onEdit}
               onDuplicate={onDuplicate}
@@ -260,6 +264,13 @@ export default function Channels() {
   const { data: userSettings } = useUserSettings();
   const saveIdleMinutes = useSaveUserSetting('channelTreeIdleMinutes');
   const idleMinutes = userSettings?.channelTreeIdleMinutes ?? CHANNEL_TREE_IDLE_MINUTES_DEFAULT;
+  // One set of action dialogs for the whole tree; a row's card or right-click menu picks what opens.
+  const [clientAction, setClientAction] = useState<{ kind: Exclude<TreeActionKind, 'info'>; client: TreeClient } | null>(null);
+  const treeContext = useMemo<ClientTreeContextValue>(() => ({
+    groups,
+    channelName: (cid) => (Array.isArray(channelData) ? channelData : []).find((ch: any) => Number(ch.cid) === cid)?.channel_name ?? `#${cid}`,
+    run: (kind, client) => setClientAction({ kind, client }),
+  }), [groups, channelData]);
   const createChannel = useCreateChannel();
   const deleteChannel = useDeleteChannel();
   const editChannel = useEditChannel();
@@ -441,6 +452,7 @@ export default function Channels() {
     : 0;
 
   return (
+    <ClientTreeContext.Provider value={treeContext}>
     <TooltipProvider delayDuration={300}>
     <div className="space-y-5">
       <div className="flex items-center justify-between">
@@ -500,7 +512,6 @@ export default function Channels() {
                   canEdit={canEdit}
                   clientsByChannel={clientsByChannel}
                   idleAfterMs={idleMinutes * 60_000}
-                  groups={groups}
                   onDelete={(cid, name) => setDeleteTarget({ cid, name })}
                   onEdit={handleEditOpen}
                   onDuplicate={(node) => { setDuplicateSource(node); setDuplicateName(''); }}
@@ -633,7 +644,30 @@ export default function Channels() {
       >
         <BackupStep step={deleteBackup} disabled={deleteChannel.isPending} />
       </ConfirmDialog>
+      <ClientActionDialog
+        kind={clientAction && clientAction.kind !== 'groups' && clientAction.kind !== 'profile' ? clientAction.kind as ClientDialogKind : null}
+        targets={clientAction ? [{ clid: clientAction.client.clid, name: clientAction.client.nickname }] : []}
+        channels={Array.isArray(channelData) ? channelData : []}
+        onClose={() => setClientAction(null)}
+      />
+      <ClientServerGroupsDialog
+        target={clientAction?.kind === 'groups' ? { cldbid: clientAction.client.cldbid, name: clientAction.client.nickname, servergroups: clientAction.client.servergroups } : null}
+        onClose={() => setClientAction(null)}
+      />
+      {clientAction?.kind === 'profile' && (
+        <TreeProfileDialog cldbid={clientAction.client.cldbid} channels={Array.isArray(channelData) ? channelData : []} onClose={() => setClientAction(null)} />
+      )}
     </div>
     </TooltipProvider>
+    </ClientTreeContext.Provider>
+  );
+}
+
+/** The client database's own profile dialog; its ban list and channel groups are read only while it is open. */
+function TreeProfileDialog({ cldbid, channels, onClose }: { cldbid: number; channels: any[]; onClose: () => void }) {
+  const { index } = useClientDbBanIndex();
+  const { data: channelGroups } = useChannelGroups();
+  return (
+    <ClientDbDetailDialog cldbid={cldbid} banIndex={index} channels={channels} channelGroups={Array.isArray(channelGroups) ? channelGroups : []} onClose={onClose} />
   );
 }
