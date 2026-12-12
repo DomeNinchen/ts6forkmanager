@@ -684,6 +684,7 @@ function BotsTab() {
     name: '', serverConfigId: '', nickname: 'MusicBot', serverPassword: '', defaultChannel: '', channelPassword: '', voicePort: 9987, volume: 50, autoStart: false, descriptionTemplate: '',
     autoplayMode: 'none' as 'none' | 'song' | 'radio', autoplaySongId: '', autoplayRadioStationId: '', idlePauseEnabled: false, idlePauseMinutes: 5,
     voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false, fairQueue: false,
+    normalizeLoudness: false, loudnessTargetLufs: '-16',
   });
 
   const bots = Array.isArray(data) ? data : [];
@@ -691,6 +692,8 @@ function BotsTab() {
   const inRange = (v: string, min: number, max: number) => /^\d+$/.test(v.trim()) && Number(v) >= min && Number(v) <= max;
   const voteSkipPercentValid = inRange(form.voteSkipPercent, 0, 100);
   const voteSkipMinValid = inRange(form.voteSkipMinVotes, 1, 100);
+  // Whole LUFS from -30 to -6 (the API's range)
+  const loudnessTargetValid = /^-\d+$/.test(form.loudnessTargetLufs.trim()) && Number(form.loudnessTargetLufs) >= -30 && Number(form.loudnessTargetLufs) <= -6;
   const serverList = Array.isArray(servers) ? servers : [];
   // The description is set through WebQuery; on a connection without an API key it is never shown (the voice
   // connection itself cannot set it), so the field says so instead of silently doing nothing.
@@ -727,6 +730,8 @@ function BotsTab() {
       voteSkipMinVotes: Number(form.voteSkipMinVotes),
       voteSkipHint: form.voteSkipHint,
       fairQueue: form.fairQueue,
+      normalizeLoudness: form.normalizeLoudness,
+      loudnessTargetLufs: loudnessTargetValid ? Number(form.loudnessTargetLufs) : undefined,
     }, {
       onSuccess: (result: { id: number }) => {
         toast.success(t('pages.musicBots.botsTab.botCreated'));
@@ -763,6 +768,8 @@ function BotsTab() {
       voteSkipMinVotes: Number(form.voteSkipMinVotes),
       voteSkipHint: form.voteSkipHint,
       fairQueue: form.fairQueue,
+      normalizeLoudness: form.normalizeLoudness,
+      loudnessTargetLufs: loudnessTargetValid ? Number(form.loudnessTargetLufs) : undefined,
     }}, {
       onSuccess: () => {
         toast.success(t('pages.musicBots.botsTab.botUpdated'));
@@ -783,6 +790,7 @@ function BotsTab() {
       name: '', serverConfigId: '', nickname: 'MusicBot', serverPassword: '', defaultChannel: '', channelPassword: '', voicePort: 9987, volume: 50, autoStart: false, descriptionTemplate: '',
       autoplayMode: 'none', autoplaySongId: '', autoplayRadioStationId: '', idlePauseEnabled: false, idlePauseMinutes: 5,
       voteSkipEnabled: true, voteSkipPercent: '50', voteSkipMinVotes: '1', voteSkipHint: false, fairQueue: false,
+    normalizeLoudness: false, loudnessTargetLufs: '-16',
     });
     setAvatarFile(null);
     setAvatarRemoved(false);
@@ -828,6 +836,8 @@ function BotsTab() {
                   voteSkipMinVotes: String(bot.voteSkipMinVotes),
                   voteSkipHint: bot.voteSkipHint,
                   fairQueue: bot.fairQueue ?? false,
+                  normalizeLoudness: bot.normalizeLoudness ?? false,
+                  loudnessTargetLufs: String(bot.loudnessTargetLufs ?? -16),
                 });
                 setAvatarFile(null);
                 setAvatarRemoved(false);
@@ -1014,6 +1024,34 @@ function BotsTab() {
             </div>
             <div>
               <div className="flex items-center gap-2">
+                <Switch id="bot-normalize-loudness" checked={form.normalizeLoudness} onCheckedChange={(v) => setForm({ ...form, normalizeLoudness: v })} />
+                <Label className="text-xs" htmlFor="bot-normalize-loudness">{t('pages.musicBots.botsTab.normalizeLoudnessLabel')}</Label>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1">{t('pages.musicBots.botsTab.normalizeLoudnessHint')}</p>
+              {form.normalizeLoudness && (
+                <div className="mt-1.5">
+                  <Label className="text-xs" htmlFor="bot-loudness-target">{t('pages.musicBots.botsTab.loudnessTargetLabel')}</Label>
+                  <Input
+                    id="bot-loudness-target"
+                    type="number"
+                    min={-30}
+                    max={-6}
+                    step={1}
+                    className="max-w-[8rem]"
+                    value={form.loudnessTargetLufs}
+                    aria-invalid={!loudnessTargetValid}
+                    aria-describedby={loudnessTargetValid ? 'bot-loudness-target-hint' : 'bot-loudness-target-error'}
+                    onChange={(e) => setForm({ ...form, loudnessTargetLufs: e.target.value })}
+                  />
+                  {loudnessTargetValid
+                    ? <p id="bot-loudness-target-hint" className="text-[11px] text-muted-foreground mt-1">{t('pages.musicBots.botsTab.loudnessTargetHint')}</p>
+                    : <p id="bot-loudness-target-error" className="text-[11px] text-destructive mt-1">{t('pages.musicBots.botsTab.loudnessTargetError')}</p>}
+                  <LoudnessProgress />
+                </div>
+              )}
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
                 <Switch id="bot-vote-skip-enabled" checked={form.voteSkipEnabled} onCheckedChange={(v) => setForm({ ...form, voteSkipEnabled: v })} />
                 <Label className="text-xs" htmlFor="bot-vote-skip-enabled">{t('pages.musicBots.botsTab.voteSkipLabel')}</Label>
               </div>
@@ -1098,6 +1136,7 @@ function BotsTab() {
                 || (form.autoplayMode === 'song' && !form.autoplaySongId)
                 || (form.autoplayMode === 'radio' && !form.autoplayRadioStationId)
                 || (form.voteSkipEnabled && (!voteSkipPercentValid || !voteSkipMinValid))
+                || (form.normalizeLoudness && !loudnessTargetValid)
               }
             >
               {editBot ? t('pages.musicBots.botsTab.save') : t('pages.musicBots.shared.create')}
@@ -2645,5 +2684,21 @@ export default function MusicBots() {
         <TabsContent value="permissions"><PermissionsTab /></TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+/** Progress of measuring the library and radio stations in the background; hidden once nothing is left to do. */
+function LoudnessProgress() {
+  const { t } = useTranslation();
+  const { data } = useQuery({
+    queryKey: ['music-bots', 'loudness-status'],
+    queryFn: musicBotsApi.loudnessStatus,
+    refetchInterval: 5000, // only while the dialog shows the switch on
+  });
+  if (!data?.running || data.total === 0) return null;
+  return (
+    <p className="text-[11px] text-muted-foreground mt-1" role="status">
+      {t('pages.musicBots.botsTab.loudnessProgress', { done: data.done, total: data.total })}
+    </p>
   );
 }
