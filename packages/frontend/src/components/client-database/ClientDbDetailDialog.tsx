@@ -19,8 +19,9 @@ interface ClientDbDetailDialogProps {
   channels: any[];
   channelGroups: any[];
   onClose: () => void;
-  onBan: (profile: ClientDbProfile) => void;
-  onDelete: (profile: ClientDbProfile) => void;
+  /** Without these the footer leaves out ban and delete (the channel tree has its own ban). */
+  onBan?: (profile: ClientDbProfile) => void;
+  onDelete?: (profile: ClientDbProfile) => void;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -174,7 +175,7 @@ export function ClientDbDetailDialog({ cldbid, banIndex, channels, channelGroups
         )}
 
         <DialogFooter className="gap-2">
-          {profile && (
+          {profile && onBan && onDelete && (
             <>
               <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => onBan(profile)}>
                 <BanIcon className="h-4 w-4 mr-1" /> {t('pages.clientDatabase.actions.ban')}
