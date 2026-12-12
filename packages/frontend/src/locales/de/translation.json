@@ -1884,6 +1884,10 @@
       "descriptionApplied": "Beschreibung (auf alle ausgewählten Clients angewendet)",
       "descriptionUpdateFailed": "Beschreibungen konnten nicht aktualisiert werden",
       "pokeFailed": "Anstupsen fehlgeschlagen",
+      "messageName": "Nachricht an {{name}}",
+      "messageSent": "Nachricht an {{name}} gesendet",
+      "messageFailed": "Nachricht konnte nicht gesendet werden",
+      "send": "Senden",
       "onlineCount_one": "{{count}} online",
       "onlineCount_other": "{{count}} online",
       "selectedCount_one": "{{count}} ausgewählt",
@@ -3828,6 +3832,24 @@
       "idleAfterSaveFailed": "Die Leerlauf-Zeit konnte nicht gespeichert werden",
       "minutes_one": "{{count}} Min.",
       "minutes_other": "{{count}} Min.",
+      "actions": {
+        "message": "Private Nachricht",
+        "poke": "Anstupsen",
+        "move": "Verschieben",
+        "info": "Info anzeigen",
+        "groups": "Servergruppen",
+        "profile": "Vollständiges Profil",
+        "kick": "Kicken",
+        "ban": "Bannen"
+      },
+      "card": {
+        "channel": "Channel",
+        "version": "Version",
+        "platform": "Betriebssystem",
+        "ip": "IP",
+        "groups": "Gruppen",
+        "traffic": "Traffic hoch/runter"
+      },
       "createChannel": "Channel erstellen",
       "editSelected": "Auswahl bearbeiten",
       "channelTree": "Channel-Baum",
@@ -5469,6 +5491,17 @@
     }
   },
   "components": {
+    "clientGroups": {
+      "title": "Servergruppen von {{name}}",
+      "hint": "Hake die Gruppen an, in denen der Client sein soll. Jede Änderung wird einzeln gespeichert.",
+      "search": "Gruppen suchen",
+      "pending": "{{add}} hinzufügen, {{remove}} entfernen",
+      "saved_one": "{{count}} Änderung gespeichert",
+      "saved_other": "{{count}} Änderungen gespeichert",
+      "alreadyMember": "Ist bereits in dieser Gruppe",
+      "notMember": "Ist nicht (mehr) in dieser Gruppe",
+      "defaultGroup": "Die Standardgruppe und Query-Gruppen lassen sich nicht zuweisen"
+    },
     "variableTypes": {
       "label": "Typ",
       "text": "Text",

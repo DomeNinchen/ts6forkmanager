@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LucideIcon } from 'lucide-react';
 import { Circle, CircleDot, Clock, MicOff, Moon, Terminal, VolumeX } from 'lucide-react';
@@ -6,6 +7,9 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { IconImage } from '@/components/icons/IconImage';
 import { cn } from '@/lib/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
+import { ClientTreeCard, useClientActions, useClientTree, type TreeActionKind } from './ClientTreeCard';
 
 /** Server group icons shown next to a name before the rest fold into "+N" (his choice, #527). */
 export const MAX_GROUP_ICONS = 5;
@@ -23,6 +27,12 @@ export interface TreeClient {
   /** client_idle_time; TS6 reports it in milliseconds. */
   idleMs: number;
   servergroups: number[];
+  uid: string;
+  cldbid: number;
+  version: string;
+  platform: string;
+  /** Only in the list for admins (the backend asks TeamSpeak for -ip only then). */
+  ip: string;
 }
 
 export interface TreeGroup {
@@ -46,6 +56,11 @@ export function toTreeClient(c: Record<string, unknown>): TreeClient {
     recording: Number(c.client_is_recording) === 1,
     idleMs: Number(c.client_idle_time) || 0,
     servergroups: String(c.client_servergroups ?? '').split(',').map(Number).filter((n) => n > 0),
+    uid: String(c.client_unique_identifier ?? ''),
+    cldbid: Number(c.client_database_id) || 0,
+    version: String(c.client_version ?? ''),
+    platform: String(c.client_platform ?? ''),
+    ip: String(c.connection_client_ip ?? ''),
   };
 }
 
@@ -85,12 +100,41 @@ interface ClientTreeEntryProps {
   client: TreeClient;
   depth: number;
   idleAfterMs: number;
-  /** Empty when the role may not read server groups: then no icons, and nothing asked for. */
-  groups: Map<number, TreeGroup>;
 }
 
-export function ClientTreeEntry({ client, depth, idleAfterMs, groups }: ClientTreeEntryProps) {
+/** Hover delay before the card opens, and grace time to move the pointer onto it. */
+const OPEN_DELAY_MS = 400;
+const CLOSE_DELAY_MS = 200;
+
+export function ClientTreeEntry({ client, depth, idleAfterMs }: ClientTreeEntryProps) {
   const { t } = useTranslation();
+  // Groups are empty when the role may not read server groups: then no icons, and nothing asked for.
+  const { groups, run } = useClientTree();
+  const actions = useClientActions(client);
+  const [cardOpen, setCardOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const byHover = useRef(false);
+  const menuOpen = useRef(false);
+  const schedule = (open: boolean, ms: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => { byHover.current = open; setCardOpen(open); }, ms);
+  };
+  // A card opened by pointing closes again when the pointer leaves; one opened by click, tap or
+  // keyboard stays until closed. Mouse only: on touch the tap opens it, and a synthetic hover must not.
+  const pinned = cardOpen && !byHover.current;
+  const hoverIn = (e: React.PointerEvent) => { if (e.pointerType === 'mouse' && !pinned && !menuOpen.current) schedule(true, OPEN_DELAY_MS); };
+  const hoverOut = (e: React.PointerEvent) => { if (e.pointerType === 'mouse' && !pinned) schedule(false, CLOSE_DELAY_MS); };
+  const toggleByClick = () => {
+    clearTimeout(timer.current);
+    const keep = cardOpen && byHover.current;
+    byHover.current = false;
+    setCardOpen(keep || !cardOpen);
+  };
+  const act = (kind: TreeActionKind) => {
+    clearTimeout(timer.current);
+    setCardOpen(kind === 'info');
+    if (kind !== 'info') run(kind, client);
+  };
   const idle = !client.away && client.idleMs >= idleAfterMs;
   const idleMinutes = Math.floor(client.idleMs / 60000);
 
@@ -108,12 +152,36 @@ export function ClientTreeEntry({ client, depth, idleAfterMs, groups }: ClientTr
   const hidden = withIcon.length - shown.length;
 
   return (
+    <ContextMenu onOpenChange={(o) => { menuOpen.current = o; if (o) { clearTimeout(timer.current); setCardOpen(false); } }}>
+    <ContextMenuTrigger asChild>
     <div
-      className={cn('flex items-center gap-1.5 py-0.5 px-2 text-xs text-muted-foreground', idle && 'opacity-70')}
+      className={cn('flex items-center gap-1.5 py-0.5 px-2 text-xs text-muted-foreground rounded-xs hover:bg-muted/20 data-[state=open]:bg-muted/30', idle && 'opacity-70')}
       style={{ paddingLeft: `${depth * 16 + 28}px` }}
     >
       <StatusIcon {...main} />
-      <span className="truncate">{client.nickname}</span>
+      <Popover open={cardOpen} onOpenChange={(o) => { clearTimeout(timer.current); byHover.current = false; setCardOpen(o); }}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="truncate text-left rounded-xs hover:text-foreground focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+            onPointerEnter={hoverIn}
+            onPointerLeave={hoverOut}
+            onClick={(e) => { e.preventDefault(); toggleByClick(); }}
+            aria-haspopup="dialog"
+          >
+            {client.nickname}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          collisionPadding={8}
+          className="w-80 max-h-(--radix-popover-content-available-height) overflow-y-auto"
+          onPointerEnter={hoverIn}
+          onPointerLeave={hoverOut}
+          onOpenAutoFocus={(e) => { if (byHover.current) e.preventDefault(); /* a glance by pointing keeps the focus where it is */ }}
+        >
+          <ClientTreeCard client={client} onAction={act} />
+        </PopoverContent>
+      </Popover>
       {client.isQuery && <Badge variant="outline" className="text-[8px] px-1 py-0 h-3.5">{t('pages.channels.query')}</Badge>}
       {/* Muted speakers silence the microphone too, so that one icon says both. */}
       {client.outputMuted
@@ -145,5 +213,16 @@ export function ClientTreeEntry({ client, depth, idleAfterMs, groups }: ClientTr
         </span>
       )}
     </div>
+    </ContextMenuTrigger>
+    <ContextMenuContent>
+      <ContextMenuLabel>{client.nickname}</ContextMenuLabel>
+      <ContextMenuSeparator />
+      {actions.map((a) => (
+        <ContextMenuItem key={a.kind} onSelect={() => setTimeout(() => act(a.kind), 0)} className={a.destructive ? 'text-destructive focus:text-destructive' : undefined}>
+          <a.icon /> {a.label}
+        </ContextMenuItem>
+      ))}
+    </ContextMenuContent>
+    </ContextMenu>
   );
 }

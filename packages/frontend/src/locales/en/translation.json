@@ -1884,6 +1884,10 @@
       "descriptionApplied": "Description (applied to all selected clients)",
       "descriptionUpdateFailed": "Failed to update descriptions",
       "pokeFailed": "Poke failed",
+      "messageName": "Message {{name}}",
+      "messageSent": "Message sent to {{name}}",
+      "messageFailed": "Message could not be sent",
+      "send": "Send",
       "onlineCount_one": "{{count}} online",
       "onlineCount_other": "{{count}} online",
       "selectedCount_one": "{{count}} selected",
@@ -3828,6 +3832,24 @@
       "idleAfterSaveFailed": "Could not save the idle time",
       "minutes_one": "{{count}} min",
       "minutes_other": "{{count}} min",
+      "actions": {
+        "message": "Private message",
+        "poke": "Poke",
+        "move": "Move",
+        "info": "Show info",
+        "groups": "Server groups",
+        "profile": "Full profile",
+        "kick": "Kick",
+        "ban": "Ban"
+      },
+      "card": {
+        "channel": "Channel",
+        "version": "Version",
+        "platform": "OS",
+        "ip": "IP",
+        "groups": "Groups",
+        "traffic": "Traffic up/down"
+      },
       "createChannel": "Create Channel",
       "editSelected": "Edit Selected",
       "channelTree": "Channel Tree",
@@ -5469,6 +5491,17 @@
     }
   },
   "components": {
+    "clientGroups": {
+      "title": "Server groups of {{name}}",
+      "hint": "Tick the groups the client should be in. Each change is saved on its own.",
+      "search": "Search groups",
+      "pending": "{{add}} to add, {{remove}} to remove",
+      "saved_one": "{{count}} change saved",
+      "saved_other": "{{count}} changes saved",
+      "alreadyMember": "Already in this group",
+      "notMember": "Not in this group (any more)",
+      "defaultGroup": "The default group and query groups cannot be assigned"
+    },
     "variableTypes": {
       "label": "Type",
       "text": "Text",
